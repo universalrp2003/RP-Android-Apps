@@ -97,9 +97,21 @@ fun MonthlyGoodDaysSection(
     var chartChoice by remember { mutableStateOf<String?>(null) }
     var effectiveNative by remember { mutableStateOf<ChartResult?>(native) }
     LaunchedEffect(Unit) {
-        savedProfiles = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             runCatching { ProfileStore(context.applicationContext).load() }.getOrDefault(emptyList())
         }
+        // Deduplicate chips (owner 0.8.1): if the currently open
+        // chart is also a saved profile (same name + birth
+        // date-time), show it only once (the "current" chip).
+        val currentKey = native?.let { n ->
+            "${n.input.name.trim()}|${n.input.localDateTime}"
+        }
+        savedProfiles = loaded
+            .distinctBy { "${it.name.trim()}|${it.dateIso}T${it.timeHms}" }
+            .filter { prof ->
+                currentKey == null ||
+                    "${prof.name.trim()}|${prof.dateIso}T${prof.timeHms}" != currentKey
+            }
     }
     LaunchedEffect(chartChoice, savedProfiles, native) {
         val choice = chartChoice ?: when {
@@ -306,7 +318,13 @@ fun MonthlyGoodDaysSection(
                         }
                     )
                     Text(
-                        "Tithi ${ctx.tithiIndex} · ${Names.star(ctx.moonStar, tamil)} · Yoga ${ctx.yogaIndex}",
+                        if (tamil) {
+                            "திதி ${PanchangamEngine.tithiFullLabel(ctx.tithiIndex, true)} · " +
+                                "${Names.star(ctx.moonStar, true)} · யோகம் ${PanchangamEngine.yogaName(ctx.yogaIndex, true)}"
+                        } else {
+                            "Tithi ${PanchangamEngine.tithiFullLabel(ctx.tithiIndex, false)} · " +
+                                "${Names.star(ctx.moonStar, false)} · Yoga ${PanchangamEngine.yogaName(ctx.yogaIndex, false)}"
+                        },
                         style = MaterialTheme.typography.bodyMedium
                     )
                     day.tara?.let { tara ->

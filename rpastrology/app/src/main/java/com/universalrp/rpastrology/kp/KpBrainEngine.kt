@@ -29,17 +29,21 @@ data class BrainQuestion(
     val primaryCusp: Int,
     val keywords: List<String>,
     /** "" generic, or a special handler id (punarpu/loveArranged/...). */
-    val special: String = ""
+    val special: String = "",
+    /** Risk/caution framing (owner 0.8.1): never branded "Strong Yoga";
+     *  verdicts read Low Risk / Moderate Caution / High Caution and
+     *  windows are caution periods activating 6, 8, 12. */
+    val isRiskQuestion: Boolean = false
 )
 
-/** One joint-significator D-B-A-S timing window (Layer 3). */
+/** One joint-significator Dasha–Bhukti–Antara window (Layer 3).
+ *  Always inside its own Antara period — never a merged multi-year span. */
 data class BrainWindow(
     val start: LocalDate,
     val end: LocalDate,
     val dasha: Graha,
     val bhukti: Graha,
     val antara: Graha,
-    val sookshma: Graha,
     val score: Int
 )
 
@@ -57,6 +61,14 @@ data class BrainAnswer(
     val strengthTa: String,
     val explanationEn: String,
     val explanationTa: String,
+    /** Plain-language verdict pill (owner 0.8.1 hero card). */
+    val clearVerdictEn: String,
+    val clearVerdictTa: String,
+    /** 0 = green (favorable/safe), 1 = amber (moderate/mixed), 2 = red (weak/high risk). */
+    val clearLevel: Int,
+    /** 2–3 jargon-free sentences answering in everyday language. */
+    val plainEn: String,
+    val plainTa: String,
     val currentChain: List<Graha> = emptyList()
 )
 
@@ -86,8 +98,8 @@ object KpBrainEngine {
     private fun q(
         id: String, cat: Int, en: String, ta: String,
         fav: Set<Int>, den: Set<Int>, cusp: Int,
-        keywords: List<String>, special: String = ""
-    ) = BrainQuestion(id, cat, en, ta, fav, den, cusp, keywords, special)
+        keywords: List<String>, special: String = "", isRisk: Boolean = false
+    ) = BrainQuestion(id, cat, en, ta, fav, den, cusp, keywords, special, isRisk)
 
     val QUESTIONS: List<BrainQuestion> = listOf(
         // --- திருமணம் / Marriage ---
@@ -140,7 +152,7 @@ object KpBrainEngine {
             listOf("vehicle", "buy car", "new car", "வாகனம்", "கார் வாங்க")),
         q("speculation", 2, "Financial risk / speculation", "பங்கு / ஊக நிதி அபாயம்",
             setOf(2, 5, 11), setOf(8, 12), 5,
-            listOf("speculation", "share market", "shares", "gambling", "risky investment", "பங்கு", "ஊகம்", "பந்தயம்")),
+            listOf("speculation", "share market", "shares", "gambling", "risky investment", "பங்கு", "ஊகம்", "பந்தயம்"), isRisk = true),
         q("savings", 2, "Savings & accumulation", "சேமிப்பு வளர்ச்சி",
             setOf(2, 11), setOf(8, 12), 2,
             listOf("savings", "save money", "accumulate", "சேமிப்பு", "சேமிக்க")),
@@ -176,16 +188,16 @@ object KpBrainEngine {
         // --- ஆரோக்கியம் & சட்டம் / Health & Legal ---
         q("health_vulnerability", 5, "Health vulnerability check", "உடல்நல பலவீனச் சோதனை",
             setOf(1, 10, 11), setOf(6, 8, 12), 1,
-            listOf("health vulnerability", "health weakness", "health problem", "உடல்நலம்", "ஆரோக்கியம்", "உடம்பு பிரச்சினை")),
+            listOf("health vulnerability", "health weakness", "health problem", "உடல்நலம்", "ஆரோக்கியம்", "உடம்பு பிரச்சினை"), isRisk = true),
         q("surgery_windows", 5, "Surgery / hospitalization risk windows", "அறுவை சிகிச்சை / மருத்துவமனை அபாயக் காலங்கள்",
             setOf(6, 8, 12), setOf(1, 5, 11), 6,
-            listOf("surgery", "hospitalization", "hospital", "operation", "அறுவை சிகிச்சை", "மருத்துவமனை")),
+            listOf("surgery", "hospitalization", "hospital", "operation", "அறுவை சிகிச்சை", "மருத்துவமனை"), isRisk = true),
         q("legal_success", 5, "Legal / court success", "வழக்கு / நீதிமன்ற வெற்றி",
             setOf(6, 11), setOf(8, 12), 6,
             listOf("legal", "court", "case success", "lawsuit", "வழக்கு", "நீதிமன்றம்", "சட்டம்")),
         q("accident_risk", 5, "Accident / injury risk windows", "விபத்து / காய அபாயக் காலங்கள்",
             setOf(1, 11), setOf(6, 8, 12), 8,
-            listOf("accident", "injury", "injured", "விபத்து", "காயம்")),
+            listOf("accident", "injury", "injured", "விபத்து", "காயம்"), isRisk = true),
         q("recovery", 5, "Health recovery promise", "உடல்நல மீட்பு வாக்குறுதி",
             setOf(1, 10, 11), setOf(6, 8, 12), 1,
             listOf("recovery", "heal", "cure", "get well", "குணம்", "மீட்பு", "உடல்நலம் தேறுமா")),
@@ -293,61 +305,45 @@ object KpBrainEngine {
         val all = KpSignificatorEngine.houseSignificators(chart)
         fun overlaps(p: Vimshottari.Period): Boolean =
             p.end.isAfter(fromI) && p.start.isBefore(toI)
-        fun segmentScore(lords: List<Graha>): Pair<Int, Int> {
+        fun segmentScore(lords: List<Graha>, minHits: Int): Int {
             var f = 0
-            var hits = 0
             var d = 0
+            var hits = 0
             for (lord in lords) {
                 val fw = weighted(all, lord, fav)
                 if (fw > 0) hits++
                 f += fw
                 d += weighted(all, lord, den)
             }
-            return (if (hits >= 2) f - d else Int.MIN_VALUE / 2) to f
+            return if (hits >= minHits) f - d else Int.MIN_VALUE / 2
         }
-        val qualified = ArrayList<BrainWindow>()
-        for (md in Vimshottari.mahadashas(birth, chart.moon.siderealLon, count = 12, yearDays = settings.yearDays)) {
-            if (!overlaps(md)) continue
-            for (bd in Vimshottari.bhuktisOf(md, settings.yearDays)) {
-                if (!overlaps(bd)) continue
-                for (ad in Vimshottari.subPeriodsOf(bd, settings.yearDays)) {
-                    if (!overlaps(ad)) continue
-                    for (sd in Vimshottari.subPeriodsOf(ad, settings.yearDays)) {
-                        if (!overlaps(sd)) continue
-                        val lords = listOf(md.lord, bd.lord, ad.lord, sd.lord)
-                        val (score, _) = segmentScore(lords)
+        fun collect(minHits: Int): List<BrainWindow> {
+            val out = ArrayList<BrainWindow>()
+            for (md in Vimshottari.mahadashas(birth, chart.moon.siderealLon, count = 12, yearDays = settings.yearDays)) {
+                if (!overlaps(md)) continue
+                for (bd in Vimshottari.bhuktisOf(md, settings.yearDays)) {
+                    if (!overlaps(bd)) continue
+                    for (ad in Vimshottari.subPeriodsOf(bd, settings.yearDays)) {
+                        if (!overlaps(ad)) continue
+                        val lords = listOf(md.lord, bd.lord, ad.lord)
+                        val score = segmentScore(lords, minHits)
                         if (score <= 0) continue
-                        val start = maxOf(sd.start, fromI)
-                        val end = minOf(sd.end, toI)
-                        qualified += BrainWindow(
-                            start = start.atZone(zone).toLocalDate(),
-                            end = end.atZone(zone).toLocalDate().minusDays(1).let {
-                                if (it.isBefore(start.atZone(zone).toLocalDate())) start.atZone(zone).toLocalDate() else it
-                            },
-                            dasha = md.lord, bhukti = bd.lord, antara = ad.lord, sookshma = sd.lord,
+                        val start = maxOf(ad.start, fromI).atZone(zone).toLocalDate()
+                        val end = minOf(ad.end, toI).atZone(zone).toLocalDate()
+                        if (end.isBefore(start)) continue
+                        out += BrainWindow(
+                            start = start, end = end,
+                            dasha = md.lord, bhukti = bd.lord, antara = ad.lord,
                             score = score
                         )
                     }
                 }
             }
+            return out
         }
-        // Merge adjacent segments (keeping the strongest quartet).
-        val merged = ArrayList<BrainWindow>()
-        for (w in qualified.sortedBy { it.start }) {
-            val prev = merged.lastOrNull()
-            if (prev != null && !w.start.isAfter(prev.end.plusDays(2))) {
-                val best = if (w.score > prev.score) w else prev
-                merged[merged.lastIndex] = prev.copy(
-                    end = w.end,
-                    dasha = best.dasha, bhukti = best.bhukti,
-                    antara = best.antara, sookshma = best.sookshma,
-                    score = maxOf(prev.score, w.score)
-                )
-            } else {
-                merged += w
-            }
-        }
-        return merged.sortedWith(
+        var windows = collect(2)
+        if (windows.isEmpty()) windows = collect(1)
+        return windows.sortedWith(
             compareByDescending<BrainWindow> { it.score }.thenBy { it.start }
         ).take(limit).sortedBy { it.start }
     }
@@ -398,13 +394,15 @@ object KpBrainEngine {
         }
 
         // ---- Layer 2: strength notes ----------------------------
-        fun strengthNote(planet: Graha): String {
+        fun strengthNote(planet: Graha, tamil: Boolean): String {
             val pos = chart.planet(planet)
             val untenanted = chart.planets.none { it.graha != planet && it.starLord == planet }
             val bits = ArrayList<String>()
-            if (untenanted) bits += "untenanted (boost)"
-            if (pos.retrograde) bits += "retrograde"
-            shadbalaTotals?.get(planet)?.let { bits += "Shadbala %.1f".format(it) }
+            if (untenanted) bits += if (tamil) "தனித்து வலுவானவர்" else "untenanted (boost)"
+            if (pos.retrograde) bits += if (tamil) "வக்ரம்" else "retrograde"
+            shadbalaTotals?.get(planet)?.let {
+                bits += if (tamil) "ஷட்பலம் %.1f".format(it) else "Shadbala %.1f".format(it)
+            }
             return if (bits.isEmpty()) "" else " [${bits.joinToString(", ")}]"
         }
         val lagnaSign = Nakshatra.signIndexOf(chart.ascendantSidereal)
@@ -412,14 +410,14 @@ object KpBrainEngine {
         val primarySign = (lagnaSign + question.primaryCusp - 1) % 12
         val savVal = sav[primarySign]
         val strengthEn = buildString {
-            append("CSL ${csl.name(false)}${strengthNote(csl)}; Sub-Sub ${ssl.name(false)}${strengthNote(ssl)}; ")
-            append("Star Lord ${starLord.name(false)}${strengthNote(starLord)}. ")
+            append("CSL ${csl.name(false)}${strengthNote(csl, false)}; Sub-Sub ${ssl.name(false)}${strengthNote(ssl, false)}; ")
+            append("Star Lord ${starLord.name(false)}${strengthNote(starLord, false)}. ")
             append("${ordinalEn(question.primaryCusp)} house SAV = $savVal bindus")
             append(if (savVal >= 28) " (strong)" else if (savVal >= 24) " (moderate)" else " (weak)")
             append(".")
         }
         val strengthTa = buildString {
-            append("${question.primaryCusp}ஆம் பாவ உபநாதன் ${csl.name(true)}${strengthNote(csl)}; உப-உபநாதன் ${ssl.name(true)}${strengthNote(ssl)}; நட்சத்திர நாதன் ${starLord.name(true)}${strengthNote(starLord)}. ")
+            append("${question.primaryCusp}ஆம் பாவ உபநாதன் ${csl.name(true)}${strengthNote(csl, true)}; உப-உபநாதன் ${ssl.name(true)}${strengthNote(ssl, true)}; நட்சத்திர நாதன் ${starLord.name(true)}${strengthNote(starLord, true)}. ")
             append("${question.primaryCusp}ஆம் பாவ SAV = $savVal")
             append(if (savVal >= 28) " (வலுவானது)" else if (savVal >= 24) " (மிதமானது)" else " (பலவீனமானது)")
             append(".")
@@ -543,20 +541,25 @@ object KpBrainEngine {
             }
             "current" -> {
                 if (chainNow.size == 4) {
-                    fun fmt(p: Vimshottari.Period): String =
+                    fun fmt(p: Vimshottari.Period, tamil: Boolean): String =
                         p.end.atZone(zone).toLocalDate()
-                            .format(DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH))
+                            .format(
+                                DateTimeFormatter.ofPattern(
+                                    "dd-MMM-yyyy",
+                                    if (tamil) Locale("ta") else Locale.ENGLISH
+                                )
+                            )
                     specialEn.append(
-                        "Running now: Dasha ${chainNow[0].lord.name(false)} (to ${fmt(chainNow[0])}) → " +
-                            "Bhukti ${chainNow[1].lord.name(false)} (to ${fmt(chainNow[1])}) → " +
-                            "Antara ${chainNow[2].lord.name(false)} (to ${fmt(chainNow[2])}) → " +
-                            "Sookshma ${chainNow[3].lord.name(false)} (to ${fmt(chainNow[3])}). "
+                        "Running now: Dasha ${chainNow[0].lord.name(false)} (to ${fmt(chainNow[0], false)}) → " +
+                            "Bhukti ${chainNow[1].lord.name(false)} (to ${fmt(chainNow[1], false)}) → " +
+                            "Antara ${chainNow[2].lord.name(false)} (to ${fmt(chainNow[2], false)}) → " +
+                            "Sookshma ${chainNow[3].lord.name(false)} (to ${fmt(chainNow[3], false)}). "
                     )
                     specialTa.append(
-                        "தற்போது ஓடுவது: தசா ${chainNow[0].lord.name(true)} (${fmt(chainNow[0])} வரை) → " +
-                            "புக்தி ${chainNow[1].lord.name(true)} (${fmt(chainNow[1])} வரை) → " +
-                            "அந்தரம் ${chainNow[2].lord.name(true)} (${fmt(chainNow[2])} வரை) → " +
-                            "சூட்சுமம் ${chainNow[3].lord.name(true)} (${fmt(chainNow[3])} வரை). "
+                        "தற்போது ஓடுவது: தசா ${chainNow[0].lord.name(true)} (${fmt(chainNow[0], true)} வரை) → " +
+                            "புக்தி ${chainNow[1].lord.name(true)} (${fmt(chainNow[1], true)} வரை) → " +
+                            "அந்தரம் ${chainNow[2].lord.name(true)} (${fmt(chainNow[2], true)} வரை) → " +
+                            "சூட்சுமம் ${chainNow[3].lord.name(true)} (${fmt(chainNow[3], true)} வரை). "
                     )
                 }
             }
@@ -591,14 +594,110 @@ object KpBrainEngine {
         if (transitSupport > 0) confidence += 3
         confidence = confidence.coerceIn(35, 95)
 
+        // ---- Clear-answer framing (owner 0.8.1) ---------------------
+        val isSurgery = question.id == "surgery_windows"
+        val clearLevel: Int
+        val clearVerdictEn: String
+        val clearVerdictTa: String
+        val plainEn: String
+        val plainTa: String
+        if (question.isRiskQuestion) {
+            clearLevel = when (promise) {
+                BrainPromise.STRONG -> if (isSurgery) 2 else 0
+                BrainPromise.MODERATE, BrainPromise.MIXED -> 1
+                BrainPromise.WEAK -> if (isSurgery) 0 else 2
+            }
+            clearVerdictEn = when (clearLevel) {
+                0 -> "Low Risk (Safe)"
+                1 -> "Moderate Caution"
+                else -> "High Caution"
+            }
+            clearVerdictTa = when (clearLevel) {
+                0 -> "குறைந்த அபாயம் (பாதுகாப்பானது)"
+                1 -> "மிதமான கவனம் தேவை"
+                else -> "அதிக எச்சரிக்கை தேவை"
+            }
+            plainEn = when (clearLevel) {
+                0 -> "The chart shows protection on this matter — overall, risk looks low. " +
+                    "Stay normally careful, and be extra attentive during the caution periods below."
+                1 -> "The picture is mixed — there is some protection and some risk signals. " +
+                    "Please be extra careful during the caution periods below."
+                else -> "The chart shows elevated risk on this matter. " +
+                    "Please be extra careful during the caution periods below and avoid unnecessary risks."
+            }
+            plainTa = when (clearLevel) {
+                0 -> "இந்த விஷயத்தில் உங்கள் ஜாதகத்தில் பாதுகாப்பு அறிகுறி உள்ளது — மொத்தத்தில் அபாயம் குறைவாக உள்ளது. வழக்கமான கவனத்துடன் இருங்கள்; கீழே உள்ள எச்சரிக்கைக் காலங்களில் கூடுதல் கவனம் தேவை."
+                1 -> "நிலை கலவையானது — சிறிது பாதுகாப்பும் சிறிது எச்சரிக்கை அறிகுறிகளும் உள்ளன. கீழே உள்ள எச்சரிக்கைக் காலங்களில் கூடுதல் கவனம் தேவை."
+                else -> "இந்த விஷயத்தில் உங்கள் ஜாதகத்தில் அதிக அபாய அறிகுறி உள்ளது. கீழே உள்ள எச்சரிக்கைக் காலங்களில் மிகுந்த கவனம் தேவை; தேவையற்ற அபாயங்களைத் தவிர்க்கவும்."
+            }
+        } else {
+            clearLevel = when (promise) {
+                BrainPromise.STRONG -> 0
+                BrainPromise.MODERATE, BrainPromise.MIXED -> 1
+                BrainPromise.WEAK -> 2
+            }
+            clearVerdictEn = when (promise) {
+                BrainPromise.STRONG -> "Yes — Strong Promise"
+                BrainPromise.MODERATE -> "Yes — Promise with Delay"
+                BrainPromise.MIXED -> "Partial / Mixed Indication"
+                BrainPromise.WEAK -> "Not Indicated at Present"
+            }
+            clearVerdictTa = when (promise) {
+                BrainPromise.STRONG -> "ஆம் — வலுவான யோகம்"
+                BrainPromise.MODERATE -> "ஆம் — தாமதத்துடன் வாக்குறுதி"
+                BrainPromise.MIXED -> "பகுதி / கலவையான அறிகுறி"
+                BrainPromise.WEAK -> "தற்போது அறிகுறி இல்லை"
+            }
+            plainEn = when (promise) {
+                BrainPromise.STRONG -> "Yes. The basic promise for this is present in your chart, and overall it is a favorable indication. The best periods below are the most supportive times for this matter."
+                BrainPromise.MODERATE -> "Yes, but the indication is moderate — it may take some extra time or effort. The best periods below are the most supportive times."
+                BrainPromise.MIXED -> "The picture for this is mixed — some supportive signs and some delays. Results may come in stages; the periods below are relatively better."
+                BrainPromise.WEAK -> "At present, the chart does not show a strong indication for this. The periods below are only relatively better windows, if at all."
+            }
+            plainTa = when (promise) {
+                BrainPromise.STRONG -> "ஆம். இதற்கான அடிப்படை வாக்குறுதி உங்கள் ஜாதகத்தில் உள்ளது — மொத்தத்தில் சாதகமான அறிகுறி. கீழே உள்ள சிறந்த காலங்கள் இந்த விஷயத்திற்கு மிகவும் ஆதரவான நேரங்கள்."
+                BrainPromise.MODERATE -> "ஆம், ஆனால் அறிகுறி மிதமானது — சிறிது கூடுதல் நேரமோ முயற்சியோ தேவைப்படலாம். கீழே உள்ள காலங்கள் மிகவும் ஆதரவானவை."
+                BrainPromise.MIXED -> "இதில் நிலை கலவையானது — சில ஆதரவான அறிகுறிகளும் சில தாமதங்களும் உள்ளன. பலன்கள் படிப்படியாக வரலாம்; கீழே உள்ள காலங்கள் ஒப்பீட்டளவில் சிறந்தவை."
+                BrainPromise.WEAK -> "தற்போது இதற்கான வலுவான அறிகுறி உங்கள் ஜாதகத்தில் தெரியவில்லை. கீழே உள்ள காலங்கள் ஒப்பீட்டளவில் சிறந்த சாளரங்கள் மட்டுமே."
+            }
+        }
+        val plainExtraEn = when (question.id) {
+            "accident_risk" -> " Pay extra attention while travelling and driving in those periods."
+            "speculation" -> " Avoid hurried financial decisions in those periods."
+            else -> ""
+        }
+        val plainExtraTa = when (question.id) {
+            "accident_risk" -> " அக்காலங்களில் பயணத்திலும் வாகனம் ஓட்டுவதிலும் கூடுதல் கவனம் தேவை."
+            "speculation" -> " அக்காலங்களில் அவசர நிதி முடிவுகளைத் தவிர்க்கவும்."
+            else -> ""
+        }
+
         // ---- Layer 3 windows ---------------------------------------
+        // Risk questions scan CAUTION windows (6/8/12 activation);
+        // surgery's favorable set already is the event houses.
+        val scanFav: Set<Int>
+        val scanDen: Set<Int>
+        when {
+            question.id == "surgery_windows" -> {
+                scanFav = question.favHouses; scanDen = question.denHouses
+            }
+            question.id == "speculation" -> {
+                scanFav = setOf(8, 12); scanDen = question.favHouses
+            }
+            question.isRiskQuestion -> {
+                scanFav = question.denHouses; scanDen = question.favHouses
+            }
+            else -> {
+                scanFav = question.favHouses; scanDen = question.denHouses
+            }
+        }
         val windows = when (question.special) {
             "next12" -> scanWindows(
-                chart, settings, question.favHouses, question.denHouses,
+                chart, settings, scanFav, scanDen,
                 from = today, to = today.plusMonths(12), limit = 3
             )
             else -> scanWindows(
-                chart, settings, question.favHouses, question.denHouses,
+                chart, settings, scanFav, scanDen,
                 from = today, to = today.plusYears(10), limit = 5
             )
         }
@@ -663,6 +762,11 @@ object KpBrainEngine {
             strengthTa = strengthTa,
             explanationEn = explanationEn,
             explanationTa = explanationTa,
+            clearVerdictEn = clearVerdictEn,
+            clearVerdictTa = clearVerdictTa,
+            clearLevel = clearLevel,
+            plainEn = plainEn + plainExtraEn,
+            plainTa = plainTa + plainExtraTa,
             currentChain = chainLords
         )
     }

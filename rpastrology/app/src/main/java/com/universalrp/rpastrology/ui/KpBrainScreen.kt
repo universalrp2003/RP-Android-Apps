@@ -4,18 +4,25 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +50,6 @@ import com.universalrp.rpastrology.engine.Ayanamsa
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.SwissEphBridge
 import com.universalrp.rpastrology.kp.BrainAnswer
-import com.universalrp.rpastrology.kp.BrainPromise
 import com.universalrp.rpastrology.kp.BrainQuestion
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.KpBrainEngine
@@ -79,24 +87,34 @@ private fun transitLonAt(context: Context, graha: Graha, instant: Instant, setti
         AstroMath.normalize360(tropical - Ayanamsa.degFor(settings.ayanamsa, jd))
     }.getOrNull()
 
+private fun monthYearFormatter(tamil: Boolean): DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MMM yyyy", if (tamil) Locale("ta") else Locale.ENGLISH)
+
+private fun fullDateFormatter(tamil: Boolean): DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd-MMM-yyyy", if (tamil) Locale("ta") else Locale.ENGLISH)
+
+/** Shares the CLEAR answer + key dates only (owner 0.8.1). */
 private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer) {
-    val fmt = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH)
+    val fmt = monthYearFormatter(tamil)
     val text = buildString {
         append(if (tamil) ans.question.titleTa else ans.question.titleEn)
         append("\n")
-        append(if (tamil) ans.promise.ta else ans.promise.en)
-        append(" · ")
-        append(ans.confidence)
-        append("%\n\n")
-        append(if (tamil) ans.explanationTa else ans.explanationEn)
+        append(if (tamil) ans.clearVerdictTa else ans.clearVerdictEn)
         append("\n\n")
-        (if (tamil) ans.proofTa else ans.proofEn).forEach { append(it); append("\n") }
+        append(if (tamil) ans.plainTa else ans.plainEn)
         if (ans.windows.isNotEmpty()) {
+            append("\n\n")
+            append(
+                when {
+                    ans.question.isRiskQuestion && tamil -> "கவனமாக இருக்க வேண்டிய காலங்கள்:"
+                    ans.question.isRiskQuestion -> "Caution Periods:"
+                    tamil -> "சிறந்த காலங்கள்:"
+                    else -> "Best Periods:"
+                }
+            )
             append("\n")
             ans.windows.forEach { w ->
-                append("${w.start.format(fmt)} – ${w.end.format(fmt)} · ")
-                append(listOf(w.dasha, w.bhukti, w.antara, w.sookshma).joinToString("-") { it.name(tamil) })
-                append("\n")
+                append("• ${w.start.format(fmt)} – ${w.end.format(fmt)}\n")
             }
         }
     }
@@ -115,16 +133,18 @@ private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer)
 }
 
 /**
- * KP அறிஞர் / KP Brain (owner 0.8.0): offline deterministic KP
- * expert Q&A — 35 structured questions in 7 categories, tap or
- * type bilingual keywords, 5-layer reasoning answer card.
+ * KP அறிஞர் / KP Brain (owner 0.8.1 UI): search + category chips on
+ * top, the colored CLEAR-ANSWER hero card immediately below (auto-
+ * scrolled into view), collapsible KP proof details under it, then
+ * the question list. Fully offline.
  */
 @Composable
 fun KpBrainScreen(
     result: ChartResult,
     tamil: Boolean,
     settings: AstrologySettings,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -136,6 +156,7 @@ fun KpBrainScreen(
     var queryError by remember { mutableStateOf<String?>(null) }
     var answer by remember { mutableStateOf<BrainAnswer?>(null) }
     var computing by remember { mutableStateOf(false) }
+    var proofExpanded by remember { mutableStateOf(false) }
 
     val times = rememberSunTimes(result)
     val shadbalaTotals: Map<Graha, Double>? = remember(result, times) {
@@ -155,9 +176,17 @@ fun KpBrainScreen(
         }
     }
 
+    // Auto-scroll the answer (near the top) into view.
+    LaunchedEffect(answer) {
+        if (answer != null) {
+            scrollState?.let { st -> scope.launch { runCatching { st.animateScrollTo(0) } } }
+        }
+    }
+
     fun ask(question: BrainQuestion) {
         computing = true
         answer = null
+        proofExpanded = false
         scope.launch {
             val ans = withContext(Dispatchers.Default) {
                 runCatching {
@@ -247,22 +276,6 @@ fun KpBrainScreen(
             Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
         }
 
-        // Structured questions
-        val visible = KpBrainEngine.QUESTIONS.filter { category == -1 || it.category == category }
-        visible.forEach { question ->
-            OutlinedButton(
-                onClick = { ask(question) },
-                enabled = !computing,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    if (tamil) question.titleTa else question.titleEn,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2
-                )
-            }
-        }
-
         if (computing) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -276,102 +289,212 @@ fun KpBrainScreen(
             }
         }
 
+        // ---------- CLEAR ANSWER hero (first, directly under search) ----------
         answer?.let { ans ->
-            val badgeColor = when (ans.promise) {
-                BrainPromise.STRONG -> Color(0xFF2E7D32)
-                BrainPromise.MODERATE -> Color(0xFF1565C0)
-                BrainPromise.MIXED -> Color(0xFFEF6C00)
-                BrainPromise.WEAK -> Color(0xFFC62828)
+            val verdictColor = when (ans.clearLevel) {
+                0 -> Color(0xFF2E7D32)
+                1 -> Color(0xFFEF6C00)
+                else -> Color(0xFFC62828)
             }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (tamil) ans.question.titleTa else ans.question.titleEn,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+            val shortFmt = monthYearFormatter(tamil)
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = verdictColor.copy(alpha = 0.13f))
+            ) {
+                Row(Modifier.height(IntrinsicSize.Max)) {
+                    Box(
+                        Modifier
+                            .width(6.dp)
+                            .fillMaxHeight()
+                            .background(verdictColor)
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            Modifier
-                                .background(badgeColor, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (tamil) "தெளிவான பதில்" else "Clear Answer",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = verdictColor,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (tamil) ans.question.titleTa else ans.question.titleEn,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(verdictColor)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    if (tamil) ans.clearVerdictTa else ans.clearVerdictEn,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Text(
-                                if (tamil) ans.promise.ta else ans.promise.en,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
+                                "${ans.confidence}%",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            "${ans.confidence}%",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                            if (tamil) ans.plainTa else ans.plainEn,
+                            style = MaterialTheme.typography.bodyMedium
                         )
-                    }
-                    // Exact KP Proof
-                    Text(
-                        if (tamil) "துல்லிய KP நிரூபணம்" else "Exact KP Proof",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    (if (tamil) ans.proofTa else ans.proofEn).forEach { line ->
-                        Text(line, style = MaterialTheme.typography.bodySmall)
-                    }
-                    // Explanation
-                    Text(
-                        if (tamil) ans.explanationTa else ans.explanationEn,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    // Windows
-                    Text(
-                        if (tamil) "சிறந்த காலங்கள்" else "Best Timing Windows",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (ans.windows.isEmpty()) {
-                        Text(
-                            if (tamil) "சாதகமான காலம் கிடைக்கவில்லை."
-                            else "No favorable window found in the scanned period.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    } else {
-                        val fmt = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH)
-                        ans.windows.forEach { w ->
+                        // Key dates box
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
-                                "${w.start.format(fmt)} – ${w.end.format(fmt)} · " +
-                                    listOf(w.dasha, w.bhukti, w.antara, w.sookshma)
-                                        .joinToString("-") { it.name(tamil) } +
-                                    " · ${w.score}",
-                                style = MaterialTheme.typography.bodySmall
+                                when {
+                                    ans.question.isRiskQuestion && tamil -> "கவனமாக இருக்க வேண்டிய காலங்கள்"
+                                    ans.question.isRiskQuestion -> "Caution Periods"
+                                    tamil -> "சிறந்த காலங்கள்"
+                                    else -> "Best Periods"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
                             )
+                            if (ans.windows.isEmpty()) {
+                                Text(
+                                    when {
+                                        ans.question.isRiskQuestion && tamil -> "அடுத்த 10 ஆண்டுகளில் வலுவான எச்சரிக்கைக் காலம் இல்லை."
+                                        ans.question.isRiskQuestion -> "No strong caution window in the next 10 years."
+                                        tamil -> "அடுத்த 10 ஆண்டுகளில் தெளிவான சாதகமான காலம் கிடைக்கவில்லை."
+                                        else -> "No clear favorable window in the next 10 years."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            } else {
+                                ans.windows.forEach { w ->
+                                    Text(
+                                        "• ${w.start.format(shortFmt)} – ${w.end.format(shortFmt)}",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
                         }
                     }
-                    // Strength + transit
-                    Text(
-                        if (tamil) "வலிமைச் சரிபார்ப்பு" else "Strength Check",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        if (tamil) ans.strengthTa else ans.strengthEn,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        if (tamil) "கோச்சார உறுதிப்படுத்தல்" else "Transit Confirmation",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        if (tamil) ans.transitTa else ans.transitEn,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedButton(
-                        onClick = { shareBrainAnswer(context, tamil, ans) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (tamil) "பகிர்" else "Share Answer", fontSize = 13.sp) }
                 }
+            }
+
+            // ---------- Collapsible technical proof ----------
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { proofExpanded = !proofExpanded }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (proofExpanded) {
+                        if (tamil) "▲ விவரத்தை மூடு" else "▲ Hide KP Proof"
+                    } else if (tamil) {
+                        "▼ விவரம் காண்க"
+                    } else {
+                        "▼ Show KP Proof"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (proofExpanded) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (tamil) "ஜோதிட விவரம் (KP ஆதாரம்)" else "Astrological Proof (KP Details)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (tamil) "துல்லிய KP நிரூபணம்" else "Exact KP Proof",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        (if (tamil) ans.proofTa else ans.proofEn).forEach { line ->
+                            Text(line, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            if (tamil) ans.explanationTa else ans.explanationEn,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            if (tamil) "காலச் சாளரங்கள் (தசா–புக்தி–அந்தரம்)" else "Timing Windows (Dasha–Bhukti–Antara)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (ans.windows.isEmpty()) {
+                            Text(
+                                if (tamil) "சாதகமான காலம் கிடைக்கவில்லை."
+                                else "No favorable window found in the scanned period.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            val fmt = fullDateFormatter(tamil)
+                            ans.windows.forEach { w ->
+                                Text(
+                                    "${w.start.format(fmt)} – ${w.end.format(fmt)} · " +
+                                        listOf(w.dasha, w.bhukti, w.antara)
+                                            .joinToString("-") { it.name(tamil) } +
+                                        " · ${w.score}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        Text(
+                            if (tamil) "வலிமைச் சரிபார்ப்பு" else "Strength Check",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (tamil) ans.strengthTa else ans.strengthEn,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            if (tamil) "கோச்சார உறுதிப்படுத்தல்" else "Transit Confirmation",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (tamil) ans.transitTa else ans.transitEn,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = { shareBrainAnswer(context, tamil, ans) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (tamil) "பகிர்" else "Share Answer", fontSize = 13.sp) }
+        }
+
+        // ---------- Structured questions (below the answer) ----------
+        val visible = KpBrainEngine.QUESTIONS.filter { category == -1 || it.category == category }
+        visible.forEach { question ->
+            OutlinedButton(
+                onClick = { ask(question) },
+                enabled = !computing,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (tamil) question.titleTa else question.titleEn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2
+                )
             }
         }
     }

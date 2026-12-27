@@ -93,6 +93,12 @@ class KpBrainEngineTest {
         assertEquals(7, question("marriage_promise").primaryCusp)
         assertEquals(setOf(2, 5, 11), question("child_promise").favHouses)
         assertEquals(setOf(6, 8, 12), question("health_vulnerability").denHouses)
+        // Owner 0.8.1: risk questions are flagged and never "Strong Yoga".
+        for (riskId in listOf("health_vulnerability", "surgery_windows", "accident_risk", "speculation")) {
+            assertTrue(riskId, question(riskId).isRiskQuestion)
+        }
+        assertTrue(!question("marriage_promise").isRiskQuestion)
+        assertTrue(!question("recovery").isRiskQuestion)
         // Every question carries both language titles and keywords.
         for (q in KpBrainEngine.QUESTIONS) {
             assertTrue(q.titleEn.isNotBlank() && q.titleTa.isNotBlank())
@@ -122,6 +128,13 @@ class KpBrainEngineTest {
         assertTrue(ans.proofEn[0].contains("7th cusp chain"))
         assertTrue(ans.proofTa[1].contains("ஆம் பாவ உபநாதன்"))
         assertTrue(ans.explanationEn.contains("favorable weight"))
+        // Clear-answer hero fields: plain language, no jargon/weights.
+        assertTrue(ans.clearVerdictEn.isNotBlank() && ans.clearVerdictTa.isNotBlank())
+        assertTrue(ans.clearLevel in 0..2)
+        assertTrue(!ans.plainEn.contains("weight"))
+        assertTrue(!ans.plainEn.contains("CSL"))
+        assertTrue(!ans.plainTa.contains("Shadbala"))
+        assertTrue(!ans.plainTa.contains("weight"))
         assertTrue(ans.explanationTa.isNotBlank())
         assertTrue(ans.strengthEn.contains("SAV"))
         // No transit provider injected: graceful unavailable note.
@@ -220,6 +233,48 @@ class KpBrainEngineTest {
     }
 
     @Test
+    fun riskQuestionsUseCautionFramingNeverStrongYoga() {
+        val chart = fixtureChart()
+        for (riskId in listOf("accident_risk", "surgery_windows", "health_vulnerability", "speculation")) {
+            val ans = KpBrainEngine.answer(
+                chart, question(riskId), AstrologySettings.DEFAULT, today
+            )
+            assertTrue(riskId, ans.clearVerdictEn !in listOf("Yes — Strong Promise", ""))
+            assertTrue(
+                riskId,
+                ans.clearVerdictEn in listOf("Low Risk (Safe)", "Moderate Caution", "High Caution")
+            )
+            assertTrue(!ans.clearVerdictTa.contains("வலுவான யோகம்"))
+            assertTrue(ans.plainEn.contains("caution periods"))
+        }
+        // Accident (favorable = good houses): STRONG promise -> Low Risk.
+        val acc = KpBrainEngine.answer(
+            chart, question("accident_risk"), AstrologySettings.DEFAULT, today
+        )
+        val expectedLevel = when (acc.promise) {
+            BrainPromise.STRONG -> 0
+            BrainPromise.MODERATE, BrainPromise.MIXED -> 1
+            BrainPromise.WEAK -> 2
+        }
+        assertEquals(expectedLevel, acc.clearLevel)
+    }
+
+    @Test
+    fun tamilStrengthLabelsAreLocalized() {
+        val chart = fixtureChart()
+        val totals = Names.GRAHAS_9.associateWith { 120.0 }
+        val ans = KpBrainEngine.answer(
+            chart, question("marriage_promise"), AstrologySettings.DEFAULT, today,
+            shadbalaTotals = totals
+        )
+        assertTrue(ans.strengthEn.contains("Shadbala"))
+        assertTrue(ans.strengthTa.contains("ஷட்பலம்"))
+        assertTrue(!ans.strengthTa.contains("Shadbala"))
+        assertTrue(!ans.strengthTa.contains("untenanted"))
+        assertTrue(!ans.strengthTa.contains("retrograde"))
+    }
+
+    @Test
     fun scannerWindowsStayInRange() {
         val chart = fixtureChart()
         val windows = KpBrainEngine.scanWindows(
@@ -232,6 +287,9 @@ class KpBrainEngineTest {
             assertTrue(w.score > 0)
             assertTrue(!w.start.isBefore(today))
             assertTrue(!w.end.isAfter(today.plusYears(10)))
+            // Antara granularity: never a merged multi-year span.
+            val days = w.end.toEpochDay() - w.start.toEpochDay()
+            assertTrue("window days=$days", days in 0..1200)
         }
     }
 }

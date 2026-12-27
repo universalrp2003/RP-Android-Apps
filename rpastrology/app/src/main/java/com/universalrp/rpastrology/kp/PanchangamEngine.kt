@@ -116,6 +116,23 @@ object PanchangamEngine {
 
     fun yogaName(index: Int, tamil: Boolean): String = if (tamil) YOGA_TA[index] else YOGA_EN[index]
 
+    /**
+     * Full localized tithi name from a 0-based tithi index
+     * (owner 0.8.1): e.g. idx 17 -> "Krishna Tritiya" / "தேய் திருதியை",
+     * idx 14 -> "Purnima", idx 29 -> Amavasya. Never a raw number.
+     */
+    fun tithiFullLabel(tithiIndex: Int, tamil: Boolean): String {
+        val idx = ((tithiIndex % 30) + 30) % 30
+        val waxing = idx < 15
+        val number = idx % 15 + 1
+        return when {
+            idx == 29 -> if (tamil) AMAVASYA_TA else AMAVASYA_EN
+            idx == 14 -> if (tamil) TITHI_TA[14] else TITHI_EN[14]
+            tamil -> (if (waxing) "வளர் " else "தேய் ") + TITHI_TA[number - 1]
+            else -> (if (waxing) "Shukla " else "Krishna ") + TITHI_EN[number - 1]
+        }
+    }
+
     fun karanaName(index: Int, tamil: Boolean): String {
         val k = karanaNameIndex(index)
         return if (tamil) KARANA_TA[k] else KARANA_EN[k]

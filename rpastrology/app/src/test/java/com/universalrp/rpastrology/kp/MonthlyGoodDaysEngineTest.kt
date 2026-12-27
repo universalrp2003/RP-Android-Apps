@@ -102,4 +102,16 @@ class MonthlyGoodDaysEngineTest {
             classify(natalSign = null, natalStar = null, tithi = 10, fallbackGood = false)
         )
     }
+
+    @Test
+    fun tithiAndYogaNamesAreLocalizedNotIndices() {
+        // Owner 0.8.1: idx 17 = Krishna Tritiya; idx 0 yoga = Vishkumbha.
+        assertEquals("Krishna Tritiya", PanchangamEngine.tithiFullLabel(17, false))
+        assertTrue(PanchangamEngine.tithiFullLabel(17, true).contains("திருதியை"))
+        assertEquals("Purnima", PanchangamEngine.tithiFullLabel(14, false))
+        assertEquals("அமாவாசை", PanchangamEngine.tithiFullLabel(29, true))
+        assertEquals("Shukla Pratipada", PanchangamEngine.tithiFullLabel(0, false))
+        assertEquals("Vishkumbha", PanchangamEngine.yogaName(0, false))
+        assertEquals("விஷ்கும்பம்", PanchangamEngine.yogaName(0, true))
+    }
 }

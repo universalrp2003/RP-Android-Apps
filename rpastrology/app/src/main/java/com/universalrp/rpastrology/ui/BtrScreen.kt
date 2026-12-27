@@ -217,8 +217,20 @@ fun BtrScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
+                            "${if (tamil) "வயது" else "Age"} " +
+                                "${java.time.Period.between(result.input.localDateTime.toLocalDate(), pred.peakDate).years} · " +
+                                pred.peakDate.format(
+                                    DateTimeFormatter.ofPattern(
+                                        "MMM yyyy",
+                                        if (tamil) Locale("ta") else Locale.ENGLISH
+                                    )
+                                ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
                             "D-B-A-S: " + pred.chainLords.joinToString("-") { it.name(tamil) } +
-                                " · ${pred.score}/10",
+                                " · ${if (tamil) "மதிப்பெண்" else "Score"} ${pred.score}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

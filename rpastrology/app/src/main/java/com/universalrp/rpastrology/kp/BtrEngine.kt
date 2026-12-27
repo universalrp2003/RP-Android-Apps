@@ -8,6 +8,7 @@ import com.universalrp.rpastrology.engine.ChartResult
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Period
 import java.time.ZoneId
 
 /**
@@ -552,19 +553,42 @@ object BtrEngine {
         val kindKey: String,
         val titleEn: String,
         val titleTa: String,
+        /** Display window, always inside [antaraStart]..[antaraEnd]. */
         val start: LocalDate,
         val end: LocalDate,
         val peakDate: LocalDate,
         val chainLords: List<Graha>,
-        val score: Int
+        /** Level-weighted strength score (not a flat /10). */
+        val score: Int,
+        val antaraStart: LocalDate = start,
+        val antaraEnd: LocalDate = end
     )
 
     /**
+     * Realistic age window (inclusive years) per event kind
+     * (owner 0.8.1). Surgery/accident/gain/legal/loss: 15 to
+     * current age (samples only run to today, so no upper bound).
+     */
+    fun ageRangeFor(kindKey: String): IntRange = when (kindKey) {
+        "degree" -> 18..28
+        "firstjob", "job" -> 19..30
+        "marriage" -> 20..38
+        "child" -> 21..40
+        "promotion" -> 24..60
+        "business" -> 22..55
+        "house" -> 25..65
+        "vehicle" -> 22..65
+        "foreign", "travel" -> 20..65
+        else -> 15..130
+    }
+
+    /**
      * Scans the chart's past DBAS periods from age 15 to [untilDate]
-     * (15-day sampling) and lists the strongest predicted life
-     * events per kind (eventScore >= 5 runs, relaxed to >= 3 to fill
-     * five), de-overlapped around their peak dates. Dates are
-     * run midpoints/peaks extended by a week for display.
+     * (15-day sampling) and lists 6–8 diverse predicted milestones:
+     * at most 2 per event type, realistic age windows enforced,
+     * runs bounded to a single Dasha–Bhukti–Antara (never merged
+     * across Antara/Sookshma boundaries into multi-year spans),
+     * level-weighted scores, returned oldest → newest.
      */
     fun predictPastEvents(
         chart: ChartResult,
@@ -572,32 +596,49 @@ object BtrEngine {
         untilDate: LocalDate
     ): List<PredictedEvent> {
         val zone = chart.input.zoneId
+        val birthDate = chart.input.localDateTime.toLocalDate()
         val birth = chart.input.localDateTime.atZone(zone).toInstant()
         val fromDate = chart.input.localDateTime.plusYears(15).toLocalDate()
         if (!untilDate.isAfter(fromDate)) return emptyList()
         val sigByPlanet = HashMap<Graha, MutableSet<Int>>()
+        val weightByPlanet = HashMap<Graha, HashMap<Int, Int>>()
         for (hs in KpSignificatorEngine.houseSignificators(chart)) {
             for (g in hs.levelA + hs.levelB + hs.levelC + hs.levelD) {
                 sigByPlanet.getOrPut(g) { mutableSetOf() }.add(hs.house)
             }
+            val levels = listOf(hs.levelA to 4, hs.levelB to 3, hs.levelC to 2, hs.levelD to 1)
+            for ((planets, w) in levels) {
+                for (g in planets) {
+                    val m = weightByPlanet.getOrPut(g) { HashMap() }
+                    if ((m[hs.house] ?: 0) < w) m[hs.house] = w
+                }
+            }
         }
-        data class CuspInfo(val cslSig: Set<Int>, val sslSig: Set<Int>, val ssl: Graha)
+        fun bestW(planet: Graha, houses: Set<Int>): Int =
+            houses.maxOfOrNull { weightByPlanet[planet]?.get(it) ?: 0 } ?: 0
+        data class CuspInfo(
+            val csl: Graha, val star: Graha, val ssl: Graha,
+            val cslSig: Set<Int>, val sslSig: Set<Int>
+        )
         val cuspByKind = EVENT_KINDS.map { (kindKey, _) ->
             val levels = RulingPlanets.levelsOf(
                 chart.cuspsSidereal[decidingHouseFor(kindKey) - 1]
             )
             kindKey to CuspInfo(
+                levels.subLord, levels.starLord, levels.subSubLord,
                 sigByPlanet[levels.subLord].orEmpty(),
-                sigByPlanet[levels.subSubLord].orEmpty(),
-                levels.subSubLord
+                sigByPlanet[levels.subSubLord].orEmpty()
             )
         }.toMap()
         data class Sample(
             val date: LocalDate,
-            val scores: Map<String, Int>,
+            val eventScores: Map<String, Int>,
+            val weightedScores: Map<String, Int>,
             val chainLords: List<Graha>,
-            /** Kinds whose primary houses the running DBAS lords signify now. */
-            val dbasPrimaryKinds: Set<String>
+            val dbasPrimaryKinds: Set<String>,
+            val antaraStart: LocalDate,
+            val antaraEnd: LocalDate,
+            val ageYears: Int
         )
         val samples = ArrayList<Sample>()
         var cursor = chart.input.localDateTime.plusYears(15).atZone(zone).toInstant()
@@ -607,12 +648,26 @@ object BtrEngine {
                 birth, chart.moon.siderealLon, cursor,
                 levels = 4, yearDays = settings.yearDays
             )
-            if (chain.isNotEmpty()) {
+            if (chain.size >= 3) {
                 val lords = chain.map { it.lord }
                 val dbasSig = lords.flatMap { sigByPlanet[it].orEmpty() }.toSet()
-                val scores = EVENT_KINDS.associate { (kindKey, _) ->
+                val sampleDate = LocalDateTime.ofInstant(cursor, zone).toLocalDate()
+                val eventScores = HashMap<String, Int>()
+                val weightedScores = HashMap<String, Int>()
+                for ((kindKey, _) in EVENT_KINDS) {
                     val info = cuspByKind.getValue(kindKey)
-                    kindKey to eventScore(kindKey, info.cslSig, info.sslSig, dbasSig, info.ssl, lords)
+                    eventScores[kindKey] = eventScore(
+                        kindKey, info.cslSig, info.sslSig, dbasSig, info.ssl, lords
+                    )
+                    val (primary, supporting, negating) = promiseSetsFor(kindKey)
+                    val focus = primary + supporting
+                    var ws = bestW(info.csl, focus) * 3 +
+                        bestW(info.star, focus) * 2 +
+                        bestW(info.ssl, focus) * 2
+                    ws += lords.sumOf { bestW(it, primary) }.coerceAtMost(12)
+                    ws -= bestW(info.csl, negating) * 2
+                    ws -= lords.sumOf { bestW(it, negating) }.coerceAtMost(8)
+                    weightedScores[kindKey] = ws.coerceAtLeast(0)
                 }
                 val dbasPrimaryKinds = EVENT_KINDS
                     .filter { (kindKey, _) ->
@@ -621,17 +676,27 @@ object BtrEngine {
                     .map { it.first }
                     .toSet()
                 samples += Sample(
-                    LocalDateTime.ofInstant(cursor, zone).toLocalDate(), scores, lords,
-                    dbasPrimaryKinds
+                    date = sampleDate,
+                    eventScores = eventScores,
+                    weightedScores = weightedScores,
+                    chainLords = lords,
+                    dbasPrimaryKinds = dbasPrimaryKinds,
+                    antaraStart = chain[2].start.atZone(zone).toLocalDate(),
+                    antaraEnd = chain[2].end.atZone(zone).toLocalDate(),
+                    ageYears = Period.between(birthDate, sampleDate).years
                 )
             }
             cursor = cursor.plusSeconds(15L * 24L * 3600L)
         }
         fun runsFor(kindKey: String, threshold: Int): List<PredictedEvent> {
             val titles = EVENT_KINDS.first { it.first == kindKey }.second
+            val ageRange = ageRangeFor(kindKey)
             val out = ArrayList<PredictedEvent>()
             var runStart: LocalDate? = null
             var runEnd: LocalDate? = null
+            var runKey: List<Graha>? = null
+            var runAntaraStart: LocalDate? = null
+            var runAntaraEnd: LocalDate? = null
             var peakScore = -1
             var peakDate: LocalDate? = null
             var peakLords: List<Graha> = emptyList()
@@ -639,56 +704,78 @@ object BtrEngine {
                 val st = runStart
                 val en = runEnd
                 val pd = peakDate
-                if (st != null && en != null && pd != null) {
+                val aStart = runAntaraStart
+                val aEnd = runAntaraEnd
+                if (st != null && en != null && pd != null && aStart != null && aEnd != null) {
+                    // Window clamped inside the run's own Antara period.
+                    var wStart = st.minusDays(7)
+                    if (wStart.isBefore(aStart)) wStart = aStart
+                    if (wStart.isAfter(pd)) wStart = pd
+                    var wEnd = en.plusDays(7)
+                    if (wEnd.isAfter(aEnd)) wEnd = aEnd
+                    if (wEnd.isBefore(pd)) wEnd = pd
                     out += PredictedEvent(
                         kindKey, titles.first, titles.second,
-                        st.minusDays(7), en.plusDays(7), pd, peakLords, peakScore
+                        wStart, wEnd, pd, peakLords, peakScore, aStart, aEnd
                     )
                 }
-                runStart = null
-                runEnd = null
-                peakScore = -1
-                peakDate = null
-                peakLords = emptyList()
+                runStart = null; runEnd = null; runKey = null
+                runAntaraStart = null; runAntaraEnd = null
+                peakScore = -1; peakDate = null; peakLords = emptyList()
             }
             for (sm in samples) {
-                val sc = sm.scores[kindKey] ?: 0
-                // A run needs the running DBAS lords themselves to
-                // signify the kind's primary houses — the static CSL
-                // promise alone would otherwise span decades.
-                if (sc >= threshold && kindKey in sm.dbasPrimaryKinds) {
-                    if (runStart == null) runStart = sm.date
-                    runEnd = sm.date
-                    if (sc > peakScore) {
-                        peakScore = sc
-                        peakDate = sm.date
-                        peakLords = sm.chainLords
-                    }
-                } else {
+                val qualifies = (sm.eventScores[kindKey] ?: 0) >= threshold &&
+                    kindKey in sm.dbasPrimaryKinds &&
+                    sm.ageYears in ageRange
+                if (!qualifies) {
                     flush()
+                    continue
+                }
+                val key = sm.chainLords.take(3)
+                val gapTooBig = runEnd != null && sm.date.isAfter(runEnd!!.plusDays(20))
+                if (runStart == null || runKey != key || gapTooBig) flush()
+                if (runStart == null) {
+                    runStart = sm.date
+                    runKey = key
+                    runAntaraStart = sm.antaraStart
+                    runAntaraEnd = sm.antaraEnd
+                }
+                runEnd = sm.date
+                val ws = sm.weightedScores[kindKey] ?: 0
+                if (ws > peakScore) {
+                    peakScore = ws
+                    peakDate = sm.date
+                    peakLords = sm.chainLords
                 }
             }
             flush()
             return out
         }
         fun pick(threshold: Int, picked: MutableList<PredictedEvent>, limit: Int) {
-            val all = EVENT_KINDS.flatMap { runsFor(it.first, threshold) }
-                .sortedWith(
-                    compareByDescending<PredictedEvent> { it.score }
-                        .thenByDescending { it.peakDate }
-                )
-            for (cand in all) {
+            // At most 2 windows per event type, then strongest first.
+            val perKindTop = EVENT_KINDS.flatMap { (kindKey, _) ->
+                runsFor(kindKey, threshold)
+                    .sortedByDescending { it.score }
+                    .take(2)
+            }
+            val candidates = perKindTop.sortedWith(
+                compareByDescending<PredictedEvent> { it.score }
+                    .thenByDescending { it.peakDate }
+            )
+            for (cand in candidates) {
                 if (picked.size >= limit) return
                 val clash = picked.any {
-                    kotlin.math.abs(it.peakDate.toEpochDay() - cand.peakDate.toEpochDay()) < 45
+                    kotlin.math.abs(it.peakDate.toEpochDay() - cand.peakDate.toEpochDay()) < 45 ||
+                        it.kindKey == cand.kindKey &&
+                        kotlin.math.abs(it.peakDate.toEpochDay() - cand.peakDate.toEpochDay()) < 365
                 }
                 if (!clash) picked += cand
             }
         }
         val picked = ArrayList<PredictedEvent>()
         pick(5, picked, 8)
-        if (picked.size < 5) pick(3, picked, 8)
-        return picked.sortedByDescending { it.peakDate }
+        if (picked.size < 6) pick(3, picked, 8)
+        return picked.sortedBy { it.peakDate }
     }
 
     // ------------------------------------------------------------------

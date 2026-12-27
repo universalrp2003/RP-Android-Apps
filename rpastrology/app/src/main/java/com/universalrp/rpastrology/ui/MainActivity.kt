@@ -1405,6 +1405,7 @@ private fun ChartResultScreen(
             }
         }
 
+        val resultScrollState = rememberScrollState()
         ScrollableTabRow(
             selectedTabIndex = tab,
             containerColor = MaterialTheme.colorScheme.surface
@@ -1429,7 +1430,7 @@ private fun ChartResultScreen(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(resultScrollState)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1552,7 +1553,8 @@ private fun ChartResultScreen(
                     KpBrainScreen(
                         result = result,
                         tamil = tamil,
-                        settings = settings
+                        settings = settings,
+                        scrollState = resultScrollState
                     )
                 }
             }

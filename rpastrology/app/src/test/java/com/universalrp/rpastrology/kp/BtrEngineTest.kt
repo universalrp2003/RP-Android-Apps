@@ -355,15 +355,32 @@ class BtrEngineTest {
         val until = LocalDate.of(2026, 12, 27)
         val preds = BtrEngine.predictPastEvents(chart, AstrologySettings.DEFAULT, until)
         assertTrue("preds=$preds", preds.size in 1..8)
+        val birthDate = LocalDate.of(1981, 8, 13)
         for (pr in preds) {
-            assertTrue(pr.score >= 3)
+            assertTrue(pr.score > 0)
             assertTrue(!pr.peakDate.isBefore(LocalDate.of(1996, 8, 13)))
             assertTrue(!pr.peakDate.isAfter(until))
             assertTrue(pr.titleEn.isNotBlank() && pr.chainLords.isNotEmpty())
             assertTrue(!pr.end.isBefore(pr.start))
+            // Window lies inside its own Dasha-Bhukti-Antara period
+            // and contains the peak date (never a multi-year merge).
+            assertTrue(!pr.start.isBefore(pr.antaraStart))
+            assertTrue(!pr.end.isAfter(pr.antaraEnd))
+            assertTrue(!pr.peakDate.isBefore(pr.start) && !pr.peakDate.isAfter(pr.end))
+            // Realistic age windows are enforced per event type.
+            val age = java.time.Period.between(birthDate, pr.peakDate).years
+            assertTrue("age $age for ${pr.kindKey}", age in BtrEngine.ageRangeFor(pr.kindKey))
+            if (pr.kindKey == "child") assertTrue("child age $age", age in 21..40)
+            if (pr.kindKey == "degree") assertTrue("degree age $age", age in 18..28)
+            if (pr.kindKey == "marriage") assertTrue("marriage age $age", age in 20..38)
         }
-        // De-overlapped peaks: no two within 45 days.
+        // At most 2 predictions per event type.
+        val byKind = preds.groupingBy { it.kindKey }.eachCount()
+        assertTrue(byKind.values.all { it <= 2 })
+        // Chronological oldest -> newest.
         val sorted = preds.map { it.peakDate }.sorted()
+        assertEquals(sorted, preds.map { it.peakDate })
+        // De-overlapped peaks: no two within 45 days.
         for (i in 0 until sorted.size - 1) {
             assertTrue(sorted[i + 1].toEpochDay() - sorted[i].toEpochDay() >= 45)
         }
