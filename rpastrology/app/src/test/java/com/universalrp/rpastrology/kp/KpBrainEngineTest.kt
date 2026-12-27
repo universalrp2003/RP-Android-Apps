@@ -1,0 +1,237 @@
+package com.universalrp.rpastrology.kp
+
+import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.engine.BirthInput
+import com.universalrp.rpastrology.engine.ChartResult
+import com.universalrp.rpastrology.engine.PlanetPosition
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * KP Brain (owner 0.8.0): catalog, bilingual intent matching, the
+ * 5-layer answer on the Ramesh fixture chart, Punarphoo parity with
+ * the Marriage detector, transit/Chandrashtamam logic with an
+ * injected synthetic transit provider (no native ephemeris here).
+ */
+class KpBrainEngineTest {
+
+    private fun fixturePosition(graha: Graha, lon: Double, speed: Double): PlanetPosition {
+        val star = Nakshatra.starIndexOf(lon)
+        return PlanetPosition(
+            graha = graha,
+            siderealLon = lon,
+            speedLonDegPerDay = speed,
+            retrograde = speed < 0,
+            signIndex = Nakshatra.signIndexOf(lon),
+            starIndex = star,
+            pada = Nakshatra.padaOf(lon),
+            starLord = Nakshatra.lordOfStar(star),
+            subLord = SubLordTable.subLordOf(lon).lord,
+            subSubLord = SubLordTable.subSubLordOf(lon).lord,
+            subSubSubLord = SubLordTable.subSubSubLordOf(lon).lord
+        )
+    }
+
+    private val fixtureCusps = listOf(
+        208.92875279, 237.79889397, 267.00086411, 297.74191070, 329.74255893, 0.72331317,
+        28.92875279, 57.79889397, 87.00086411, 117.74191070, 149.74255893, 180.72331317
+    )
+
+    private fun fixtureChart(): ChartResult {
+        val bodies = listOf(
+            Triple(Graha.SUN, 116.93049141, 0.95992032),
+            Triple(Graha.MOON, 268.00334273, 12.63839015),
+            Triple(Graha.MARS, 83.73329084, 0.65353884),
+            Triple(Graha.MERCURY, 120.16030491, 1.99064244),
+            Triple(Graha.JUPITER, 164.66555992, 0.17594355),
+            Triple(Graha.VENUS, 150.18942157, 1.19617934),
+            Triple(Graha.SATURN, 163.17406784, 0.09726939),
+            Triple(Graha.RAHU, 97.12655220, -0.05293902)
+        )
+        val planets = bodies.map { (g, l, sp) -> fixturePosition(g, l, sp) }.toMutableList()
+        val rahu = planets.first { it.graha == Graha.RAHU }
+        val ketuLon = (rahu.siderealLon + 180.0) % 360.0
+        planets.add(fixturePosition(Graha.KETU, ketuLon, rahu.speedLonDegPerDay))
+        val (balanceLord, balanceDays) =
+            Vimshottari.balanceAtBirth(planets.first { it.graha == Graha.MOON }.siderealLon)
+        return ChartResult(
+            input = BirthInput(
+                name = "Ramesh",
+                localDateTime = LocalDateTime.of(1981, 8, 13, 12, 26, 30),
+                zoneId = ZoneId.of("Asia/Kolkata"),
+                latitudeDeg = 10.716667,
+                longitudeDeg = 77.883333
+            ),
+            jdUt = 0.0,
+            ayanamsaDeg = 23.76657693,
+            planets = planets,
+            ascendantSidereal = fixtureCusps[0],
+            cuspsSidereal = fixtureCusps,
+            dashaBalanceLord = balanceLord,
+            dashaBalanceDays = balanceDays
+        )
+    }
+
+    private fun question(id: String) = KpBrainEngine.QUESTIONS.first { it.id == id }
+
+    private val today: LocalDate = LocalDate.of(2026, 12, 27)
+
+    @Test
+    fun catalogHas35PlusQuestionsAcrossAllCategories() {
+        assertTrue("count=${KpBrainEngine.QUESTIONS.size}", KpBrainEngine.QUESTIONS.size in 35..40)
+        assertEquals(7, KpBrainEngine.CATEGORIES.size)
+        for (cat in 0..6) {
+            assertTrue("category $cat", KpBrainEngine.QUESTIONS.any { it.category == cat })
+        }
+        assertEquals(setOf(2, 7, 11), question("marriage_promise").favHouses)
+        assertEquals(7, question("marriage_promise").primaryCusp)
+        assertEquals(setOf(2, 5, 11), question("child_promise").favHouses)
+        assertEquals(setOf(1, 6, 8, 12), question("health_vulnerability").denHouses)
+        // Every question carries both language titles and keywords.
+        for (q in KpBrainEngine.QUESTIONS) {
+            assertTrue(q.titleEn.isNotBlank() && q.titleTa.isNotBlank())
+            assertTrue(q.keywords.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun intentMatchingEnglishAndTamil() {
+        assertEquals("marriage_promise", KpBrainEngine.matchQuestion("When will my marriage happen?")?.id)
+        assertEquals("foreign_trip", KpBrainEngine.matchQuestion("வெளிநாட்டுப் பயணம் எப்போது வரும்?")?.id)
+        assertEquals("debt_clearance", KpBrainEngine.matchQuestion("கடன் தீர்வு ஆகுமா?")?.id)
+        assertEquals("govt_job", KpBrainEngine.matchQuestion("அரசு வேலை வாய்ப்பு?")?.id)
+        assertNull(KpBrainEngine.matchQuestion(""))
+        assertNull(KpBrainEngine.matchQuestion("zzzqqq"))
+    }
+
+    @Test
+    fun genericAnswerIsCompleteAndGrounded() {
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("marriage_promise"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(ans.confidence in 35..95)
+        assertEquals(4, ans.proofEn.size)
+        assertEquals(4, ans.proofTa.size)
+        assertTrue(ans.proofEn[0].contains("7th cusp chain"))
+        assertTrue(ans.proofTa[1].contains("ஆம் பாவ உபநாதன்"))
+        assertTrue(ans.explanationEn.contains("favorable weight"))
+        assertTrue(ans.explanationTa.isNotBlank())
+        assertTrue(ans.strengthEn.contains("SAV"))
+        // No transit provider injected: graceful unavailable note.
+        assertTrue(ans.transitEn.contains("unavailable"))
+        // Windows: at most 5, chronological, well-formed.
+        assertTrue(ans.windows.size <= 5)
+        assertEquals(ans.windows.sortedBy { it.start }, ans.windows)
+        for (w in ans.windows) {
+            assertTrue(!w.end.isBefore(w.start))
+            assertTrue(!w.start.isBefore(today))
+        }
+        assertEquals(4, ans.currentChain.size)
+    }
+
+    @Test
+    fun punarphooQuestionMatchesMarriageDetectorBothWays() {
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("marriage_delay"), AstrologySettings.DEFAULT, today
+        )
+        val present = KpSignificatorEngine.hasPunarphoo(chart)
+        assertTrue(ans.explanationEn.contains(if (present) "PRESENT" else "No Punarphoo"))
+
+        // Saturn in Hasta (Moon star, lon 165) -> Punarphoo Present,
+        // the exact Marriage-detector result.
+        val moonSat = chart.copy(
+            planets = chart.planets.map { p ->
+                if (p.graha == Graha.SATURN) fixturePosition(Graha.SATURN, 165.0, 0.1) else p
+            }
+        )
+        assertTrue(KpSignificatorEngine.hasPunarphoo(moonSat))
+        val ans2 = KpBrainEngine.answer(
+            moonSat, question("marriage_delay"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(ans2.explanationEn.contains("PRESENT"))
+        // Promise downgraded exactly one grade by the dosham.
+        val generic = KpBrainEngine.answer(
+            moonSat, question("marriage_promise"), AstrologySettings.DEFAULT, today
+        )
+        val expected = when (generic.promise) {
+            BrainPromise.STRONG -> BrainPromise.MODERATE
+            else -> BrainPromise.WEAK
+        }
+        assertEquals(expected, ans2.promise)
+        assertTrue(ans2.explanationTa.contains("புனர்பூ தோஷம்"))
+    }
+
+    @Test
+    fun transitImpactWithFakeProviderDetectsChandrashtamam() {
+        val chart = fixtureChart()
+        val natalMoonSign = chart.moon.signIndex // Sagittarius (8)
+        val chandraLon = ((natalMoonSign + 7) % 12) * 30.0 + 10.0 // 8th sign
+        val provider: (Graha, Instant) -> Double? = { g, _ ->
+            when (g) {
+                Graha.MOON -> chandraLon
+                Graha.JUPITER -> 140.0
+                Graha.SATURN -> 320.0
+                Graha.RAHU -> 20.0
+                Graha.SUN -> 260.0
+                else -> null
+            }
+        }
+        val ans = KpBrainEngine.answer(
+            chart, question("transit_impact"), AstrologySettings.DEFAULT, today,
+            siderealLonAt = provider
+        )
+        assertEquals(BrainPromise.WEAK, ans.promise)
+        assertTrue(ans.explanationEn.contains("Chandrashtamam is running NOW"))
+        assertTrue(ans.transitEn.contains("Jupiter"))
+        // BAV bindus are reported for supplied transits.
+        assertTrue(ans.transitEn.contains("BAV"))
+    }
+
+    @Test
+    fun currentDbasAndFieldsSpecialsAnswer() {
+        val chart = fixtureChart()
+        val cur = KpBrainEngine.answer(
+            chart, question("current_dbas"), AstrologySettings.DEFAULT, today
+        )
+        assertEquals(4, cur.currentChain.size)
+        assertTrue(cur.explanationEn.contains("Running now: Dasha"))
+        assertTrue(cur.explanationTa.contains("தற்போது ஓடுவது"))
+
+        val fields = KpBrainEngine.answer(
+            chart, question("career_fields"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(fields.explanationEn.contains("Career fields indicated"))
+        assertTrue(fields.explanationTa.contains("துறைகள்"))
+
+        val love = KpBrainEngine.answer(
+            chart, question("love_arranged"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(
+            love.explanationEn.contains("house weight") && love.explanationEn.contains("7th CSL chain")
+        )
+    }
+
+    @Test
+    fun scannerWindowsStayInRange() {
+        val chart = fixtureChart()
+        val windows = KpBrainEngine.scanWindows(
+            chart, AstrologySettings.DEFAULT,
+            fav = setOf(2, 7, 11), den = setOf(1, 6, 10),
+            from = today, to = today.plusYears(10), limit = 5
+        )
+        assertTrue(windows.size <= 5)
+        for (w in windows) {
+            assertTrue(w.score > 0)
+            assertTrue(!w.start.isBefore(today))
+            assertTrue(!w.end.isAfter(today.plusYears(10)))
+        }
+    }
+}

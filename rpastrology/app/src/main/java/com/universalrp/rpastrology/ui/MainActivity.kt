@@ -1251,7 +1251,7 @@ private fun ChartResultScreen(
     // windows, where male/female details are entered). Values are
     // original tab indices.
     // BTR first (owner 0.7.3): rectify the birth time before reading.
-    val tabOrder = listOf(14, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
+    val tabOrder = listOf(14, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8, 15)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),
@@ -1267,7 +1267,8 @@ private fun ChartResultScreen(
         stringResource(R.string.tab_ashtakavarga),
         stringResource(R.string.tab_shadbala),
         stringResource(R.string.tab_porutham),
-        stringResource(R.string.btr_title)
+        stringResource(R.string.btr_title),
+        stringResource(R.string.tab_kp_brain)
     )
 
     val input = result.input
@@ -1546,6 +1547,14 @@ private fun ChartResultScreen(
                         onRecalculate = { newResult -> result = newResult }
                     )
                 }
+                15 -> {
+                    SectionHeader(stringResource(R.string.tab_kp_brain))
+                    KpBrainScreen(
+                        result = result,
+                        tamil = tamil,
+                        settings = settings
+                    )
+                }
             }
 
             Button(onClick = { shareAllPages() }, modifier = Modifier.fillMaxWidth()) {
@@ -1559,6 +1568,13 @@ private fun ChartResultScreen(
             }
             OutlinedButton(onClick = { saveCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.save_page))
+            }
+
+            OutlinedButton(
+                onClick = { tab = tabOrder.indexOf(15) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("🧠 " + stringResource(R.string.tab_kp_brain))
             }
 
             OutlinedButton(
