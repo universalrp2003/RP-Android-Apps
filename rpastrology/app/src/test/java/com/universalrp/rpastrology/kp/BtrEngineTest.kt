@@ -224,9 +224,9 @@ class BtrEngineTest {
             10,
             BtrEngine.eventScore("marriage", setOf(7, 2), setOf(11), setOf(7), Graha.VENUS, chain)
         )
-        // Supporting only.
+        // Supporting only: CSL promise +3 (owner 0.8.0 scoring).
         assertEquals(
-            2,
+            3,
             BtrEngine.eventScore("marriage", setOf(2), setOf(3), setOf(4), Graha.SATURN, chain)
         )
         // Negation (6 = 12th from 7) wipes it out.
@@ -234,14 +234,14 @@ class BtrEngineTest {
             0,
             BtrEngine.eventScore("marriage", setOf(6), setOf(3), setOf(4), Graha.SATURN, chain)
         )
-        // Child: CSL primary 5 (+3), DBAS supporting 11 (+2), SSL negating 4 (-3) = 2.
+        // Child: CSL primary +3, DBAS supporting +5 = 8 (0.8.0 scoring).
         assertEquals(
-            2,
+            8,
             BtrEngine.eventScore("child", setOf(5), setOf(4), setOf(11), Graha.SATURN, chain)
         )
-        // Property: SSL +3, chain bonus +1, DBAS +2, CSL negating 3 -3 = 3.
+        // Property: SSL confirmation +2, DBAS alignment +5 = 7.
         assertEquals(
-            3,
+            7,
             BtrEngine.eventScore("house", setOf(3), setOf(11), setOf(4), Graha.MARS, chain)
         )
     }
@@ -292,6 +292,121 @@ class BtrEngineTest {
                 a.totalScore > b.totalScore ||
                     (a.totalScore == b.totalScore && a.matches >= b.matches)
             )
+        }
+    }
+
+    // --- Owner 0.8.0: 14 kinds, negative anchors, predictor, solver ---
+
+    @Test
+    fun fourteenEventKindsWithSpecHouses() {
+        assertEquals(14, BtrEngine.EVENT_KINDS.size)
+        assertEquals(setOf(4, 11, 12), BtrEngine.housesFor("house"))
+        assertEquals(setOf(4, 11), BtrEngine.housesFor("vehicle"))
+        assertEquals(setOf(4, 9, 11), BtrEngine.housesFor("degree"))
+        assertEquals(setOf(3, 9, 12), BtrEngine.housesFor("foreign"))
+        assertEquals(setOf(6, 8, 12), BtrEngine.housesFor("accident"))
+        assertEquals(setOf(6, 8, 12), BtrEngine.housesFor("legal"))
+        assertEquals(setOf(2, 6, 11), BtrEngine.housesFor("gain"))
+        assertEquals(setOf(2, 7, 8, 12), BtrEngine.housesFor("loss"))
+        assertEquals(8, BtrEngine.decidingHouseFor("accident"))
+        assertEquals(11, BtrEngine.decidingHouseFor("gain"))
+        assertEquals(setOf(2, 7, 10, 11), BtrEngine.housesFor("business"))
+    }
+
+    @Test
+    fun negativeAnchorsScoreFiveWhenEventAbsent() {
+        val events = listOf(
+            BtrEngine.LifeEvent(
+                "child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு",
+                BtrEngine.housesFor("child"), negative = true
+            ),
+            BtrEngine.LifeEvent(
+                "marriage", LocalDate.of(2008, 9, 14), "Marriage", "திருமணம்",
+                BtrEngine.housesFor("marriage"), negative = false
+            )
+        )
+        val rows = BtrEngine.lifeEventsFromRows(
+            listOf(
+                Triple("child", "2009-07-03", true),
+                Triple("marriage", "2008-09-14", false),
+                Triple("gain", "", true)
+            )
+        )
+        assertEquals(2, rows.size)
+        assertTrue(rows[0].negative)
+        assertTrue(!rows[1].negative)
+        assertEquals(5 + 10, BtrEngine.maxScoreFor(rows))
+
+        val eval = BtrEngine.evaluateEventCandidate(
+            fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30)),
+            events, AstrologySettings.DEFAULT
+        )
+        val neg = eval.matches.first()
+        assertTrue(neg.score in 0..5)
+        // Negative: satisfied (+5) exactly when the event does not trigger.
+        assertEquals(neg.score == 5, neg.matches)
+        val pos = eval.matches[1]
+        assertTrue(pos.score in 0..10)
+    }
+
+    @Test
+    fun predictorFindsPastEventsFromAge15() {
+        val chart = fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30))
+        val until = LocalDate.of(2026, 12, 27)
+        val preds = BtrEngine.predictPastEvents(chart, AstrologySettings.DEFAULT, until)
+        assertTrue("preds=$preds", preds.size in 1..8)
+        val birthDate = LocalDate.of(1981, 8, 13)
+        for (pr in preds) {
+            assertTrue(pr.score > 0)
+            assertTrue(!pr.peakDate.isBefore(LocalDate.of(1996, 8, 13)))
+            assertTrue(!pr.peakDate.isAfter(until))
+            assertTrue(pr.titleEn.isNotBlank() && pr.chainLords.isNotEmpty())
+            assertTrue(!pr.end.isBefore(pr.start))
+            // Window lies inside its own Dasha-Bhukti-Antara period
+            // and contains the peak date (never a multi-year merge).
+            assertTrue(!pr.start.isBefore(pr.antaraStart))
+            assertTrue(!pr.end.isAfter(pr.antaraEnd))
+            assertTrue(!pr.peakDate.isBefore(pr.start) && !pr.peakDate.isAfter(pr.end))
+            // Realistic age windows are enforced per event type.
+            val age = java.time.Period.between(birthDate, pr.peakDate).years
+            assertTrue("age $age for ${pr.kindKey}", age in BtrEngine.ageRangeFor(pr.kindKey))
+            if (pr.kindKey == "child") assertTrue("child age $age", age in 21..40)
+            if (pr.kindKey == "degree") assertTrue("degree age $age", age in 18..28)
+            if (pr.kindKey == "marriage") assertTrue("marriage age $age", age in 20..38)
+        }
+        // At most 2 predictions per event type.
+        val byKind = preds.groupingBy { it.kindKey }.eachCount()
+        assertTrue(byKind.values.all { it <= 2 })
+        // Chronological oldest -> newest.
+        val sorted = preds.map { it.peakDate }.sorted()
+        assertEquals(sorted, preds.map { it.peakDate })
+        // De-overlapped peaks: no two within 45 days.
+        for (i in 0 until sorted.size - 1) {
+            assertTrue(sorted[i + 1].toEpochDay() - sorted[i].toEpochDay() >= 45)
+        }
+    }
+
+    @Test
+    fun twoStageScanReturnsTopWindows() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val recorded = Instant.parse("1981-08-13T06:56:30Z")
+        val events = listOf(
+            BtrEngine.LifeEvent(
+                "child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு",
+                BtrEngine.housesFor("child")
+            )
+        )
+        val candidates = BtrEngine.scanEventsTwoStage(
+            AstrologySettings.DEFAULT, recorded, zone,
+            Place("Oddanchatram", "ஒட்டன்சத்திரம்", 10.5535, 77.8213, "Asia/Kolkata"),
+            events, { instant -> fixtureChart(LocalDateTime.ofInstant(instant, zone)) }, 2
+        )
+        assertTrue("candidates=$candidates", candidates.isNotEmpty())
+        assertTrue(candidates.size <= 5)
+        for (c in candidates) {
+            assertTrue(c.totalScore in 0..10)
+            assertTrue(!c.windowEnd.isBefore(c.windowStart))
+            assertEquals(1, c.perEvent.size)
         }
     }
 }

@@ -52,6 +52,7 @@ class SafBridgeActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
+            var importedCount = 0
             val ok = runCatching {
                 val text = contentResolver.openInputStream(uri)?.use {
                     it.readBytes().toString(Charsets.UTF_8)
@@ -60,14 +61,17 @@ class SafBridgeActivity : ComponentActivity() {
                     ProfileJson.decodeBackup(text) ?: error("bad backup")
                 val store = ProfileStore(this)
                 val existingIds = store.load().map { it.id }.toSet()
-                val merged = store.load() + importedProfiles.filter { it.id !in existingIds }
+                val fresh = importedProfiles.filter { it.id !in existingIds }
+                importedCount = fresh.size
+                val merged = store.load() + fresh
                 store.saveAll(merged)
                 AstrologySettings.save(this, importedSettings)
                 true
             }.getOrDefault(false)
             Toast.makeText(
                 this,
-                getString(if (ok) R.string.json_imported_toast else R.string.json_import_failed),
+                if (ok) getString(R.string.json_imported_count, importedCount)
+                else getString(R.string.json_import_failed),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -77,8 +81,10 @@ class SafBridgeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         when (intent?.getStringExtra(EXTRA_MODE)) {
-            MODE_EXPORT -> exportLauncher.launch("rp-astrology-backup.json")
-            MODE_IMPORT -> importLauncher.launch(arrayOf("application/json", "text/plain"))
+            MODE_EXPORT -> exportLauncher.launch("rp_astrology_charts_backup.json")
+            MODE_IMPORT -> // Xiaomi/MIUI-safe MIME set (owner 0.8.0): some MIUI pickers
+            // return nothing for a bare application/json filter.
+            importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
             else -> finish()
         }
     }

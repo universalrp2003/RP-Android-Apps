@@ -1,6 +1,9 @@
 package com.universalrp.rpastrology.ui
 
-import android.app.DatePickerDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -415,10 +418,12 @@ internal fun computePanchDay(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var date by remember { mutableStateOf(LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var latText by remember { mutableStateOf("10.716667") }
     var lonText by remember { mutableStateOf("77.883333") }
     var placeName by remember {
@@ -472,13 +477,7 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = {
-                    DatePickerDialog(
-                        context,
-                        { _, y, m, d -> date = LocalDate.of(y, m + 1, d) },
-                        date.year, date.monthValue - 1, date.dayOfMonth
-                    ).show()
-                },
+                onClick = { showDatePicker = true },
                 modifier = Modifier.weight(1.4f)
             ) {
                 Text(dateLabel, fontWeight = FontWeight.Bold)
@@ -502,7 +501,7 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
         )
         LatLonFields(latText, { latText = it }, lonText, { lonText = it })
         Text(
-            "${stringResource(R.string.place)}: $placeName",
+            "${if (tamil) "இடம்" else "Location"}: $placeName",
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.labelMedium
         )
@@ -700,16 +699,42 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             ),
             native = null
         )
+    // Compose Material3 date picker (owner 0.8.3): replaces the
+    // legacy android.app dialog (MIUI BadTokenException crash).
+    // Labels from the app-language flag (Dialog locale unreliable).
+    if (showDatePicker) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        date = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                    }
+                    showDatePicker = false
+                }) { Text(if (tamil) "சரி" else "OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
+            }
+        ) { DatePicker(state = state) }
+    }
 }
 }
 
 
 // ---------- Hora chart (home tool) ----------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HoraScreen(tamil: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var date by remember { mutableStateOf(LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var latText by remember { mutableStateOf("10.716667") }
     var lonText by remember { mutableStateOf("77.883333") }
     var placeName by remember {
@@ -762,13 +787,7 @@ fun HoraScreen(tamil: Boolean, onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = {
-                    DatePickerDialog(
-                        context,
-                        { _, y, m, d -> date = LocalDate.of(y, m + 1, d) },
-                        date.year, date.monthValue - 1, date.dayOfMonth
-                    ).show()
-                },
+                onClick = { showDatePicker = true },
                 modifier = Modifier.weight(1.4f)
             ) {
                 Text(dateLabel, fontWeight = FontWeight.Bold)
@@ -892,6 +911,31 @@ fun HoraScreen(tamil: Boolean, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    // Compose Material3 date picker (owner 0.8.3): replaces the
+    // legacy android.app dialog (MIUI BadTokenException crash).
+    // Labels from the app-language flag (Dialog locale unreliable).
+    if (showDatePicker) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        date = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                    }
+                    showDatePicker = false
+                }) { Text(if (tamil) "சரி" else "OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
+            }
+        ) { DatePicker(state = state) }
     }
 }
 
@@ -1337,36 +1381,36 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     PanchLine(
-                        "${stringResource(R.string.porutham_male)} 7th CSL",
+                        "${stringResource(R.string.porutham_male)} ${if (tamil) "7ஆம் பாவ உபநாதன்" else "7th CSL"}",
                         kpr.maleCsl7.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_female)} 7th CSL",
+                        "${stringResource(R.string.porutham_female)} ${if (tamil) "7ஆம் பாவ உபநாதன்" else "7th CSL"}",
                         kpr.femaleCsl7.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_male)} 5th CSL",
+                        "${stringResource(R.string.porutham_male)} ${if (tamil) "5ஆம் பாவ உபநாதன்" else "5th CSL"}",
                         kpr.maleCsl5.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_female)} 5th CSL",
+                        "${stringResource(R.string.porutham_female)} ${if (tamil) "5ஆம் பாவ உபநாதன்" else "5th CSL"}",
                         kpr.femaleCsl5.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_male)} 11th CSL",
+                        "${stringResource(R.string.porutham_male)} ${if (tamil) "11ஆம் பாவ உபநாதன்" else "11th CSL"}",
                         kpr.maleCsl11.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_female)} 11th CSL",
+                        "${stringResource(R.string.porutham_female)} ${if (tamil) "11ஆம் பாவ உபநாதன்" else "11th CSL"}",
                         kpr.femaleCsl11.name(tamil)
                     )
                     PanchLine(
                         if (tamil) "புனர்பூ தோஷம் (ஆண்)" else "Punarpu Dosha (Male)",
-                        if (kpr.punarpuMale) (if (tamil) "உண்டு" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                        if (kpr.punarpuMale) (if (tamil) "உள்ளது" else "Present") else (if (tamil) "இல்லை" else "Absent")
                     )
                     PanchLine(
                         if (tamil) "புனர்பூ தோஷம் (பெண்)" else "Punarpu Dosha (Female)",
-                        if (kpr.punarpuFemale) (if (tamil) "உண்டு" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                        if (kpr.punarpuFemale) (if (tamil) "உள்ளது" else "Present") else (if (tamil) "இல்லை" else "Absent")
                     )
                     Text(
                         if (tamil) kpr.verdictTa else kpr.verdictEn,

@@ -139,10 +139,12 @@ fun DateTimeButtons(
                         onDate(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text(if (tamil) "சரி" else "OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
             }
         ) {
             DatePicker(state = state)
@@ -162,10 +164,12 @@ fun DateTimeButtons(
                 TextButton(onClick = {
                     onTime(LocalTime.of(state.hour, state.minute, pickerSec))
                     showTimePicker = false
-                }) { Text("OK") }
+                }) { Text(if (tamil) "சரி" else "OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
             },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -397,22 +401,38 @@ fun LiveRulingCard(tamil: Boolean, lat: Double?, lon: Double?, zone: ZoneId) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.ruling_now),
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium
-            )
-            DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
-            Row {
-                FilledTonalButton(onClick = {
-                    val now = LocalDateTime.now(zone)
-                    date = now.toLocalDate()
-                    time = now.toLocalTime().withSecond(0).withNano(0)
-                }) {
-                    Text(stringResource(R.string.now_button))
+            // Header row (owner 0.8.5): title + Now button top-right,
+            // no orphan button row under the date/time fields.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Title may wrap; the Now button never does (owner
+                // 0.8.6 fix: இப்போது must stay on one line).
+                Text(
+                    stringResource(R.string.ruling_now),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                FilledTonalButton(
+                    onClick = {
+                        val now = LocalDateTime.now(zone)
+                        date = now.toLocalDate()
+                        time = now.toLocalTime().withSecond(0).withNano(0)
+                    },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.now_button),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
+            DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
             val current = calc
             when {
                 lat == null || lon == null -> Text(

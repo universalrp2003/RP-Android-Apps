@@ -266,9 +266,10 @@
     <string name="muhurtham_top10">சிறந்த 10 நேரங்கள்</string>
     <string name="muhurtham_score">மதிப்பெண்</string>
     <string name="btr_title">துல்லியமான பிறந்த நேரத்தை கண்டறியும் ஆராய்ச்சி</string>
-    <string name="btr_subtitle">பதிவு செய்த பிறப்பு நேரத்தை ஆலோசனை நேர உள்ளீட்டார்களுடன் பொருத்தவும் அல்லது வாழ்க்கை நிகழ்வுகளால் சரிபார்க்கவும்.</string>
+    <string name="tab_kp_brain">KP அறிஞர்</string>
+    <string name="btr_subtitle">பதிவு செய்த பிறப்பு நேரத்தை உண்மையான வாழ்க்கை நிகழ்வுகளால் சரிபார்க்கவும்: கணித்த கடந்த நிகழ்வுகளை உறுதிப்படுத்தி, சொந்த நிகழ்வுகளைச் சேர்த்து, இரண்டு-நிலை ஆய்வை இயக்கவும்.</string>
     <string name="btr_mode_a">முறை A — RP திருத்தம்</string>
-    <string name="btr_mode_b">முறை B — நிகழ்வு சரிபார்ப்பு</string>
+    <string name="btr_mode_b">நிகழ்வு சரிபார்ப்பு</string>
     <string name="btr_use_now">தற்போது</string>
     <string name="btr_prefilled_hint">இந்த ஜாதகத்தின் பிறப்பு தேதி, நேரம் மற்றும் இடம் நிரப்பப்பட்டுள்ளது — தேவைக்கேற்ப மாற்றவும் அல்லது தற்போது என்பதை அழுத்தவும்.</string>
     <string name="btr_scan">ஆய்வு செய்</string>
@@ -307,6 +308,8 @@
     <string name="json_exported_toast">காப்புப்பிரதி ஏற்றுமதி செய்யப்பட்டது</string>
     <string name="json_imported_toast">காப்புப்பிரதி இறக்குமதி செய்யப்பட்டது — ஜாதகங்கள் மீட்டமைக்கப்பட்டன</string>
     <string name="json_import_failed">அந்தக் காப்புப்பிரதிக் கோப்பைப் படிக்க முடியவில்லை</string>
+    <string name="json_open_failed">கோப்புத் தேர்வைத் திறக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="json_imported_count">%1$d ஜாதகங்கள் இறக்குமதி செய்யப்பட்டன — காப்புப்பிரதி மீட்டமைக்கப்பட்டது</string>
     <string name="kp_porutham_title">KP பொருத்தம்</string>
     <string name="settings_button_desc">KP அமைப்புகள்</string>
     <string name="back">பின்செல்</string>

@@ -374,11 +374,12 @@ class Phase2EngineTest {
         // 12.5 h / 12 ≈ 1.0417 h per hora: +1.1 h is the second (Mars) hora.
         val second = sunrise.plusSeconds(3960)
         assertEquals(Graha.MARS, PanchangamEngine.horaLordAt(sunrise, sunset, nextSunrise, second, DayOfWeek.MONDAY))
-        // Monday Rahu Kalam = 8th segment of daylight.
+        // Monday Rahu Kalam = 2nd segment of daylight (printed
+        // Tamil panchangam table; corrected owner 0.7.8).
         val window = PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.RAHU_KALAM, DayOfWeek.MONDAY, sunrise, sunset)
         val dayMs = sunset.toEpochMilli() - sunrise.toEpochMilli()
-        assertEquals(sunrise.toEpochMilli() + 7 * dayMs / 8, window.first.toEpochMilli())
-        assertEquals(sunrise.toEpochMilli() + dayMs, window.second.toEpochMilli())
+        assertEquals(sunrise.toEpochMilli() + dayMs / 8, window.first.toEpochMilli())
+        assertEquals(sunrise.toEpochMilli() + 2 * dayMs / 8, window.second.toEpochMilli())
         // Saturday Gulikai = 1st segment.
         val g = PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.GULIKAI, DayOfWeek.SATURDAY, sunrise, sunset)
         assertEquals(sunrise.toEpochMilli(), g.first.toEpochMilli())

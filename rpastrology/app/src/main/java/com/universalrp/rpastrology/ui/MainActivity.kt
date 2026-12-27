@@ -277,6 +277,10 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
         )
     }
     var homeScreen by remember { mutableStateOf<String?>(null) }
+    // Wisdom disclaimer (owner 0.8.5): first launch + new DOB calc.
+    var showDisclaimer by remember {
+        mutableStateOf(!AppPrefs.seenFirstLaunchDisclaimer(baseContext))
+    }
     // 0.5.0: the live 3D sky is the first launch screen (unless the app
     // was opened from a Maps share, which lands straight on the form).
     var showSky by remember { mutableStateOf(sharedText.isNullOrBlank()) }
@@ -289,6 +293,14 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
             result = null
         } else {
             homeScreen = null
+        }
+    }
+
+    // Wisdom disclaimer dialog (first launch / new date of birth).
+    if (showDisclaimer) {
+        WisdomDisclaimerDialog(tamil) {
+            showDisclaimer = false
+            AppPrefs.setSeenFirstLaunchDisclaimer(baseContext)
         }
     }
 
@@ -321,54 +333,69 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 Text(
                                     stringResource(R.string.app_name),
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 6.dp)
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(top = 6.dp, end = 4.dp)
                                 )
+                                // Compact buttons (owner 0.8.6 fix): drop
+                                // Material3's 48dp minimum interactive size
+                                // so ?/theme/settings/pill fit beside the
+                                // full ஆர்.பி. ஜோதிடம் title (no ellipsis).
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 32.dp
+                                ) {
                                 Row {
+                                    TextButton(
+                                        onClick = { homeScreen = "guide" },
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    }
                                     TextButton(
                                         onClick = {
                                             darkScheme = !darkScheme
                                             AppPrefs.setDark(baseContext, darkScheme)
                                         },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
                                     ) {
                                         Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
                                     }
                                     TextButton(
                                         onClick = { homeScreen = "settings" },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
                                     ) {
                                         Text("\u2699", fontSize = 16.sp)
                                     }
+                                    // Single compact language pill (owner
+                                    // 0.8.4): "EN" while in Tamil mode
+                                    // (tap to switch to English), "த"
+                                    // while in English mode (tap to
+                                    // switch to Tamil). One button frees
+                                    // width so title + ?/theme/settings
+                                    // never clip on narrow screens.
                                     TextButton(
                                         onClick = {
-                                            tamil = false
-                                            AppPrefs.setTamil(baseContext, false)
+                                            val next = !tamil
+                                            tamil = next
+                                            AppPrefs.setTamil(baseContext, next)
                                         },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            "E",
-                                            fontSize = 17.sp,
+                                            if (tamil) "EN" else "த",
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (!tamil) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                    TextButton(
-                                        onClick = {
-                                            tamil = true
-                                            AppPrefs.setTamil(baseContext, true)
-                                        },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            "த",
-                                            fontSize = 17.sp,
-                                            fontWeight = if (tamil) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (tamil) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                }
                                 }
                             }
                         },
@@ -393,6 +420,11 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                         )
                     } else if (current == null) {
                         when (homeScreen) {
+                            "guide" -> UserGuideScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null },
+                                onAbout = { homeScreen = "about" }
+                            )
                             "panchangam" -> PanchangamScreen(
                                 tamil = tamil,
                                 onBack = { homeScreen = null }
@@ -405,6 +437,10 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 tamil = tamil,
                                 onBack = { homeScreen = null }
                             )
+                            "about" -> AboutScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
                             "settings" -> SettingsScreen(
                                 tamil = tamil,
                                 initialSettings = settings,
@@ -413,7 +449,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                     AstrologySettings.save(baseContext, updated)
                                     Toast.makeText(baseContext, baseContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
                                 },
-                                onBack = { homeScreen = null }
+                                onBack = { homeScreen = null },
+                                onAbout = { homeScreen = "about" }
                             )
                             "muhurtham" -> MuhurthamScreen(
                                 tamil = tamil,
@@ -424,7 +461,19 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 tamil = tamil,
                                 sharedText = sharedText,
                                 onSharedConsumed = onSharedConsumed,
-                                onCalculated = { result = it },
+                                onCalculated = { chart ->
+                                    // New DOB (owner 0.8.5): if the
+                                    // birth date/time differs from the
+                                    // last calculated chart, show the
+                                    // wisdom disclaimer over the chart.
+                                    val birthKey = chart.input.localDateTime.toString()
+                                    val prev = AppPrefs.lastCalculatedBirth(baseContext)
+                                    AppPrefs.setLastCalculatedBirth(baseContext, birthKey)
+                                    result = chart
+                                    if (prev != null && prev != birthKey) {
+                                        showDisclaimer = true
+                                    }
+                                },
                                 onOpenPanchangam = { homeScreen = "panchangam" },
                                 onOpenPorutham = { homeScreen = "porutham" },
                                 onOpenHora = { homeScreen = "hora" },
@@ -471,25 +520,23 @@ private fun appFieldColors() = TextFieldDefaults.colors(
  * The ML Kit text-recognition model is bundled, so this works offline. */
 private fun openInMaps(context: Context, query: String): Boolean {
     if (query.isBlank()) return false
-    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-        .firstOrNull { it is ComponentActivity } as? ComponentActivity
-    val host = activity ?: context
-    // FLAG_ACTIVITY_NEW_TASK: starting from a wrapped (non-Activity)
-    // context without it throws, which looked like "Maps not found".
+    // safeStartActivity unwraps wrapper contexts (localized app
+    // context is not an Activity) and adds FLAG_ACTIVITY_NEW_TASK
+    // only when needed — raw startActivity from a wrapper throws.
     val flags = Intent.FLAG_ACTIVITY_NEW_TASK
     val geoUri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
     val pinned = Intent(Intent.ACTION_VIEW, geoUri).apply {
         setPackage("com.google.android.apps.maps")
         addFlags(flags)
     }
-    if (runCatching { host.startActivity(pinned) }.isSuccess) return true
+    if (safeStartActivity(context, pinned)) return true
     val unpinned = Intent(Intent.ACTION_VIEW, geoUri).apply { addFlags(flags) }
-    if (runCatching { host.startActivity(unpinned) }.isSuccess) return true
+    if (safeStartActivity(context, unpinned)) return true
     // No maps app handled the geo: intent: fall back to the Google
     // Maps web URL in the browser.
     val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query))
     val web = Intent(Intent.ACTION_VIEW, webUri).apply { addFlags(flags) }
-    return runCatching { host.startActivity(web) }.isSuccess
+    return safeStartActivity(context, web)
 }
 
 private fun shareText(context: Context, subject: String, body: String) {
@@ -505,9 +552,7 @@ private fun shareText(context: Context, subject: String, body: String) {
     }
     val chooser = Intent.createChooser(send, subject)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-        .firstOrNull { it is ComponentActivity } as? ComponentActivity
-    val started = runCatching { (activity ?: context).startActivity(chooser) }.isSuccess
+    val started = safeStartActivity(context, chooser)
     if (!started) {
         runCatching {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -1043,11 +1088,39 @@ private fun BirthInputScreen(
             }
             FilledTonalButton(
                 onClick = {
-                    shareText(
-                        context,
-                        context.getString(R.string.app_name),
-                        ProfileJson.encode(profiles)
-                    )
+                    // Duplicate-button cleanup (owner 0.8.0): this is
+                    // now a clean Share-JSON action — writes the
+                    // backup to an app-private cache file and shares
+                    // it via FileProvider ACTION_SEND. Never crashes.
+                    val ok = runCatching {
+                        val dir = java.io.File(context.cacheDir, "horoscopes")
+                        dir.mkdirs()
+                        val file = java.io.File(dir, "rp_astrology_charts_backup.json")
+                        file.writeText(
+                            ProfileJson.encodeBackup(profiles, AstrologySettings.load(context)),
+                            Charsets.UTF_8
+                        )
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            context, context.packageName + ".fileprovider", file
+                        )
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        safeStartActivity(
+                            context,
+                            Intent.createChooser(send, context.getString(R.string.export_backup))
+                        )
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 enabled = profiles.isNotEmpty()
@@ -1058,13 +1131,39 @@ private fun BirthInputScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton(
-                onClick = { context.startActivity(SafBridgeActivity.exportIntent(context)) },
+                onClick = {
+                    // Crash fix (owner 0.8.0): the localized context
+                    // is not an Activity — launching raw threw
+                    // AndroidRuntimeException (NEW_TASK flag).
+                    // safeStartActivity unwraps/flags as needed.
+                    val ok = runCatching {
+                        safeStartActivity(context, SafBridgeActivity.exportIntent(context))
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.json_export), fontSize = 12.sp, maxLines = 2)
             }
             FilledTonalButton(
-                onClick = { context.startActivity(SafBridgeActivity.importIntent(context)) },
+                onClick = {
+                    val ok = runCatching {
+                        safeStartActivity(context, SafBridgeActivity.importIntent(context))
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.json_import), fontSize = 12.sp, maxLines = 2)
@@ -1201,7 +1300,7 @@ private fun ChartResultScreen(
     // windows, where male/female details are entered). Values are
     // original tab indices.
     // BTR first (owner 0.7.3): rectify the birth time before reading.
-    val tabOrder = listOf(14, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
+    val tabOrder = listOf(14, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8, 15)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),
@@ -1217,7 +1316,8 @@ private fun ChartResultScreen(
         stringResource(R.string.tab_ashtakavarga),
         stringResource(R.string.tab_shadbala),
         stringResource(R.string.tab_porutham),
-        stringResource(R.string.btr_title)
+        stringResource(R.string.btr_title),
+        stringResource(R.string.tab_kp_brain)
     )
 
     val input = result.input
@@ -1354,6 +1454,7 @@ private fun ChartResultScreen(
             }
         }
 
+        val resultScrollState = rememberScrollState()
         ScrollableTabRow(
             selectedTabIndex = tab,
             containerColor = MaterialTheme.colorScheme.surface
@@ -1378,7 +1479,7 @@ private fun ChartResultScreen(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(resultScrollState)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1496,6 +1597,15 @@ private fun ChartResultScreen(
                         onRecalculate = { newResult -> result = newResult }
                     )
                 }
+                15 -> {
+                    SectionHeader(stringResource(R.string.tab_kp_brain))
+                    KpBrainScreen(
+                        result = result,
+                        tamil = tamil,
+                        settings = settings,
+                        scrollState = resultScrollState
+                    )
+                }
             }
 
             Button(onClick = { shareAllPages() }, modifier = Modifier.fillMaxWidth()) {
@@ -1509,6 +1619,13 @@ private fun ChartResultScreen(
             }
             OutlinedButton(onClick = { saveCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.save_page))
+            }
+
+            OutlinedButton(
+                onClick = { tab = tabOrder.indexOf(15) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("🧠 " + stringResource(R.string.tab_kp_brain))
             }
 
             OutlinedButton(

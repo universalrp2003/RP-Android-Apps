@@ -70,7 +70,7 @@ private fun shareText(context: Context, subject: String, text: String) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, subject))
+    safeStartActivity(context, Intent.createChooser(intent, subject))
 }
 
 private fun sharePdf(context: Context, subject: String, pdf: File) {
@@ -81,7 +81,7 @@ private fun sharePdf(context: Context, subject: String, pdf: File) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, subject))
+    safeStartActivity(context, Intent.createChooser(intent, subject))
 }
 
 /**
@@ -257,12 +257,16 @@ fun DateSnapshotSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    var dateText by remember { mutableStateOf(LocalDate.now(result.input.zoneId).toString()) }
+    var dateText by remember {
+        mutableStateOf(
+            com.universalrp.rpastrology.kp.SlashDate.format(LocalDate.now(result.input.zoneId))
+        )
+    }
     var data by remember { mutableStateOf<SnapshotData?>(null) }
     var computedFor by remember { mutableStateOf("") }
 
     fun compute() {
-        val date = runCatching { LocalDate.parse(dateText) }.getOrNull() ?: return
+        val date = com.universalrp.rpastrology.kp.SlashDate.parse(dateText) ?: return
         val zone: ZoneId = result.input.zoneId
         val instant = date.atStartOfDay(zone).toInstant()
         val birth = result.input.localDateTime.atZone(zone).toInstant()
@@ -345,12 +349,12 @@ fun DateSnapshotSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                OutlinedTextField(
+                AutoSlashDateField(
                     value = dateText,
                     onValueChange = { dateText = it },
-                    label = { Text("yyyy-MM-dd") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
+                    label = if (tamil) "தேதி (dd/MM/yyyy)" else "Date (dd/MM/yyyy)",
+                    tamil = tamil,
+                    modifier = Modifier.weight(1f)
                 )
                 Button(onClick = { compute() }) { Text(checkDateText) }
             }

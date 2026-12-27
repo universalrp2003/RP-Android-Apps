@@ -1,6 +1,11 @@
 package com.universalrp.rpastrology.ui
 
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
@@ -39,31 +46,37 @@ import com.universalrp.rpastrology.engine.ChartEngine
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.kp.BtrEngine
 import com.universalrp.rpastrology.kp.FiveLevels
+import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
 import com.universalrp.rpastrology.kp.Place
-import com.universalrp.rpastrology.kp.PlaceAtlas
 import com.universalrp.rpastrology.kp.RulingPlanets
+import com.universalrp.rpastrology.kp.SlashDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private data class EventRowState(
     val key: String,
     val kindKey: String,
-    val dateText: String
+    val dateText: String,
+    val negative: Boolean = false
 )
 
+private fun predKey(p: BtrEngine.PredictedEvent): String = "${p.kindKey}:${p.peakDate}"
+
 /**
- * Birth Time Rectification (owner 0.7.0): Mode A RP auto-rectifier
- * with live fine-tune stepper; Mode B life-event verification.
- * Applying writes the rectified time into the horoscope (recalc).
+ * Birth Time Rectification (owner 0.8.0 redesign): Mode A removed.
+ * Opens into the past-event auto-predictor (Yes / Exact Date / No
+ * anchors) + unlimited life-event rows, then the two-stage solver
+ * (window ±2/5/15/30m, 15s coarse / 2s fine) with grouped Top-5
+ * windows, confidence %, and the manual fine-tune stepper below.
  */
 @Composable
 fun BtrScreen(
@@ -77,59 +90,36 @@ fun BtrScreen(
     val zone = result.input.zoneId
     val recordedInstant: Instant = result.input.localDateTime.atZone(zone).toInstant()
 
-    var mode by remember { mutableStateOf(0) } // 0=A, 1=B
-    // RP moment defaults to NOW (owner 0.7.5) — never the birth
-    // moment itself, which would trivially match its own chart.
-    var rpDateText by remember {
-        mutableStateOf(BtrEngine.defaultRpLocalDateTime(LocalDateTime.now(zone)).toLocalDate().toString())
-    }
-    var rpTimeText by remember {
-        mutableStateOf(BtrEngine.defaultRpLocalDateTime(LocalDateTime.now(zone)).format(DateTimeFormatter.ofPattern("HH:mm")))
-    }
-    var rpPlace by remember { mutableStateOf(settings.defaultPlace()) }
-    var rpQuery by remember { mutableStateOf("") }
-    var rpResults by remember { mutableStateOf<List<Place>>(emptyList()) }
-    var windowMinutes by remember { mutableStateOf(5) }
     var busy by remember { mutableStateOf(false) }
-    var candidates by remember { mutableStateOf<List<BtrEngine.Candidate>>(emptyList()) }
-    var searchedA by remember { mutableStateOf(false) }
-    var rpInfo by remember { mutableStateOf("") }
     var inspectInstant by remember { mutableStateOf(recordedInstant) }
     var inspectLagnaLon by remember { mutableStateOf(Double.NaN) }
     var inspectLagnaLv by remember { mutableStateOf<FiveLevels?>(null) }
     var inspectMoonLv by remember { mutableStateOf<FiveLevels?>(null) }
     var confirmApply by remember { mutableStateOf<Instant?>(null) }
 
-    // Mode B state
     var eventRows by remember {
-        mutableStateOf(
-            listOf(
-                EventRowState("e1", "marriage", ""),
-                EventRowState("e2", "job", "")
-            )
-        )
+        mutableStateOf(listOf(EventRowState("e1", "marriage", "")))
     }
     var eventCandidates by remember { mutableStateOf<List<BtrEngine.EventCandidate>>(emptyList()) }
-    var searchedB by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(false) }
+    var windowMinutes by remember { mutableStateOf(5) }
 
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context.applicationContext) }
-    }
-    LaunchedEffect(rpQuery) {
-        rpResults = if (rpQuery.isBlank()) emptyList() else withContext(Dispatchers.Default) {
-            PlaceAtlas.search(rpQuery, limit = 8)
+    // Past-event auto-predictor state
+    var predictions by remember { mutableStateOf<List<BtrEngine.PredictedEvent>?>(null) }
+    var consumedPred by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    LaunchedEffect(result) {
+        predictions = withContext(Dispatchers.Default) {
+            runCatching {
+                BtrEngine.predictPastEvents(result, settings, LocalDate.now(zone))
+            }.getOrDefault(emptyList())
         }
     }
 
-    fun levelsAt(instant: Instant, atZone: ZoneId, atPlace: Place): Pair<FiveLevels, FiveLevels>? {
-        val chart = runCatching {
-            ChartEngine.calculate(
-                context,
-                BirthInput("", LocalDateTime.ofInstant(instant, atZone), atZone, atPlace.lat, atPlace.lon),
-                settings
-            )
-        }.getOrNull() ?: return null
-        return RulingPlanets.lagnaLevels(chart) to RulingPlanets.moonLevels(chart)
+    fun addAnchor(kindKey: String, date: LocalDate, negative: Boolean) {
+        eventRows = eventRows + EventRowState(
+            "e${System.nanoTime()}", kindKey, date.toString(), negative
+        )
     }
 
     fun refreshInspect(instant: Instant) {
@@ -180,299 +170,261 @@ fun BtrScreen(
         }
     }
 
+    // Compose Material3 picker (owner 0.8.3): the old
+    // android.app.DatePickerDialog crashed with
+    // WindowManager.BadTokenException on Xiaomi/MIUI. Dialog button
+    // labels use the app-language flag directly (stringResource
+    // inside a Dialog does not reliably inherit the per-app locale).
+    var pickerRequest by remember { mutableStateOf<LocalDate?>(null) }
+    var pickerCallback by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun MaterialDatePickerDialog(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = initial.atStartOfDay(zone).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickerRequest = null; pickerCallback = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        onPicked(Instant.ofEpochMilli(ms).atZone(zone).toLocalDate())
+                    }
+                    pickerRequest = null; pickerCallback = null
+                }) { Text(if (tamil) "சரி" else "OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickerRequest = null; pickerCallback = null }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
+            }
+        ) { DatePicker(state = state) }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = mode == 0,
-                onClick = { mode = 0 },
-                label = { Text(stringResource(R.string.btr_mode_a), style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f)
-            )
-            FilterChip(
-                selected = mode == 1,
-                onClick = { mode = 1 },
-                label = { Text(stringResource(R.string.btr_mode_b), style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.weight(1f)
-            )
-        }
         Text(stringResource(R.string.btr_subtitle), style = MaterialTheme.typography.bodySmall)
 
-        if (mode == 0) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = rpDateText, onValueChange = { rpDateText = it },
-                            label = { Text("yyyy-MM-dd") }, modifier = Modifier.weight(1.15f), singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium
-                        )
-                        OutlinedTextField(
-                            value = rpTimeText, onValueChange = { rpTimeText = it },
-                            label = { Text("HH:mm") }, modifier = Modifier.weight(0.85f), singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium
-                        )
-                        OutlinedButton(onClick = {
-                            val now = LocalDateTime.now(zone)
-                            rpDateText = now.toLocalDate().toString()
-                            rpTimeText = now.format(DateTimeFormatter.ofPattern("HH:mm"))
-                        }) { Text(stringResource(R.string.btr_use_now)) }
-                    }
-                    Text(
-                        rpPlace.name(tamil) + " — " + "%.4f".format(rpPlace.lat) + "°, " + "%.4f".format(rpPlace.lon) + "°",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    OutlinedTextField(
-                        value = rpQuery, onValueChange = { rpQuery = it },
-                        label = { Text(stringResource(R.string.set_location_search_hint)) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true
-                    )
-                    rpResults.forEach { p ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { rpPlace = p; rpQuery = "" }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) { Text(p.name(tamil)) }
-                    }
-                    if (rpInfo.isNotEmpty()) {
-                        Text(rpInfo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Text(stringResource(R.string.btr_window), style = MaterialTheme.typography.titleSmall)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(2 to R.string.btr_min2, 5 to R.string.btr_min5, 15 to R.string.btr_min15, 30 to R.string.btr_min30)
-                            .forEach { (mins, labelRes) ->
-                                FilterChip(
-                                    selected = windowMinutes == mins,
-                                    onClick = { windowMinutes = mins },
-                                    label = {
-                                        Text(
-                                            stringResource(labelRes),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                    }
-                    Button(
-                        onClick = {
-                            val rpLocal = runCatching {
-                                LocalDateTime.of(LocalDate.parse(rpDateText), LocalTime.parse(rpTimeText))
-                            }.getOrNull()
-                            if (rpLocal == null) return@Button
-                            busy = true
-                            searchedA = false
-                            val rpZone = runCatching { ZoneId.of(rpPlace.zoneId) }.getOrDefault(zone)
-                            val placeForRp = rpPlace
-                            scope.launch {
-                                val snapshot = withContext(Dispatchers.Default) {
-                                    BtrEngine.snapshotAt(
-                                        context, settings, rpLocal, rpZone, placeForRp
-                                    ) { instant -> levelsAt(instant, rpZone, placeForRp) }
-                                }
-                                if (snapshot == null) {
-                                    busy = false
-                                    return@launch
-                                }
-                                rpInfo = "RP Moon: ${snapshot.moonLevels.signLord.name(tamil)}/${snapshot.moonLevels.starLord.name(tamil)}/${snapshot.moonLevels.subLord.name(tamil)}/${snapshot.moonLevels.subSubLord.name(tamil)}/${snapshot.moonLevels.subSubSubLord.name(tamil)} · " +
-                                    "${if (tamil) "லக்னம்" else "Lagna"}: ${snapshot.lagnaLevels.signLord.name(tamil)}/${snapshot.lagnaLevels.starLord.name(tamil)}/${snapshot.lagnaLevels.subLord.name(tamil)}/${snapshot.lagnaLevels.subSubLord.name(tamil)}/${snapshot.lagnaLevels.subSubSubLord.name(tamil)}"
-                                val found = withContext(Dispatchers.Default) {
-                                    BtrEngine.scanModeA(
-                                        settings, recordedInstant, zone,
-                                        snapshotPlace(result), snapshot, windowMinutes
-                                    ) { instant -> levelsAt(instant, zone, snapshotPlace(result)) }
-                                }
-                                candidates = found
-                                busy = false
-                                searchedA = true
-                                found.firstOrNull()?.let {
-                                    inspectInstant = it.birthInstant
-                                    refreshInspect(it.birthInstant)
-                                }
-                            }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
+        // ---------- Auto-Predict Past Events ----------
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (tamil) "கடந்த கால நிகழ்வு கணிப்பு" else "Auto-Predict Past Events",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                val preds = predictions
+                if (preds == null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (busy) {
-                            CircularProgressIndicator(Modifier.padding(end = 8.dp))
-                            Text(stringResource(R.string.muhurtham_scanning))
-                        } else {
-                            Text(stringResource(R.string.btr_scan))
-                        }
-                    }
-                }
-            }
-
-            if (searchedA) {
-                if (candidates.isEmpty()) {
-                    Text(stringResource(R.string.btr_no_result))
-                }
-                candidates.forEach { cand ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    windowTitle(cand.windowStart, cand.windowEnd, zone, tamil),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    "${cand.score}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (cand.windowStart != cand.windowEnd) {
-                                Text(
-                                    "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Text(
-                                "${if (tamil) "லக்னம்" else "Lagna"}: ${cand.lagnaLevels.chainText(tamil)}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                if (tamil) cand.detailTa else cand.detailEn,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        inspectInstant = cand.midpoint
-                                        refreshInspect(cand.midpoint)
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                                ) { Text(stringResource(R.string.btr_fine_tune), fontSize = 12.sp, maxLines = 2) }
-                                Button(
-                                    onClick = { confirmApply = cand.midpoint },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                                ) { Text(stringResource(R.string.btr_apply), fontSize = 12.sp, maxLines = 2) }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Fine-tune stepper
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.btr_fine_tune), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        formatDateTime(inspectInstant, zone, tamil),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    if (!inspectLagnaLon.isNaN()) {
+                        CircularProgressIndicator()
                         Text(
-                            "${stringResource(R.string.lagna)}: ${Names.sign(Nakshatra.signIndexOf(inspectLagnaLon), tamil)} " +
-                                com.universalrp.rpastrology.engine.AstroMath.formatInSign(inspectLagnaLon),
+                            if (tamil) "கடந்த தசா காலங்களை ஆய்வு செய்யப்படுகிறது…" else "Scanning past dasha periods…",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                } else if (preds.isEmpty()) {
+                    Text(
+                        if (tamil) "கணிப்புகள் கிடைக்கவில்லை — கீழே உங்கள் நிகழ்வுகளைச் சேர்க்கவும்."
+                        else "No predictions found — add your events below.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                preds?.filter { predKey(it) !in consumedPred }?.forEach { pred ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            if (tamil) pred.titleTa else pred.titleEn,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "${pred.start.format(DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH))} – " +
+                                pred.end.format(DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH)),
                             style = MaterialTheme.typography.bodyMedium
                         )
-                    }
-                    inspectLagnaLv?.let { lv ->
                         Text(
-                            "${if (tamil) "லக்னம்" else "Lagna"} ${lv.signLord.name(tamil)}/${lv.starLord.name(tamil)}/${lv.subLord.name(tamil)}/${lv.subSubLord.name(tamil)}/${lv.subSubSubLord.name(tamil)}",
-                            style = MaterialTheme.typography.labelMedium
+                            "${if (tamil) "வயது" else "Age"} " +
+                                "${java.time.Period.between(result.input.localDateTime.toLocalDate(), pred.peakDate).years} · " +
+                                pred.peakDate.format(
+                                    DateTimeFormatter.ofPattern(
+                                        "MMM yyyy",
+                                        if (tamil) Locale("ta") else Locale.ENGLISH
+                                    )
+                                ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
                         )
-                    }
-                    inspectMoonLv?.let { lv ->
                         Text(
-                            "${com.universalrp.rpastrology.kp.Graha.MOON.name(tamil)} ${lv.signLord.name(tamil)}/${lv.starLord.name(tamil)}/${lv.subLord.name(tamil)}/${lv.subSubLord.name(tamil)}/${lv.subSubSubLord.name(tamil)}",
-                            style = MaterialTheme.typography.labelMedium
+                            "D-B-A-S: " + pred.chainLords.joinToString("-") { it.name(tamil) } +
+                                " · ${if (tamil) "மதிப்பெண்" else "Score"} ${pred.score}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        listOf(-60L to "-1m", -10L to "-10s", -1L to "-1s", 1L to "+1s", 10L to "+10s", 60L to "+1m")
-                            .forEach { (delta, label) ->
-                                OutlinedButton(
-                                    onClick = {
-                                        inspectInstant = inspectInstant.plusSeconds(delta)
-                                        refreshInspect(inspectInstant)
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-                                ) { Text(label, fontSize = 11.sp, maxLines = 1) }
-                            }
-                    }
-                    Button(
-                        onClick = { confirmApply = inspectInstant },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.btr_apply)) }
-                }
-            }
-        } else {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    eventRows.forEach { row ->
-                        val titles = BtrEngine.EVENT_KINDS.firstOrNull { it.first == row.kindKey }?.second
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            BtrEngine.EVENT_KINDS.chunked(2).forEach { chunk ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    chunk.forEach { (kindKey, pair) ->
-                                        FilterChip(
-                                            selected = row.kindKey == kindKey,
-                                            onClick = {
-                                                eventRows = eventRows.map {
-                                                    if (it.key == row.key) it.copy(kindKey = kindKey) else it
-                                                }
-                                            },
-                                            label = {
-                                                Text(
-                                                    if (tamil) pair.second else pair.first,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    maxLines = 2
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    addAnchor(pred.kindKey, pred.peakDate, negative = false)
+                                    consumedPred = consumedPred + predKey(pred)
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            ) { Text(if (tamil) "ஆம் (சரி)" else "Yes", fontSize = 12.sp, maxLines = 1) }
+                            OutlinedButton(
+                                onClick = {
+                                    pickerCallback = { picked ->
+                                        addAnchor(pred.kindKey, picked, negative = false)
+                                        consumedPred = consumedPred + predKey(pred)
                                     }
-                                    if (chunk.size == 1) {
-                                        Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = row.dateText,
-                                    onValueChange = { v ->
-                                        eventRows = eventRows.map { if (it.key == row.key) it.copy(dateText = v) else it }
-                                    },
-                                    label = { Text(stringResource(R.string.btr_event_date) + " (yyyy-MM-dd)") },
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    pickerRequest = pred.peakDate
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            ) { Text(if (tamil) "தேதி மாற்று" else "Exact Date", fontSize = 12.sp, maxLines = 1) }
+                            OutlinedButton(
+                                onClick = {
+                                    addAnchor(pred.kindKey, pred.peakDate, negative = true)
+                                    consumedPred = consumedPred + predKey(pred)
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    if (tamil) "இல்லை" else "No",
+                                    fontSize = 12.sp, maxLines = 1,
+                                    color = MaterialTheme.colorScheme.error
                                 )
-                                if (eventRows.size > 2) {
-                                    TextButton(onClick = {
-                                        eventRows = eventRows.filter { it.key != row.key }
-                                    }) { Text(stringResource(R.string.btr_remove_event)) }
-                                }
                             }
-                            titles?.let { Text(if (tamil) it.second else it.first, style = MaterialTheme.typography.labelSmall) }
                         }
                     }
-                    if (eventRows.size < 4) {
-                        OutlinedButton(onClick = {
-                            eventRows = eventRows + EventRowState("e${eventRows.size + 1}-${System.nanoTime()}", "marriage", "")
-                        }) { Text(stringResource(R.string.btr_add_event)) }
-                    }
-                    Button(
-                        onClick = {
-                            val events = BtrEngine.lifeEventsFromRows(
-                                eventRows.map { it.kindKey to it.dateText }
+                }
+            }
+        }
+
+        // ---------- Event verification ----------
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    stringResource(R.string.btr_mode_b),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                eventRows.forEach { row ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            BtrEngine.EVENT_KINDS.forEach { (kindKey, pair) ->
+                                FilterChip(
+                                    selected = row.kindKey == kindKey,
+                                    onClick = {
+                                        eventRows = eventRows.map {
+                                            if (it.key == row.key) it.copy(kindKey = kindKey) else it
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            if (tamil) pair.second else pair.first,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // dd/MM/yyyy with auto-slashes (owner 0.8.3);
+                            // typing pre-selects in the 📅 picker.
+                            AutoSlashDateField(
+                                value = row.dateText,
+                                onValueChange = { v ->
+                                    eventRows = eventRows.map { if (it.key == row.key) it.copy(dateText = v) else it }
+                                },
+                                label = stringResource(R.string.btr_event_date) + " (dd/MM/yyyy)",
+                                tamil = tamil,
+                                modifier = Modifier.weight(1f)
                             )
-                            if (events.isEmpty()) return@Button
-                            busy = true
-                            searchedB = false
-                            scope.launch {
-                                val found = withContext(Dispatchers.Default) {
-                                    BtrEngine.scanModeB(
-                                        settings, recordedInstant, zone,
-                                        snapshotPlace(result), events
-                                    ) { instant ->
+                            OutlinedButton(
+                                onClick = {
+                                    pickerCallback = { picked ->
+                                        eventRows = eventRows.map {
+                                            if (it.key == row.key) {
+                                                it.copy(dateText = SlashDate.format(picked))
+                                            } else it
+                                        }
+                                    }
+                                    pickerRequest = SlashDate.parse(row.dateText)
+                                        ?: LocalDate.now(zone)
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                            ) { Text("📅", fontSize = 14.sp) }
+                            if (eventRows.size > 1) {
+                                TextButton(
+                                    onClick = { eventRows = eventRows.filter { it.key != row.key } },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
+                                    Text(
+                                        "✕",
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                        if (row.negative) {
+                            Text(
+                                if (tamil) "⛔ எதிர்மறை நிபந்தனை (இந்த நிகழ்வு நடக்கவில்லை)"
+                                else "⛔ Negative constraint (event did not happen)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(onClick = {
+                    eventRows = eventRows + EventRowState("e${System.nanoTime()}", "marriage", "")
+                }) { Text(if (tamil) "+ நிகழ்வு சேர்" else "+ Add Event") }
+
+                Text(stringResource(R.string.btr_window), style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(2 to R.string.btr_min2, 5 to R.string.btr_min5, 15 to R.string.btr_min15, 30 to R.string.btr_min30)
+                        .forEach { (mins, labelRes) ->
+                            FilterChip(
+                                selected = windowMinutes == mins,
+                                onClick = { windowMinutes = mins },
+                                label = {
+                                    Text(
+                                        stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                }
+
+                Button(
+                    onClick = {
+                        val events = BtrEngine.lifeEventsFromRows(
+                            eventRows.map { Triple(it.kindKey, it.dateText, it.negative) }
+                        )
+                        if (events.isEmpty()) return@Button
+                        busy = true
+                        searched = false
+                        scope.launch {
+                            val found = withContext(Dispatchers.Default) {
+                                BtrEngine.scanEventsTwoStage(
+                                    settings, recordedInstant, zone,
+                                    snapshotPlace(result), events,
+                                    { instant ->
                                         runCatching {
                                             ChartEngine.calculate(
                                                 context,
@@ -480,65 +432,116 @@ fun BtrScreen(
                                                 settings
                                             )
                                         }.getOrNull()
-                                    }
-                                }
-                                eventCandidates = found
-                                busy = false
-                                searchedB = true
+                                    },
+                                    windowMinutes
+                                )
                             }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (busy) {
-                            CircularProgressIndicator(Modifier.padding(end = 8.dp))
-                            Text(stringResource(R.string.muhurtham_scanning))
-                        } else {
-                            Text(stringResource(R.string.btr_scan_events))
+                            eventCandidates = found
+                            busy = false
+                            searched = true
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.padding(end = 8.dp))
+                        Text(stringResource(R.string.muhurtham_scanning))
+                    } else {
+                        Text(stringResource(R.string.btr_scan_events))
+                    }
+                }
+            }
+        }
+
+        if (searched) {
+            if (eventCandidates.isEmpty()) {
+                Text(stringResource(R.string.btr_no_result))
+            }
+            eventCandidates.forEach { cand ->
+                val maxScore = BtrEngine.maxScoreFor(cand.perEvent.map { it.event })
+                val confidence = if (maxScore > 0) cand.totalScore * 100 / maxScore else 0
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                windowTitle(cand.windowStart, cand.windowEnd, zone, tamil),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "${cand.totalScore}/$maxScore · $confidence%",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (cand.windowStart != cand.windowEnd) {
+                            Text(
+                                "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        cand.perEvent.forEach { m ->
+                            Text(
+                                "${if (m.matches) "✓" else "✗"} " +
+                                    "${if (tamil) m.event.titleTa else m.event.titleEn} (${m.event.date})" +
+                                    if (m.event.negative) if (tamil) " [இல்லை - எதிர்மறை]" else " [No - negative]" else "" +
+                                    ": " + (if (tamil) m.noteTa else m.noteEn),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Button(onClick = { confirmApply = cand.midpoint }) {
+                            Text(stringResource(R.string.btr_apply))
                         }
                     }
                 }
             }
+        }
 
-            if (searchedB) {
-                if (eventCandidates.isEmpty()) {
-                    Text(stringResource(R.string.btr_no_result))
+        // ---------- Manual fine-tune (kept below, owner 0.8.0) ----------
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.btr_fine_tune), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    formatDateTime(inspectInstant, zone, tamil),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (!inspectLagnaLon.isNaN()) {
+                    Text(
+                        "${stringResource(R.string.lagna)}: ${Names.sign(Nakshatra.signIndexOf(inspectLagnaLon), tamil)} " +
+                            com.universalrp.rpastrology.engine.AstroMath.formatInSign(inspectLagnaLon),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
-                eventCandidates.forEach { cand ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(
-                                    windowTitle(cand.windowStart, cand.windowEnd, zone, tamil),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    "${cand.totalScore}/${cand.perEvent.size * 10}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (cand.windowStart != cand.windowEnd) {
-                                Text(
-                                    "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            cand.perEvent.forEach { m ->
-                                Text(
-                                    "${if (tamil) m.event.titleTa else m.event.titleEn} (${m.event.date}): " +
-                                        (if (tamil) m.noteTa else m.noteEn),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            Button(onClick = { confirmApply = cand.midpoint }) {
-                                Text(stringResource(R.string.btr_apply))
-                            }
+                inspectLagnaLv?.let { lv ->
+                    Text(
+                        "${if (tamil) "லக்னம்" else "Lagna"} ${lv.signLord.name(tamil)}/${lv.starLord.name(tamil)}/${lv.subLord.name(tamil)}/${lv.subSubLord.name(tamil)}/${lv.subSubSubLord.name(tamil)}",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                inspectMoonLv?.let { lv ->
+                    Text(
+                        "${Graha.MOON.name(tamil)} ${lv.signLord.name(tamil)}/${lv.starLord.name(tamil)}/${lv.subLord.name(tamil)}/${lv.subSubLord.name(tamil)}/${lv.subSubSubLord.name(tamil)}",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf(-60L to "-1m", -10L to "-10s", -1L to "-1s", 1L to "+1s", 10L to "+10s", 60L to "+1m")
+                        .forEach { (delta, label) ->
+                            OutlinedButton(
+                                onClick = {
+                                    inspectInstant = inspectInstant.plusSeconds(delta)
+                                    refreshInspect(inspectInstant)
+                                },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                            ) { Text(label, fontSize = 11.sp, maxLines = 1) }
                         }
-                    }
                 }
+                Button(
+                    onClick = { confirmApply = inspectInstant },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.btr_apply)) }
             }
         }
     }
@@ -546,6 +549,13 @@ fun BtrScreen(
     val dlgApplyText = stringResource(R.string.btr_apply)
     val dlgConfirmText = stringResource(R.string.btr_apply_confirm)
     val dlgCancelText = stringResource(R.string.cancel)
+
+    // Material3 date picker for the event rows (owner 0.8.3).
+    pickerRequest?.let { initial ->
+        MaterialDatePickerDialog(initial) { picked ->
+            pickerCallback?.invoke(picked)
+        }
+    }
 
     confirmApply?.let { instant ->
         AlertDialog(
@@ -568,10 +578,6 @@ fun BtrScreen(
 private fun windowTitle(start: Instant, end: Instant, zone: ZoneId, tamil: Boolean): String =
     if (start == end) formatDateTime(start, zone, tamil)
     else "${formatDateTime(start, zone, tamil)} – ${formatTimeOnly(end, zone, tamil)}"
-
-private fun FiveLevels.chainText(tamil: Boolean): String =
-    listOf(signLord, starLord, subLord, subSubLord, subSubSubLord)
-        .joinToString("/") { it.name(tamil) }
 
 private fun snapshotPlace(result: ChartResult): Place =
     Place(

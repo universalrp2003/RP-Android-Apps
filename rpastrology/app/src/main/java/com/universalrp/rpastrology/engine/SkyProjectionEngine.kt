@@ -232,6 +232,58 @@ object SkyProjectionEngine {
         )
     }
 
+    /**
+     * Shortest signed delta from [currentDeg] to [targetDeg] on the
+     * degree circle, in (-180, 180]: ((t - c + 540) % 360) - 180.
+     */
+    fun shortestDeltaDeg(targetDeg: Double, currentDeg: Double): Double =
+        ((targetDeg - currentDeg + 540.0) % 360.0) - 180.0
+
+    /**
+     * Flat/upright azimuth-source hysteresis (owner 0.7.9): while
+     * the phone is clearly upright (screen-normal tilt from vertical
+     * > 55 deg) the forward azimuth is used; clearly flat (< 45 deg)
+     * the top-edge azimuth is used; in between the previous source
+     * is kept so the view never flips at the boundary.
+     */
+    fun isFlatForAzimuth(tiltDeg: Double, currentlyFlat: Boolean): Boolean = when {
+        tiltDeg > 55.0 -> false
+        tiltDeg < 45.0 -> true
+        else -> currentlyFlat
+    }
+
+    /**
+     * Adaptive circular low-pass compass filter (owner 0.8.5):
+     * shortest-arc delta across the 359<->0 boundary, a 1.2 deg
+     * hold deadband (zero shake when resting), and alpha scaled
+     * with turn speed — never clamped or frozen, so continuous
+     * 360 deg rotation tracks smoothly through north. The old
+     * 5-sample circular-mean buffer (0.7.9) lagged behind steady
+     * rotation and broke full-circle turns; replaced wholesale.
+     */
+    class CompassAzimuthFilter {
+        private var filteredDeg: Float? = null
+
+        fun update(rawAzimuthDeg: Float): Float {
+            val raw = ((rawAzimuthDeg % 360f) + 360f) % 360f
+            val f = filteredDeg
+            if (f == null) {
+                filteredDeg = raw
+                return raw
+            }
+            val diff = ((raw - f + 540f) % 360f) - 180f
+            if (abs(diff) < 1.2f) return f
+            val alpha = ((abs(diff) - 1.2f) / 15f).coerceIn(0.08f, 0.35f)
+            val nf = (f + alpha * diff + 360f) % 360f
+            filteredDeg = nf
+            return nf
+        }
+
+        fun reset() {
+            filteredDeg = null
+        }
+    }
+
     /** Moon phase angle: (Moon − Sun) sidereal longitudes, 0–360. */
     fun moonPhaseDeg(sunSiderealLonDeg: Double, moonSiderealLonDeg: Double): Double =
         AstroMath.normalize360(moonSiderealLonDeg - sunSiderealLonDeg)

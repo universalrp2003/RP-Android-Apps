@@ -266,9 +266,10 @@
     <string name="muhurtham_top10">Top 10 Best Windows</string>
     <string name="muhurtham_score">Score</string>
     <string name="btr_title">Birth Time Rectification Research</string>
-    <string name="btr_subtitle">Align the recorded birth time with the Ruling Planets at consultation, or verify it against life events.</string>
+    <string name="tab_kp_brain">KP Brain</string>
+    <string name="btr_subtitle">Verify the recorded birth time against real life events: confirm predicted past events, add your own anchors, and run the two-stage scan.</string>
     <string name="btr_mode_a">Mode A — RP Auto-Rectifier</string>
-    <string name="btr_mode_b">Mode B — Life-Event Verification</string>
+    <string name="btr_mode_b">Life-Event Verification</string>
     <string name="btr_use_now">Now</string>
     <string name="btr_prefilled_hint">Prefilled with this horoscope\'s birth date, time and place — adjust as needed, or tap Now.</string>
     <string name="btr_scan">Scan</string>
@@ -307,6 +308,8 @@
     <string name="json_exported_toast">Backup exported</string>
     <string name="json_imported_toast">Backup imported — charts restored</string>
     <string name="json_import_failed">Could not read that backup file</string>
+    <string name="json_open_failed">Could not open the file picker. Please try again.</string>
+    <string name="json_imported_count">Imported %1$d chart(s) — backup restored</string>
     <string name="kp_porutham_title">KP Porutham</string>
     <string name="settings_button_desc">KP Settings</string>
     <string name="back">Back</string>

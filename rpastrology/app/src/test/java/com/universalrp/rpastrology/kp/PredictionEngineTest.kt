@@ -247,4 +247,29 @@ class PredictionEngineTest {
             education.warnings.none { it.en.contains("signifies house 4 (8th from house 9)") }
         )
     }
+
+    /**
+     * Owner 0.7.9: KP Porutham Punarpu must be the exact Marriage-
+     * engine Moon-Saturn detector, in both charts.
+     */
+    @Test
+    fun poruthamPunarpuMatchesMarriageDetector() {
+        val report = PoruthamEngine.kpReport(ramesh, ramesh)
+        assertEquals(KpSignificatorEngine.hasPunarphoo(ramesh), report.punarpuMale)
+        assertEquals(KpSignificatorEngine.hasPunarphoo(ramesh), report.punarpuFemale)
+        // Saturn placed in Moon's star (Hasta, lord Moon) -> Present.
+        val moonSat = ramesh.copy(
+            planets = ramesh.planets.map { p ->
+                when (p.graha) {
+                    Graha.MOON -> position(Graha.MOON, 135.0, 12.0)
+                    Graha.SATURN -> position(Graha.SATURN, 135.0, 0.1)
+                    else -> p
+                }
+            }
+        )
+        assertTrue(KpSignificatorEngine.hasPunarphoo(moonSat))
+        val report2 = PoruthamEngine.kpReport(moonSat, ramesh)
+        assertTrue(report2.punarpuMale)
+        assertEquals(KpSignificatorEngine.hasPunarphoo(ramesh), report2.punarpuFemale)
+    }
 }

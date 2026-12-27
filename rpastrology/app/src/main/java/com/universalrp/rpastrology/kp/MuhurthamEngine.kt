@@ -36,8 +36,8 @@ object MuhurthamEngine {
         val decidingHouse: Int
     ) {
         MARRIAGE("Marriage", "திருமணம்", setOf(2, 7, 11), setOf(1, 6, 10), 7),
-        HOUSEWARMING("Housewarming / Property", "கிரகப்பிரவேசம் / சொத்து", setOf(4, 11), setOf(3, 12), 4),
-        VEHICLE("Vehicle Purchase", "வாகனம் வாங்க", setOf(4, 11), setOf(3, 12), 4),
+        HOUSEWARMING("Housewarming / Property", "கிரகப்பிரவேசம் / சொத்து", setOf(4, 11), setOf(3, 8, 12), 4),
+        VEHICLE("Vehicle Purchase", "வாகனம் வாங்க", setOf(4, 11), setOf(3, 8, 12), 4),
         BUSINESS_JOB("Business / Job Start", "தொழில் / வேலை தொடக்கம்", setOf(2, 6, 10, 11), setOf(5, 9, 12), 10),
         TRAVEL("Travel", "பயணம்", setOf(3, 9, 11), setOf(2, 8, 10), 12),
         MEDICAL("Medical / Surgery", "சிகிச்சை / அறுவை சிகிச்சை", setOf(5, 11), setOf(6, 8, 12), 6),
@@ -109,25 +109,50 @@ object MuhurthamEngine {
         Graha.JUPITER, Graha.VENUS, Graha.MERCURY, Graha.MOON
     )
 
-    /** Pure candidate score (0..100) — unit-tested without ephemeris. */
+    /**
+     * Inauspicious-tithi deduction for auspicious beginnings
+     * (owner 0.7.8), by 0-based tithi index: Amavasya (29) -25;
+     * Chaturdashi (13, 28) -20; Ashtami (7, 22), Navami (8, 23)
+     * and the remaining Rikta tithis (3, 18) -15; else 0.
+     */
+    fun tithiPenalty(tithiIndex: Int): Int = when (tithiIndex) {
+        29 -> 25
+        13, 28 -> 20
+        7, 22, 8, 23, 3, 18 -> 15
+        else -> 0
+    }
+
+    /**
+     * Pure candidate score (0..100) — unit-tested without ephemeris.
+     * Positive components are capped at 100 first; then penalties
+     * apply (owner 0.7.8): bad tara -25, Janma tara -12, KP negating
+     * houses -15 each (and any negating house caps the score at 82),
+     * inauspicious tithi per [tithiPenalty]. 100 therefore requires
+     * a genuinely clean window: no negations, no penalties.
+     */
     fun scoreCandidate(
         cslSignifiedHouses: Set<Int>,
         event: EventType,
         horaLord: Graha,
         gowriGood: Boolean,
-        tara: Tarabala?
+        tara: Tarabala?,
+        tithiIndex: Int
     ): Int {
-        var score = 45
-        score += cslSignifiedHouses.intersect(event.favHouses).size * 14
-        score -= cslSignifiedHouses.intersect(event.denHouses).size * 12
+        val favHits = cslSignifiedHouses.intersect(event.favHouses).size
+        val denHits = cslSignifiedHouses.intersect(event.denHouses).size
+        var score = 45 + favHits * 14
         if (horaLord in BENEFIC_HORAS) score += 10
         score += if (gowriGood) 15 else -20
+        if (tara != null && tara in GOOD_TARAS) score += 10
+        score = score.coerceAtMost(100)
         when {
             tara == null -> Unit
-            tara in GOOD_TARAS -> score += 10
-            tara == Tarabala.JANMA -> Unit
-            else -> score -= 25
+            tara == Tarabala.JANMA -> score -= 12
+            tara in BAD_TARAS -> score -= 25
         }
+        score -= denHits * 15
+        score -= tithiPenalty(tithiIndex)
+        if (denHits > 0) score = score.coerceAtMost(82)
         return score.coerceIn(0, 100)
     }
 
@@ -209,17 +234,20 @@ object MuhurthamEngine {
         return start to end
     }
 
-    /** Brahma Muhurtham: two muhurthas (96 min for a 12h day) before dawn. */
-    fun brahmaWindow(day: DayContext): Pair<Instant, Instant> {
-        val muhurtha = (day.sunset.epochSecond - day.sunrise.epochSecond) / 30
-        return day.sunrise.minusSeconds(muhurtha * 2) to day.sunrise.minusSeconds(muhurtha)
-    }
+    /**
+     * Brahma Muhurtham: sunrise − 96 min to sunrise − 48 min (exact
+     * 48-minute window) — the same fixed formula as the Details PDF.
+     */
+    fun brahmaWindow(day: DayContext): Pair<Instant, Instant> =
+        day.sunrise.minusSeconds(96L * 60L) to day.sunrise.minusSeconds(48L * 60L)
 
     /**
      * Scans [dayCount] days from [from] for the ten best windows for
      * [event]. Synchronous native work — call on Dispatchers.Default.
-     * Day-level classical filters run first (cheap), then 30-minute
+     * Day-level classical filters run first (cheap), then 10-minute
      * candidate charts are judged by KP Lagna Sub-Lord signification.
+     * Consecutive slots merge into one window only when the rising
+     * Lagna sign AND the Lagna Sub-Lord stay identical (owner 0.7.8).
      */
     fun scan(
         context: Context,
@@ -243,16 +271,17 @@ object MuhurthamEngine {
             }
             val nativeMoonStar = native?.moon?.starIndex
             val nativeMoonSign = native?.moon?.signIndex
-            if (nativeMoonStar != null && nativeMoonSign != null) {
+            if (nativeMoonStar != null) {
+                // Sunrise-tara day gate (cheap); slot-level tara and
+                // Chandrashtamam are judged per candidate below.
                 val tara = Tarabala.of(nativeMoonStar, day.moonStar)
                 if (tara in BAD_TARAS) continue
-                if (isChandrashtamam(nativeMoonSign, day.moonSign)) continue
             }
             val kalams = PanchangamEngine.KalamKind.entries.map {
                 PanchangamEngine.kalamWindow(it, day.weekdayAtSunrise, day.sunrise, day.sunset)
             }
             var t = day.sunrise
-            val stepSec = 30L * 60L
+            val stepSec = 10L * 60L
             var pending: Window? = null
             while (t.isBefore(day.sunset)) {
                 val wEnd = t.plusSeconds(stepSec).let { if (it.isAfter(day.sunset)) day.sunset else it }
@@ -268,6 +297,14 @@ object MuhurthamEngine {
                     BirthInput("", LocalDateTime.ofInstant(t, zone), zone, place.lat, place.lon),
                     settings
                 )
+                // Chandrashtamam at the candidate instant: hard-exclude
+                // (owner 0.7.8) — never offered as a good window.
+                if (nativeMoonSign != null && isChandrashtamam(nativeMoonSign, chart.moon.signIndex)) {
+                    pending?.let { windows += it }
+                    pending = null
+                    t = t.plusSeconds(stepSec)
+                    continue
+                }
                 val csl = SubLordTable.subLordOf(chart.ascendantSidereal).lord
                 val sigByPlanet = HashMap<Graha, MutableSet<Int>>()
                 for (hs in KpSignificatorEngine.houseSignificators(chart)) {
@@ -282,7 +319,13 @@ object MuhurthamEngine {
                     t, day.weekdayAtSunrise
                 )
                 val tara = nativeMoonStar?.let { Tarabala.of(it, chart.moon.starIndex) }
-                val score = scoreCandidate(sigHouses, event, hora, day.gowri.good, tara)
+                val slotTithi = PanchangamEngine.tithi(
+                    chart.planet(Graha.SUN).siderealLon, chart.moon.siderealLon
+                )
+                val slotYoga = PanchangamEngine.yogaIndex(
+                    chart.planet(Graha.SUN).siderealLon, chart.moon.siderealLon
+                )
+                val score = scoreCandidate(sigHouses, event, hora, day.gowri.good, tara, slotTithi.index)
                 if (score >= 55) {
                     val favHits = sigHouses.intersect(event.favHouses)
                     val denHits = sigHouses.intersect(event.denHouses)
@@ -306,13 +349,18 @@ object MuhurthamEngine {
                         start = t, end = wEnd, score = score,
                         lagnaSign = Nakshatra.signIndexOf(chart.ascendantSidereal),
                         csl = csl, horaLord = hora,
-                        tithiIndex = day.tithiIndex, yogaIndex = day.yogaIndex,
+                        tithiIndex = slotTithi.index, yogaIndex = slotYoga,
                         moonStar = chart.moon.starIndex,
                         reasoningEn = reasoningEn, reasoningTa = reasoningTa
                     )
+                    // Merge ONLY identical Lagna sign + Sub-Lord slots
+                    // (owner 0.7.8): the window score is the minimum
+                    // slot score, so no slot overstates the window.
                     val cur = pending
-                    if (cur != null && cur.score >= score && t == cur.end) {
-                        pending = cur.copy(end = wEnd)
+                    if (cur != null && t == cur.end &&
+                        cur.lagnaSign == w.lagnaSign && cur.csl == w.csl
+                    ) {
+                        pending = cur.copy(end = wEnd, score = minOf(cur.score, score))
                     } else {
                         cur?.let { windows += it }
                         pending = w

@@ -688,9 +688,9 @@ fun sharePdfFile(context: Context, subject: String, file: File, fallbackText: St
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (activity == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        (activity ?: context).startActivity(
+        safeStartActivity(
+            context,
             Intent.createChooser(send, subject).apply {
-                if (activity == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         )
