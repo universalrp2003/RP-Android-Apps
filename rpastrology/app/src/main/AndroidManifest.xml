@@ -36,6 +36,14 @@
         android:usesCleartextTraffic="false"
         android:allowBackup="false">
 
+        <!-- Invisible SAF bridge for JSON backup export/import -->
+        <activity
+            android:name=".ui.SafBridgeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

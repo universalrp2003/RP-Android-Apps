@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -100,7 +101,27 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val sharedText = mutableStateOf<String?>(null)
 
+    /**
+     * Records the next crash's stack trace to crash_trace.txt so the
+     * app can display it on the following launch (device-side beta
+     * diagnosis, e.g. OEM-specific crashes the emulator cannot
+     * reproduce). Never throws; the platform handler still runs.
+     */
+    private fun installCrashCapture() {
+        runCatching {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                runCatching {
+                    val trace = throwable.stackTraceToString().take(6000)
+                    java.io.File(filesDir, "crash_trace.txt").writeText(trace)
+                }
+                previous?.uncaughtException(thread, throwable)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashCapture()
         super.onCreate(savedInstanceState)
         sharedText.value = intent?.sharedTextExtra()
         setContent {
@@ -185,6 +206,43 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     var darkScheme by remember { mutableStateOf(AppPrefs.dark(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
     var settings by remember { mutableStateOf(AstrologySettings.load(baseContext)) }
+    var crashTrace by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        crashTrace = runCatching {
+            val f = java.io.File(baseContext.filesDir, "crash_trace.txt")
+            if (f.exists()) f.readText().take(4000) else ""
+        }.getOrDefault("")
+    }
+    if (crashTrace.isNotBlank()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { crashTrace = "" },
+            title = { Text("Last crash report") },
+            text = {
+                Text(
+                    crashTrace,
+                    Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val cm = baseContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashTrace))
+                        java.io.File(baseContext.filesDir, "crash_trace.txt").delete()
+                    }
+                    crashTrace = ""
+                }) { Text("Copy & close") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    runCatching { java.io.File(baseContext.filesDir, "crash_trace.txt").delete() }
+                    crashTrace = ""
+                }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
     var homeScreen by remember { mutableStateOf<String?>(null) }
     // 0.5.0: the live 3D sky is the first launch screen (unless the app
     // was opened from a Maps share, which lands straight on the form).
@@ -430,42 +488,6 @@ private fun BirthInputScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ProfileStore(context) }
-    var pendingImportTick by remember { mutableStateOf(0) }
-    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                val text = ProfileJson.encodeBackup(
-                    store.load(),
-                    AstrologySettings.load(context)
-                )
-                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                Toast.makeText(context, context.getString(R.string.json_exported_toast), Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            val text = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-            }.getOrNull()
-            val decoded = text?.let { runCatching { ProfileJson.decodeBackup(it) }.getOrNull() }
-            if (decoded == null) {
-                Toast.makeText(context, context.getString(R.string.json_import_failed), Toast.LENGTH_LONG).show()
-            } else {
-                val (importedProfiles, importedSettings) = decoded
-                val existingIds = store.load().map { it.id }.toSet()
-                val merged = store.load() + importedProfiles.filter { it.id !in existingIds }
-                store.saveAll(merged)
-                AstrologySettings.save(context, importedSettings)
-                pendingImportTick++
-                Toast.makeText(context, context.getString(R.string.json_imported_toast), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
     val last = remember { AppPrefs.lastInput(context) }
 
     // Prefilled with a verification chart (Ramesh Prathap, 13-Aug-1981
@@ -529,8 +551,16 @@ private fun BirthInputScreen(
     }
 
     var profiles by remember { mutableStateOf(store.load()) }
-    LaunchedEffect(pendingImportTick) {
-        if (pendingImportTick > 0) profiles = store.load()
+    // Refresh the saved list whenever we return from the SAF picker.
+    val hostActivity = context as? androidx.activity.ComponentActivity
+    DisposableEffect(hostActivity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                profiles = store.load()
+            }
+        }
+        hostActivity?.lifecycle?.addObserver(observer)
+        onDispose { hostActivity?.lifecycle?.removeObserver(observer) }
     }
     var busy by remember { mutableStateOf(false) }
 
@@ -961,13 +991,13 @@ private fun BirthInputScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton(
-                onClick = { exportLauncher.launch("rp-astrology-backup.json") },
+                onClick = { context.startActivity(SafBridgeActivity.exportIntent(context)) },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.json_export))
             }
             FilledTonalButton(
-                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+                onClick = { context.startActivity(SafBridgeActivity.importIntent(context)) },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.json_import))
