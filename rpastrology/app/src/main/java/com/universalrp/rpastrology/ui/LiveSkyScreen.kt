@@ -207,12 +207,14 @@ fun LiveSkyScreen(
 ) {
     val context = LocalContext.current
     var place by remember {
-        mutableStateOf<Place>(
-            loadLastSkyPlace(context)
-                ?: if (context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
-                        .contains("frequent_places")) {
-                    AppPrefs.frequentPlaces(context).firstOrNull()
-                } else null
+        var initialPlace = loadLastSkyPlace(context)
+        if (initialPlace == null &&
+            context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+                .contains("frequent_places")) {
+            initialPlace = AppPrefs.frequentPlaces(context).firstOrNull()
+        }
+        mutableStateOf(
+            initialPlace
                 ?: PlaceAtlas.byNameEn("Tiruchirappalli")
                 ?: Place("Tiruchirappalli", "திருச்சிராப்பள்ளி", 10.7905, 78.7047, "Asia/Kolkata")
         )
