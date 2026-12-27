@@ -270,8 +270,13 @@ class SkyProjectionEngineTest {
         assertTrue(dot3(east, right) < -0.9) // East on the LEFT
     }
 
-    // ---- Compass azimuth stabilizer (owner 0.7.9): 5-sample
-    // circular buffer + deadband 1.8 / alpha 0.08 / 0.25, hysteresis.
+    // ---- Compass azimuth filter (owner 0.8.5): adaptive circular
+    // low-pass — 1.2 deg hold deadband, alpha scaled with turn
+    // speed, full 360 deg rotation never clamped or frozen.
+    // Assertions calibrated by simulating the exact formula:
+    // still phone holds exactly; 40-step convergence rests inside
+    // the 1.2 deg deadband (error ~1.1); 3 deg/sample full-circle
+    // turn tracks with max lag ~5.6 deg, monotonic unwrapped.
 
     @Test
     fun shortestDeltaWrapsCorrectly() {
@@ -285,53 +290,89 @@ class SkyProjectionEngineTest {
     @Test
     fun compassFilterDeadbandHoldsStillPhone() {
         val f = SkyProjectionEngine.CompassAzimuthFilter()
-        repeat(5) { f.update(100.0) }
-        // Micro-jitter within +-1 deg: buffered delta < 1.8 -> no move.
-        var out = 100.0
-        repeat(10) { out = f.update(100.0 + (it % 3) - 1.0) }
-        assertEquals(100.0, out, 1e-9)
+        repeat(5) { f.update(100f) }
+        // Micro-jitter within +-1 deg: deadband 1.2 -> exact hold.
+        var out = 100f
+        repeat(10) { out = f.update(100f + (it % 3) - 1f) }
+        assertEquals(100f, out, 1e-6f)
     }
 
     @Test
     fun compassFilterSlowThenFastAlpha() {
         val f = SkyProjectionEngine.CompassAzimuthFilter()
-        repeat(5) { f.update(100.0) }
-        // One 105 sample among 100s: buffered ~101 -> still deadband.
-        assertEquals(100.0, f.update(105.0), 1e-9)
-        // Sustained small turn (delta ~5): slow alpha 0.08 creep.
-        var out = 100.0
-        repeat(10) { out = f.update(105.0) }
-        assertTrue("slow approach: $out", out > 100.05 && out < 104.0)
-        // Sustained large turn: fast alpha 0.25 converges into the
-        // 1.8 deg deadband (resting error < 1.8 by design).
-        repeat(40) { out = f.update(200.0) }
-        assertTrue("fast convergence: $out", out > 190.0 && abs(SkyProjectionEngine.shortestDeltaDeg(200.0, out)) < 1.8)
+        repeat(5) { f.update(100f) }
+        // Small turn (diff 5 -> alpha ~(5-1.2)/15 = 0.253): moves
+        // immediately, no buffering delay.
+        var out = f.update(105f)
+        assertTrue("first step moves: $out", out > 100.5f)
+        // Sustained small turn converges close to 105 and rests
+        // inside the 1.2 deg deadband.
+        repeat(10) { out = f.update(105f) }
+        assertTrue("slow approach: $out", out > 102f && out < 105f)
+        // Sustained large turn: fast alpha converges into the
+        // 1.2 deg deadband (simulated resting error ~1.14).
+        repeat(40) { out = f.update(200f) }
+        assertTrue("fast convergence: $out", out > 190f && abs(SkyProjectionEngine.shortestDeltaDeg(200.0, out.toDouble())) < 1.2)
     }
 
     @Test
     fun compassFilterWrapsAroundNorth() {
         val f = SkyProjectionEngine.CompassAzimuthFilter()
-        repeat(5) { f.update(359.0) }
-        var out = 359.0
-        repeat(40) { out = f.update(1.0) }
+        repeat(5) { f.update(359f) }
+        var out = 359f
+        repeat(40) { out = f.update(1f) }
         // Approaches 1.0 across north (short way, never the long
-        // way round) and rests inside the 1.8 deg deadband.
+        // way round) and rests inside the 1.2 deg deadband.
         assertTrue(
             "wrapped to ~1: $out",
-            out > 358.0 && SkyProjectionEngine.shortestDeltaDeg(1.0, out) in 0.0..1.8
+            out > 358f && SkyProjectionEngine.shortestDeltaDeg(1.0, out.toDouble()) in 0.0..1.2
         )
     }
 
     @Test
     fun compassFilterRecoversFromSingleSpike() {
         val f = SkyProjectionEngine.CompassAzimuthFilter()
-        repeat(5) { f.update(100.0) }
-        var peak = 100.0
-        peak = maxOf(peak, f.update(200.0))
-        repeat(30) { peak = maxOf(peak, f.update(100.0)) }
-        val settled = f.update(100.0)
-        assertTrue("spike bounded: peak=$peak", SkyProjectionEngine.shortestDeltaDeg(peak, 100.0) < 12.0)
-        assertTrue("recovered: $settled", abs(SkyProjectionEngine.shortestDeltaDeg(100.0, settled)) < 1.8)
+        repeat(5) { f.update(100f) }
+        var peak = 100f
+        peak = maxOf(peak, f.update(200f))
+        repeat(30) { peak = maxOf(peak, f.update(100f)) }
+        val settled = f.update(100f)
+        // Spike response bounded (alpha 0.35 on a 100 deg jump
+        // moves ~35 deg) and the return path settles back inside
+        // the 1.2 deg deadband.
+        assertTrue("spike bounded: peak=$peak", SkyProjectionEngine.shortestDeltaDeg(peak.toDouble(), 100.0) < 40.0)
+        assertTrue("recovered: $settled", abs(SkyProjectionEngine.shortestDeltaDeg(100.0, settled.toDouble())) < 1.2)
+    }
+
+    @Test
+    fun compassFilterFull360RotationTracksSmoothly() {
+        // Continuous 0 -> 90 -> 180 -> 270 -> 360 turn, 3 deg per
+        // sample (one full revolution). Owner requirement: never
+        // clamped, frozen, or locked; tracks all the way around
+        // and back to north with small bounded lag, monotonically.
+        val f = SkyProjectionEngine.CompassAzimuthFilter()
+        val outs = ArrayList<Float>()
+        var raw = 0
+        while (raw < 360) {
+            outs.add(f.update(raw.toFloat()))
+            raw += 3
+        }
+        outs.add(f.update(0f))
+        var maxErr = 0.0
+        var prevUnwrapped = outs[0].toDouble()
+        var unwrapped = prevUnwrapped
+        for (i in outs.indices) {
+            val r = if (i < outs.size - 1) (i * 3) % 360 else 0
+            maxErr = maxOf(maxErr, abs(SkyProjectionEngine.shortestDeltaDeg(r.toDouble(), outs[i].toDouble())))
+        }
+        for (i in 1 until outs.size) {
+            val d = SkyProjectionEngine.shortestDeltaDeg(outs[i].toDouble(), outs[i - 1].toDouble())
+            assertTrue("monotonic turn step $i: $d", d >= -1e-9)
+            unwrapped += d
+        }
+        // Simulated: max lag ~5.6 deg, total travel ~354 deg.
+        assertTrue("bounded lag: maxErr=$maxErr", maxErr < 7.0)
+        assertTrue("nearly full circle: travel=${unwrapped - prevUnwrapped}", unwrapped - prevUnwrapped > 340.0)
     }
 
     @Test

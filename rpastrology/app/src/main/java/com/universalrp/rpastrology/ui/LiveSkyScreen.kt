@@ -292,18 +292,46 @@ fun LiveSkyScreen(
             }
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    // Device-frame unit up + horizontal magnetic north:
-                    // fused rotation vector rows when available
-                    // (row 3 = up, row 2 = north in device coords),
-                    // else accelerometer + magnetometer physically.
-                    val pair: Pair<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>? = when (event.sensor.type) {
-                        Sensor.TYPE_ROTATION_VECTOR -> {
-                            val r = FloatArray(9)
-                            SensorManager.getRotationMatrixFromVector(r, event.values)
-                            val upD = norm3(r[6].toDouble(), r[7].toDouble(), r[8].toDouble())
-                            val northD = norm3(r[3].toDouble(), r[4].toDouble(), r[5].toDouble())
-                            if (upD != null && northD != null) upD to northD else null
+                    // Primary path (owner 0.8.5): rotation-vector
+                    // azimuth with clean flat/upright branches and
+                    // no gimbal lock. Flat (|R[8]| > 0.707 ~ 45 deg):
+                    // azimuth straight from the rotation matrix.
+                    // Upright: remap X/Z first so the device-top axis
+                    // becomes the reference, then read azimuth.
+                    // Full 360 deg turns track continuously; the
+                    // adaptive filter holds still only within 1.2 deg.
+                    if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                        val r = FloatArray(9)
+                        SensorManager.getRotationMatrixFromVector(r, event.values)
+                        val orient = FloatArray(3)
+                        val azimuthRad = if (abs(r[8]) > 0.707f) {
+                            SensorManager.getOrientation(r, orient)
+                            orient[0]
+                        } else {
+                            val remapped = FloatArray(9)
+                            SensorManager.remapCoordinateSystem(
+                                r, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped
+                            )
+                            SensorManager.getOrientation(remapped, orient)
+                            orient[0]
                         }
+                        val rawDeg =
+                            ((Math.toDegrees(azimuthRad.toDouble()).toFloat() % 360f) + 360f) % 360f
+                        val filtered = filter.update(rawDeg).toDouble()
+                        compassAzimuthDeg = filtered
+                        // HUD pill updates only on >= 1.5 deg change.
+                        if (displayedHeadingDeg < 0 ||
+                            abs(SkyProjectionEngine.shortestDeltaDeg(filtered, displayedHeadingDeg.toDouble())) >= 1.5
+                        ) {
+                            displayedHeadingDeg = ((Math.round(filtered).toInt() % 360) + 360) % 360
+                        }
+                        return
+                    }
+                    // Fallback for devices without a rotation vector:
+                    // device-frame up + horizontal magnetic north from
+                    // accelerometer + magnetometer, flat/upright
+                    // hysteresis picks the azimuth source vector.
+                    val pair: Pair<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>? = when (event.sensor.type) {
                         Sensor.TYPE_ACCELEROMETER -> {
                             System.arraycopy(event.values, 0, accelV, 0, 3); hasAccel = true
                             if (hasMag) upNorthFromSensors() else null
@@ -317,12 +345,10 @@ fun LiveSkyScreen(
                     val (upD, northD) = pair ?: return
                     val b = SkyProjectionEngine.basisFromDeviceVectors(upD, northD)
                     val fwd = b.third
-                    // Screen-normal tilt from vertical: ~90 upright,
-                    // ~0 flat. Hysteresis picks the azimuth source.
                     val tiltDeg = Math.toDegrees(Math.acos((-fwd.y).coerceIn(-1.0, 1.0)))
                     flatMode = SkyProjectionEngine.isFlatForAzimuth(tiltDeg, flatMode)
                     val azVec = if (flatMode) b.second else fwd
-                    val filtered = filter.update(Math.toDegrees(atan2(azVec.x, azVec.z)))
+                    val filtered = filter.update(Math.toDegrees(atan2(azVec.x, azVec.z)).toFloat()).toDouble()
                     compassAzimuthDeg = filtered
                     // HUD pill updates only on >= 1.5 deg change.
                     if (displayedHeadingDeg < 0 ||
@@ -484,15 +510,12 @@ fun LiveSkyScreen(
                     color = GOLD, fontSize = 16.sp,
                     modifier = Modifier.clickable { onToggleDark() }.padding(horizontal = 6.dp)
                 )
+                // Single compact language pill (owner 0.8.5, same as
+                // the main top bar): EN in Tamil mode, த in English.
                 Text(
-                    "E", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    color = if (!tamil) GOLD else SSKY.copy(alpha = 0.6f),
-                    modifier = Modifier.clickable { onSetTamil(false) }.padding(horizontal = 6.dp)
-                )
-                Text(
-                    "த", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    color = if (tamil) GOLD else SSKY.copy(alpha = 0.6f),
-                    modifier = Modifier.clickable { onSetTamil(true) }.padding(horizontal = 6.dp)
+                    if (tamil) "EN" else "த", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    color = GOLD,
+                    modifier = Modifier.clickable { onSetTamil(!tamil) }.padding(horizontal = 6.dp)
                 )
                 Box(
                     Modifier.clip(RoundedCornerShape(50))

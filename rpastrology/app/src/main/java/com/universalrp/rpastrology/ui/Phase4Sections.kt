@@ -401,14 +401,19 @@ fun LiveRulingCard(tamil: Boolean, lat: Double?, lon: Double?, zone: ZoneId) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.ruling_now),
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium
-            )
-            DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
-            Row {
+            // Header row (owner 0.8.5): title + Now button top-right,
+            // no orphan button row under the date/time fields.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.ruling_now),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
                 FilledTonalButton(onClick = {
                     val now = LocalDateTime.now(zone)
                     date = now.toLocalDate()
@@ -417,6 +422,7 @@ fun LiveRulingCard(tamil: Boolean, lat: Double?, lon: Double?, zone: ZoneId) {
                     Text(stringResource(R.string.now_button))
                 }
             }
+            DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
             val current = calc
             when {
                 lat == null || lon == null -> Text(

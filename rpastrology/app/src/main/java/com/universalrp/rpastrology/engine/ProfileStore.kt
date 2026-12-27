@@ -316,6 +316,23 @@ object AppPrefs {
         prefs(context).edit().putBoolean("tamil", value).apply()
     }
 
+    /** Wisdom disclaimer seen on first launch (owner 0.8.5). */
+    fun seenFirstLaunchDisclaimer(context: Context): Boolean =
+        prefs(context).getBoolean("seen_first_launch_disclaimer", false)
+
+    fun setSeenFirstLaunchDisclaimer(context: Context) {
+        prefs(context).edit().putBoolean("seen_first_launch_disclaimer", true).apply()
+    }
+
+    /** Birth date/time (ISO local date-time) of the last calculated
+     *  chart; a change triggers the wisdom disclaimer again. */
+    fun lastCalculatedBirth(context: Context): String? =
+        prefs(context).getString("last_calc_birth", null)
+
+    fun setLastCalculatedBirth(context: Context, value: String) {
+        prefs(context).edit().putString("last_calc_birth", value).apply()
+    }
+
     fun lastInput(context: Context): LastInput? {
         val p = prefs(context)
         if (!p.contains("last_date")) return null

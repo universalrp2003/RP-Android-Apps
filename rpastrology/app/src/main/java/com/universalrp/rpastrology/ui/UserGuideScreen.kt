@@ -124,7 +124,7 @@ private fun GuideTopicCard(topic: GuideTopic, tamil: Boolean, expanded: Boolean,
 }
 
 @Composable
-fun UserGuideScreen(tamil: Boolean, onBack: () -> Unit) {
+fun UserGuideScreen(tamil: Boolean, onBack: () -> Unit, onAbout: (() -> Unit)? = null) {
     var expandedIndex by remember { mutableStateOf(-1) }
     Column(
         Modifier
@@ -134,6 +134,13 @@ fun UserGuideScreen(tamil: Boolean, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         TextButton(onClick = onBack) { Text("← " + stringResource(R.string.back)) }
+        // "?" (owner 0.8.5): the guide also links to the About page,
+        // so credits are one tap from here.
+        if (onAbout != null) {
+            TextButton(onClick = onAbout) {
+                Text(if (tamil) "? எங்களைப் பற்றி" else "? About")
+            }
+        }
         Text(
             if (tamil) "வழிகாட்டி" else "User Guide",
             style = MaterialTheme.typography.titleLarge,

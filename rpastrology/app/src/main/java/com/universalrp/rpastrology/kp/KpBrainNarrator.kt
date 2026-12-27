@@ -660,11 +660,11 @@ object KpBrainNarrator {
         when {
             chandra && badTara != null -> {
                 moonEn = "Chandrashtamam today — transit Moon in ${Names.sign(transitSign, false)}, ${badTara.en} Tara. Keep a low profile and avoid major decisions today."
-                moonTa = "இன்று சந்திராஷ்டமம் — சந்திரன் ${Names.sign(transitSign, true)} இல், ${badTara.ta} தாரம். இன்று அமைதி காத்து முக்கிய முடிவுகளைத் தவிர்க்கவும்."
+                moonTa = "இன்று சந்திராஷ்டமம் — சந்திரன்: ${Names.sign(transitSign, true)}, ${badTara.ta} தாரம். இன்று அமைதி காத்து முக்கிய முடிவுகளைத் தவிர்க்கவும்."
             }
             chandra -> {
                 moonEn = "Chandrashtamam today — transit Moon in ${Names.sign(transitSign, false)} (8th sign from natal Moon). Avoid major commitments today."
-                moonTa = "இன்று சந்திராஷ்டமம் — சந்திரன் ${Names.sign(transitSign, true)} இல் (நேட்டல் சந்திரனில் இருந்து 8ஆம் இடம்). இன்று பெரிய முடிவுகளைத் தவிர்க்கவும்."
+                moonTa = "இன்று சந்திராஷ்டமம் — சந்திரன்: ${Names.sign(transitSign, true)} (நேட்டல் சந்திரனில் இருந்து 8ஆம் இடம்). இன்று பெரிய முடிவுகளைத் தவிர்க்கவும்."
             }
             badTara != null -> {
                 moonEn = "${badTara.en} Tara today — traditionally unfavorable; be careful with major decisions and travel today."
@@ -672,7 +672,7 @@ object KpBrainNarrator {
             }
             else -> {
                 moonEn = "Transit Moon in ${Names.sign(transitSign, false)} — ${tara.en} Tara; no Chandrashtamam today."
-                moonTa = "சந்திரன் ${Names.sign(transitSign, true)} இல் — ${tara.ta} தாரம்; இன்று சந்திராஷ்டமம் இல்லை."
+                moonTa = "சந்திரன்: ${Names.sign(transitSign, true)} — ${tara.ta} தாரம்; இன்று சந்திராஷ்டமம் இல்லை."
             }
         }
 
@@ -741,7 +741,11 @@ object KpBrainNarrator {
         if (rahuLon != null) {
             val rSign = Nakshatra.signIndexOf(rahuLon)
             val rh = ((rSign - natalMoonSign + 12) % 12) + 1
-            val kh = ((rh + 5 - 1) % 12) + 1
+            // Ketu is always 180 deg opposite Rahu: compute from
+            // Ketu's own sign the same way (owner 0.8.5 off-by-1 fix:
+            // Rahu 2nd -> Ketu 8th, not 7th).
+            val ketuSign = (rSign + 6) % 12
+            val kh = ((ketuSign - natalMoonSign + 12) % 12) + 1
             val (flavorEn, flavorTa) = when (rh) {
                 8, 12 -> ("restlessness and sudden twists possible — stay grounded" to
                     "மன அலைச்சலும் திடீர் திருப்பங்களும் வரலாம் — நிதானம் தேவை")

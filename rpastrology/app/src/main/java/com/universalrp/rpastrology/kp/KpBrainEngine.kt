@@ -698,10 +698,10 @@ object KpBrainEngine {
                     if (tt.chandrashtamam) {
                         promise = BrainPromise.WEAK
                         specialEn.append("Chandrashtamam is running NOW (transit Moon in ${Names.sign(transitSign, false)}, 8th sign from natal Moon) — keep a low profile and avoid major commitments. ")
-                        specialTa.append("தற்போது சந்திராஷ்டமம் நடக்கிறது (கோச்சாரச் சந்திரன் ${Names.sign(transitSign, true)} இல், நேட்டல் சந்திரனில் இருந்து 8ஆம் இடம்) — பெரிய முடிவுகளைத் தவிர்க்கவும். ")
+                        specialTa.append("தற்போது சந்திராஷ்டமம் நடக்கிறது (கோச்சாரச் சந்திரன்: ${Names.sign(transitSign, true)}, நேட்டல் சந்திரனில் இருந்து 8ஆம் இடம்) — பெரிய முடிவுகளைத் தவிர்க்கவும். ")
                     } else {
                         specialEn.append("No Chandrashtamam today (transit Moon in ${Names.sign(transitSign, false)}). ")
-                        specialTa.append("இன்று சந்திராஷ்டமம் இல்லை (கோச்சாரச் சந்திரன் ${Names.sign(transitSign, true)} இல்). ")
+                        specialTa.append("இன்று சந்திராஷ்டமம் இல்லை (கோச்சாரச் சந்திரன்: ${Names.sign(transitSign, true)}). ")
                     }
                     if (tt.badTara != null) {
                         specialEn.append("Today's Tara is ${tt.badTara.en} — traditionally unfavorable for important beginnings. ")

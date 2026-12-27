@@ -46,7 +46,8 @@ fun SettingsScreen(
     tamil: Boolean,
     initialSettings: AstrologySettings,
     onSave: (AstrologySettings) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onAbout: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var ayanamsa by remember { mutableStateOf(initialSettings.ayanamsa) }
@@ -101,6 +102,11 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBack) { Text("← " + stringResource(R.string.back)) }
+        // About page (owner 0.8.5): reachable from Settings; the
+        // "?" User Guide header icon reaches the same page.
+        TextButton(onClick = onAbout) {
+            Text(if (tamil) "எங்களைப் பற்றி" else "About")
+        }
         Text(
             stringResource(R.string.settings_title),
             style = androidx.compose.material3.MaterialTheme.typography.titleLarge

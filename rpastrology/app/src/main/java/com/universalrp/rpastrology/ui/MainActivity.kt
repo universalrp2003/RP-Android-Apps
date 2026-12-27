@@ -277,6 +277,10 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
         )
     }
     var homeScreen by remember { mutableStateOf<String?>(null) }
+    // Wisdom disclaimer (owner 0.8.5): first launch + new DOB calc.
+    var showDisclaimer by remember {
+        mutableStateOf(!AppPrefs.seenFirstLaunchDisclaimer(baseContext))
+    }
     // 0.5.0: the live 3D sky is the first launch screen (unless the app
     // was opened from a Maps share, which lands straight on the form).
     var showSky by remember { mutableStateOf(sharedText.isNullOrBlank()) }
@@ -289,6 +293,14 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
             result = null
         } else {
             homeScreen = null
+        }
+    }
+
+    // Wisdom disclaimer dialog (first launch / new date of birth).
+    if (showDisclaimer) {
+        WisdomDisclaimerDialog(tamil) {
+            showDisclaimer = false
+            AppPrefs.setSeenFirstLaunchDisclaimer(baseContext)
         }
     }
 
@@ -321,6 +333,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 Text(
                                     stringResource(R.string.app_name),
                                     fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier
@@ -401,7 +414,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                         when (homeScreen) {
                             "guide" -> UserGuideScreen(
                                 tamil = tamil,
-                                onBack = { homeScreen = null }
+                                onBack = { homeScreen = null },
+                                onAbout = { homeScreen = "about" }
                             )
                             "panchangam" -> PanchangamScreen(
                                 tamil = tamil,
@@ -415,6 +429,10 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 tamil = tamil,
                                 onBack = { homeScreen = null }
                             )
+                            "about" -> AboutScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
                             "settings" -> SettingsScreen(
                                 tamil = tamil,
                                 initialSettings = settings,
@@ -423,7 +441,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                     AstrologySettings.save(baseContext, updated)
                                     Toast.makeText(baseContext, baseContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
                                 },
-                                onBack = { homeScreen = null }
+                                onBack = { homeScreen = null },
+                                onAbout = { homeScreen = "about" }
                             )
                             "muhurtham" -> MuhurthamScreen(
                                 tamil = tamil,
@@ -434,7 +453,19 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 tamil = tamil,
                                 sharedText = sharedText,
                                 onSharedConsumed = onSharedConsumed,
-                                onCalculated = { result = it },
+                                onCalculated = { chart ->
+                                    // New DOB (owner 0.8.5): if the
+                                    // birth date/time differs from the
+                                    // last calculated chart, show the
+                                    // wisdom disclaimer over the chart.
+                                    val birthKey = chart.input.localDateTime.toString()
+                                    val prev = AppPrefs.lastCalculatedBirth(baseContext)
+                                    AppPrefs.setLastCalculatedBirth(baseContext, birthKey)
+                                    result = chart
+                                    if (prev != null && prev != birthKey) {
+                                        showDisclaimer = true
+                                    }
+                                },
                                 onOpenPanchangam = { homeScreen = "panchangam" },
                                 onOpenPorutham = { homeScreen = "porutham" },
                                 onOpenHora = { homeScreen = "hora" },

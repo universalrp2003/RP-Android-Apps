@@ -253,47 +253,34 @@ object SkyProjectionEngine {
     }
 
     /**
-     * Circular compass-azimuth stabilizer (owner 0.7.9): a 5-sample
-     * circular-mean buffer (atan2 of summed sin/cos, rejecting
-     * magnetic spikes), then a stationary deadband with adaptive
-     * smoothing — |delta| < 1.8 deg: no update (zero shaking when
-     * still); 1.8..8 deg: alpha 0.08; > 8 deg: alpha 0.25.
-     * Returns the filtered azimuth normalized to [0, 360).
+     * Adaptive circular low-pass compass filter (owner 0.8.5):
+     * shortest-arc delta across the 359<->0 boundary, a 1.2 deg
+     * hold deadband (zero shake when resting), and alpha scaled
+     * with turn speed — never clamped or frozen, so continuous
+     * 360 deg rotation tracks smoothly through north. The old
+     * 5-sample circular-mean buffer (0.7.9) lagged behind steady
+     * rotation and broke full-circle turns; replaced wholesale.
      */
     class CompassAzimuthFilter {
-        private val buffer = DoubleArray(5)
-        private var count = 0
-        private var index = 0
-        private var filtered: Double? = null
+        private var filteredDeg: Float? = null
 
-        fun update(rawAzimuthDeg: Double): Double {
-            val raw = AstroMath.normalize360(rawAzimuthDeg)
-            buffer[index] = raw
-            index = (index + 1) % buffer.size
-            if (count < buffer.size) count++
-            var sinSum = 0.0
-            var cosSum = 0.0
-            for (i in 0 until count) {
-                val r = Math.toRadians(buffer[i])
-                sinSum += sin(r)
-                cosSum += cos(r)
-            }
-            val buffered = AstroMath.normalize360(Math.toDegrees(atan2(sinSum, cosSum)))
-            val f = filtered
+        fun update(rawAzimuthDeg: Float): Float {
+            val raw = ((rawAzimuthDeg % 360f) + 360f) % 360f
+            val f = filteredDeg
             if (f == null) {
-                filtered = buffered
-                return buffered
+                filteredDeg = raw
+                return raw
             }
-            val delta = shortestDeltaDeg(buffered, f)
-            val ad = abs(delta)
-            val alpha = when {
-                ad < 1.8 -> 0.0
-                ad <= 8.0 -> 0.08
-                else -> 0.25
-            }
-            val nf = AstroMath.normalize360(f + delta * alpha)
-            filtered = nf
+            val diff = ((raw - f + 540f) % 360f) - 180f
+            if (abs(diff) < 1.2f) return f
+            val alpha = ((abs(diff) - 1.2f) / 15f).coerceIn(0.08f, 0.35f)
+            val nf = (f + alpha * diff + 360f) % 360f
+            filteredDeg = nf
             return nf
+        }
+
+        fun reset() {
+            filteredDeg = null
         }
     }
 

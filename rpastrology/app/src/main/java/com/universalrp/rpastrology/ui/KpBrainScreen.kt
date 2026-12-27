@@ -333,8 +333,11 @@ fun KpBrainScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            // Pill may shrink (never push the % text
+                            // into vertical wrapping, owner 0.8.5).
                             Box(
                                 Modifier
+                                    .weight(1f, fill = false)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(verdictColor)
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -350,7 +353,9 @@ fun KpBrainScreen(
                                 "${ans.confidence}%",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Text(
