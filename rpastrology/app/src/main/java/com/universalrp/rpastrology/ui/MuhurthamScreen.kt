@@ -56,7 +56,8 @@ private val MUH_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM
 /**
  * KP Muhurtham & best-time finder (owner 0.7.0): today's classical
  * windows (Gowri, Abhijit, Brahma, Hora, kalams, personal Tarabalam)
- * plus the KP Lagna-Sub-Lord scanner over 30/60/90 days.
+ * plus the KP Lagna-Sub-Lord scanner over 30/60/90 days
+ * (10-minute slots, merged only on identical Lagna + Sub-Lord).
  */
 @Composable
 fun MuhurthamScreen(
@@ -323,7 +324,9 @@ fun MuhurthamScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "Tithi ${w.tithiIndex} · ${Names.star(w.moonStar, tamil)} · Yoga ${w.yogaIndex}",
+                            "${PanchangamEngine.tithiShortLabel(w.tithiIndex, tamil)} · " +
+                                "${Names.star(w.moonStar, tamil)} · " +
+                                PanchangamEngine.yogaName(w.yogaIndex, tamil),
                             style = MaterialTheme.typography.labelSmall
                         )
                     }

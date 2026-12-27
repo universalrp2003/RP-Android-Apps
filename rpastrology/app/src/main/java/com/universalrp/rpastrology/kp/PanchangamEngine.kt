@@ -121,6 +121,22 @@ object PanchangamEngine {
         return if (tamil) KARANA_TA[k] else KARANA_EN[k]
     }
 
+    /**
+     * Short tithi label for result cards: "Panchami (K)" /
+     * "பஞ்சமி (தேய்)" — name from [tithiName] plus a paksha marker
+     * (S = Shukla, K = Krishna). [tithiIndex] is 0-based (0..29).
+     */
+    fun tithiShortLabel(tithiIndex: Int, tamil: Boolean): String {
+        val idx = ((tithiIndex % 30) + 30) % 30
+        val t = Tithi(index = idx, waxing = idx < 15, number = idx % 15 + 1)
+        val marker = if (tamil) {
+            if (t.waxing) "(வளர்)" else "(தேய்)"
+        } else {
+            if (t.waxing) "(S)" else "(K)"
+        }
+        return "${tithiName(t, tamil)} $marker"
+    }
+
     // ---------- Sunrise/sunset around a local date (Shadbala Kala Bala) ----------
 
     /** Sunrise/sunset instants around local midnight of a date. */
@@ -202,14 +218,14 @@ object PanchangamEngine {
     // printed Tamil panchangam values; keyed by weekday at sunrise.
     private fun kalamSegment(kind: KalamKind, day: DayOfWeek): Int = when (kind) {
         KalamKind.RAHU_KALAM -> when (day) {
-            DayOfWeek.MONDAY -> 8; DayOfWeek.TUESDAY -> 7; DayOfWeek.WEDNESDAY -> 5
+            DayOfWeek.MONDAY -> 2; DayOfWeek.TUESDAY -> 7; DayOfWeek.WEDNESDAY -> 5
             DayOfWeek.THURSDAY -> 6; DayOfWeek.FRIDAY -> 4; DayOfWeek.SATURDAY -> 3
             DayOfWeek.SUNDAY -> 8
         }
         KalamKind.YAMAGANDAM -> when (day) {
-            DayOfWeek.SUNDAY -> 4; DayOfWeek.MONDAY -> 3; DayOfWeek.TUESDAY -> 2
-            DayOfWeek.WEDNESDAY -> 1; DayOfWeek.THURSDAY -> 8; DayOfWeek.FRIDAY -> 7
-            DayOfWeek.SATURDAY -> 5
+            DayOfWeek.SUNDAY -> 5; DayOfWeek.MONDAY -> 4; DayOfWeek.TUESDAY -> 3
+            DayOfWeek.WEDNESDAY -> 2; DayOfWeek.THURSDAY -> 1; DayOfWeek.FRIDAY -> 7
+            DayOfWeek.SATURDAY -> 6
         }
         KalamKind.GULIKAI -> when (day) {
             DayOfWeek.SUNDAY -> 7; DayOfWeek.MONDAY -> 6; DayOfWeek.TUESDAY -> 5
