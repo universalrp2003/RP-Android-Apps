@@ -169,9 +169,9 @@ class SkyProjectionEngineTest {
         assertEquals(180.0, SkyProjectionEngine.shadowAzimuthDeg(0.0), 1e-9)
         assertEquals(270.0, SkyProjectionEngine.shadowAzimuthDeg(90.0), 1e-9)
         assertEquals(90.0, SkyProjectionEngine.shadowAzimuthDeg(270.0), 1e-9)
-        assertEquals(0f, SkyProjectionEngine.shadowAlpha(0.0), 1e-9)
-        assertEquals(0f, SkyProjectionEngine.shadowAlpha(-5.0), 1e-9)
-        assertEquals(0f, SkyProjectionEngine.shadowAlpha(0.5), 1e-9)
+        assertTrue(SkyProjectionEngine.shadowAlpha(0.0) == 0f)
+        assertTrue(SkyProjectionEngine.shadowAlpha(-5.0) == 0f)
+        assertTrue(SkyProjectionEngine.shadowAlpha(0.5) == 0f)
         // Length factor 1/tan(alt) clamped to [0.35, 3.2].
         assertEquals(1.0, SkyProjectionEngine.shadowLengthScale(45.0), 1e-9)
         assertEquals(3.2, SkyProjectionEngine.shadowLengthScale(6.0), 1e-9)
