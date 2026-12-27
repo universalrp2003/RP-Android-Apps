@@ -101,9 +101,15 @@ jobs:
           badging="$("$build_tools/aapt" dump badging "$apk")"
           echo "$badging" | head -3
           grep -qF "package: name='com.universalrp.rpastrology' versionCode='$CODE' versionName='$VERSION'" <<<"$badging"
+          if grep -q "application-debuggable" <<<"$badging"; then
+            echo "::error::Signed APK must not be debuggable."
+            exit 1
+          fi
           "$build_tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/sig.txt"
-          grep -qi "certificate" "$RUNNER_TEMP/sig.txt"
-          echo "Signature verified:"; head -5 "$RUNNER_TEMP/sig.txt"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/sig.txt" | tr -d ' :\r' | tr 'A-F' 'a-f' | sort -u)"
+          test -n "$signer"
+          echo "Signer SHA-256: $signer"
+          python3 tools/verify_release_signing_policy.py --fresh-install
           sha256="$(sha256sum "$apk" | cut -d ' ' -f 1)"
           size="$(stat -c %s "$apk")"
           cp "$apk" "$RUNNER_TEMP/$ASSET"
