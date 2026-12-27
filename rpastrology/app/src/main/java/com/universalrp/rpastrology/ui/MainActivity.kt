@@ -321,12 +321,17 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 Text(
                                     stringResource(R.string.app_name),
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 6.dp)
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(top = 6.dp, end = 4.dp)
                                 )
                                 Row {
                                     TextButton(
                                         onClick = { homeScreen = "guide" },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(38.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
                                         Text("?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -335,44 +340,39 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             darkScheme = !darkScheme
                                             AppPrefs.setDark(baseContext, darkScheme)
                                         },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(38.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
                                         Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
                                     }
                                     TextButton(
                                         onClick = { homeScreen = "settings" },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(38.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
                                         Text("\u2699", fontSize = 16.sp)
                                     }
+                                    // Single compact language pill (owner
+                                    // 0.8.4): "EN" while in Tamil mode
+                                    // (tap to switch to English), "த"
+                                    // while in English mode (tap to
+                                    // switch to Tamil). One button frees
+                                    // width so title + ?/theme/settings
+                                    // never clip on narrow screens.
                                     TextButton(
                                         onClick = {
-                                            tamil = false
-                                            AppPrefs.setTamil(baseContext, false)
+                                            val next = !tamil
+                                            tamil = next
+                                            AppPrefs.setTamil(baseContext, next)
                                         },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        modifier = Modifier.height(38.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            "E",
-                                            fontSize = 17.sp,
+                                            if (tamil) "EN" else "த",
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (!tamil) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            tamil = true
-                                            AppPrefs.setTamil(baseContext, true)
-                                        },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            "த",
-                                            fontSize = 17.sp,
-                                            fontWeight = if (tamil) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (tamil) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }

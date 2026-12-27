@@ -53,6 +53,7 @@ import com.universalrp.rpastrology.kp.BrainAnswer
 import com.universalrp.rpastrology.kp.BrainQuestion
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.KpBrainEngine
+import com.universalrp.rpastrology.kp.KpBrainNarrator
 import com.universalrp.rpastrology.kp.ShadbalaEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -191,7 +192,7 @@ fun KpBrainScreen(
         }
     }
 
-    fun ask(question: BrainQuestion) {
+    fun ask(question: BrainQuestion, requestedYear: Int? = null) {
         computing = true
         answer = null
         proofExpanded = false
@@ -204,7 +205,8 @@ fun KpBrainScreen(
                         settings = settings,
                         today = today,
                         siderealLonAt = { g, inst -> transitLonAt(context, g, inst, settings) },
-                        shadbalaTotals = shadbalaTotals
+                        shadbalaTotals = shadbalaTotals,
+                        requestedYear = requestedYear
                     )
                 }.getOrNull()
             }
@@ -274,7 +276,7 @@ fun KpBrainScreen(
                     } else {
                         queryError = null
                         category = matched.category
-                        ask(matched)
+                        ask(matched, KpBrainNarrator.extractYear(query))
                     }
                 },
                 enabled = !computing
@@ -355,7 +357,37 @@ fun KpBrainScreen(
                             if (tamil) ans.plainTa else ans.plainEn,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        // Key dates box
+                        // Dynamic narrator lines (owner 0.8.4): ruling
+                        // planets, current-period support, specialist
+                        // bullets and one practical guidance line.
+                        (if (tamil) ans.narratorTa else ans.narratorEn).forEach { line ->
+                            Text(
+                                "• $line",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        // Segmented next-12-months forecast (0.8.4).
+                        val forecastLines = if (tamil) ans.forecastTa else ans.forecastEn
+                        if (forecastLines.isNotEmpty()) {
+                            Text(
+                                if (tamil) "அடுத்த 12 மாதக் கணிப்பு" else "Next 12 Months",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            forecastLines.forEach { line ->
+                                Text(
+                                    "• $line",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                        // Key dates box — near-term (24m) + peak (10y)
+                        // groups (owner 0.8.4). The transit question
+                        // shows today's status instead of far dates.
+                        if (!(ans.question.special == "transit" && ans.windows.isEmpty())) {
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -385,13 +417,52 @@ fun KpBrainScreen(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             } else {
-                                ans.windows.forEach { w ->
-                                    Text(
-                                        "• ${keyDateRange(w.start, w.end, tamil)}",
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                val nearWins = ans.windows.filter { it.kind == "near" }
+                                val peakWins = ans.windows.filter { it.kind == "peak" }
+                                val otherWins = ans.windows.filter { it.kind != "near" && it.kind != "peak" }
+                                fun windowRows(list: List<com.universalrp.rpastrology.kp.BrainWindow>) {
+                                    list.forEach { w ->
+                                        Text(
+                                            "• ${keyDateRange(w.start, w.end, tamil)}",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
+                                if (nearWins.isEmpty() && peakWins.isEmpty()) {
+                                    windowRows(otherWins)
+                                } else {
+                                    if (nearWins.isNotEmpty()) {
+                                        Text(
+                                            when {
+                                                ans.question.isRiskQuestion && tamil -> "அருகிலுள்ள கவனக் காலம்"
+                                                ans.question.isRiskQuestion -> "Near-Term Caution Window"
+                                                tamil -> "அருகிலுள்ள சாதக காலம்"
+                                                else -> "Near-Term Window"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        windowRows(nearWins)
+                                    }
+                                    if (peakWins.isNotEmpty()) {
+                                        Text(
+                                            when {
+                                                ans.question.isRiskQuestion && tamil -> "உச்ச கவனக் காலங்கள்"
+                                                ans.question.isRiskQuestion -> "Peak Caution Windows"
+                                                tamil -> "உச்ச சாதக காலம்"
+                                                else -> "Peak Windows"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        windowRows(peakWins)
+                                    }
+                                    if (otherWins.isNotEmpty()) windowRows(otherWins)
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -460,7 +531,12 @@ fun KpBrainScreen(
                                     "${w.start.format(fmt)} – ${w.end.format(fmt)} · " +
                                         listOf(w.dasha, w.bhukti, w.antara)
                                             .joinToString("-") { it.name(tamil) } +
-                                        " · ${w.score}",
+                                        " · ${w.score}" +
+                                        (when (w.kind) {
+                                            "near" -> if (tamil) " · அருகில்" else " · Near"
+                                            "peak" -> if (tamil) " · உச்சம்" else " · Peak"
+                                            else -> ""
+                                        }),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }

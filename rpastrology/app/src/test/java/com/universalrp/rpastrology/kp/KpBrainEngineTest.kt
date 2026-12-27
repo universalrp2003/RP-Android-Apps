@@ -248,16 +248,13 @@ class KpBrainEngineTest {
             assertTrue(!ans.clearVerdictTa.contains("வலுவான யோகம்"))
             assertTrue(ans.plainEn.contains("caution periods"))
         }
-        // Accident (favorable = good houses): STRONG promise -> Low Risk.
+        // Accident (favorable = good houses). Owner 0.8.4: the
+        // risk level derives from the calibrated safety %
+        // (>=75 Green, 45-74 Amber, <45 Red), not the promise alone.
         val acc = KpBrainEngine.answer(
             chart, question("accident_risk"), AstrologySettings.DEFAULT, today
         )
-        val expectedLevel = when (acc.promise) {
-            BrainPromise.STRONG -> 0
-            BrainPromise.MODERATE, BrainPromise.MIXED -> 1
-            BrainPromise.WEAK -> 2
-        }
-        assertEquals(expectedLevel, acc.clearLevel)
+        assertEquals(KpBrainNarrator.riskLevelForPct(acc.confidence), acc.clearLevel)
     }
 
     @Test
@@ -343,5 +340,208 @@ class KpBrainEngineTest {
             val days = w.end.toEpochDay() - w.start.toEpochDay()
             assertTrue("window days=$days", days in 0..1200)
         }
+    }
+
+    @Test
+    fun riskSafetyThresholdsCalibrated() {
+        assertEquals(0, KpBrainNarrator.riskLevelForPct(75))
+        assertEquals(0, KpBrainNarrator.riskLevelForPct(95))
+        assertEquals(1, KpBrainNarrator.riskLevelForPct(74))
+        assertEquals(1, KpBrainNarrator.riskLevelForPct(45))
+        assertEquals(2, KpBrainNarrator.riskLevelForPct(44))
+        // Every risk answer's level matches its displayed safety %.
+        val chart = fixtureChart()
+        for (riskId in listOf("accident_risk", "surgery_windows", "health_vulnerability", "speculation")) {
+            val ans = KpBrainEngine.answer(
+                chart, question(riskId), AstrologySettings.DEFAULT, today
+            )
+            assertEquals(riskId, KpBrainNarrator.riskLevelForPct(ans.confidence), ans.clearLevel)
+        }
+    }
+
+    @Test
+    fun punarpuRameshShowsAmberBannerAndHastaReason() {
+        val chart = fixtureChart() // Ramesh: Saturn in Hasta (Moon's star)
+        val reasons = KpBrainNarrator.punarphooReasons(chart)
+        assertTrue(reasons.any { it.first.contains("Hasta") })
+        val ans = KpBrainEngine.answer(
+            chart, question("marriage_delay"), AstrologySettings.DEFAULT, today
+        )
+        assertEquals("Punarpu Dosham Present (Delay / Extra Steps)", ans.clearVerdictEn)
+        assertEquals("புனர்பூ தோஷம் உள்ளது (தாமதம் / கூடுதல் முயற்சி)", ans.clearVerdictTa)
+        assertEquals(1, ans.clearLevel)
+        assertTrue(ans.plainEn.contains("NOT deny marriage"))
+    }
+
+    @Test
+    fun secondMarriageStrictRuleDefaultsToStability() {
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("second_marriage"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(
+            ans.clearVerdictEn in setOf(
+                "No — First Marriage Stability Indicated",
+                "Second Marriage Indicated"
+            )
+        )
+        if (ans.clearVerdictEn.startsWith("No")) {
+            assertEquals(0, ans.clearLevel)
+            assertEquals("இல்லை — முதல் திருமணமே நிலைக்கும்", ans.clearVerdictTa)
+        } else {
+            assertEquals(1, ans.clearLevel)
+        }
+        // Pure rule: weak separation (only house 6 at level A) can
+        // never indicate second marriage.
+        val hsWeak = KpSignificatorEngine.HouseSignificators(
+            7, listOf(Graha.MARS), emptyList(), listOf(Graha.JUPITER), emptyList(), Graha.MARS
+        )
+        val allDummy = (1..12).map { h ->
+            if (h == 7) hsWeak else KpSignificatorEngine.HouseSignificators(
+                h, emptyList(), emptyList(), emptyList(), emptyList(), Graha.SUN
+            )
+        }
+        val res = KpBrainNarrator.secondMarriageCheck(
+            hsWeak, listOf(Graha.MARS, Graha.JUPITER, Graha.SUN), 0, allDummy
+        )
+        assertTrue(!res.indicated)
+    }
+
+    @Test
+    fun transitDec27RameshIsChandrashtamamNaidhana() {
+        val chart = fixtureChart()
+        val provider: (Graha, Instant) -> Double? = { g, _ ->
+            when (g) {
+                Graha.MOON -> 110.0 // Cancer / Ashlesha
+                Graha.SATURN -> 320.0
+                Graha.JUPITER -> 140.0
+                Graha.RAHU -> 20.0
+                Graha.SUN -> 260.0
+                else -> null
+            }
+        }
+        val ans = KpBrainEngine.answer(
+            chart, question("transit_impact"), AstrologySettings.DEFAULT, today,
+            siderealLonAt = provider
+        )
+        assertEquals(2, ans.clearLevel)
+        assertTrue(ans.clearVerdictTa.contains("சந்திராஷ்டமம்"))
+        assertTrue(ans.clearVerdictTa.contains("நைதனம்"))
+        assertTrue(ans.windows.isEmpty())
+    }
+
+    @Test
+    fun careerFieldsAndGovtSpecialistsAnswer() {
+        val best = KpBrainNarrator.bestCareerFields(listOf(Graha.MERCURY, Graha.JUPITER))
+        assertTrue(best.fieldsEn.contains("IT & Software"))
+        assertTrue(best.fieldsEn.contains("Finance & Banking"))
+        assertTrue(best.styleEn.contains("Consulting"))
+
+        val chart = fixtureChart()
+        val fields = KpBrainEngine.answer(
+            chart, question("career_fields"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(fields.plainEn.contains("strongest career fields"))
+        assertTrue(fields.plainEn.contains("Best work style"))
+
+        val govt = KpBrainEngine.answer(
+            chart, question("govt_job"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(
+            govt.clearVerdictEn in setOf(
+                "Govt Indication Weak", "Moderate Govt Indication", "Strong Govt Indication"
+            )
+        )
+    }
+
+    @Test
+    fun currentPeriodShowsChainAndActivatedAreas() {
+        val chart = fixtureChart()
+        val cur = KpBrainEngine.answer(
+            chart, question("current_dbas"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(cur.clearVerdictEn.startsWith("Running:"))
+        assertTrue(cur.narratorEn.any { it.contains("Prioritize this month") })
+        assertTrue(cur.narratorEn.any { it.contains("Avoid this month") })
+        assertTrue(cur.plainEn.contains("Activated strongly now"))
+    }
+
+    @Test
+    fun nearAndPeakWindowsSplit() {
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("marriage_promise"), AstrologySettings.DEFAULT, today
+        )
+        val near = ans.windows.filter { it.kind == "near" }
+        val peak = ans.windows.filter { it.kind == "peak" }
+        assertTrue("near=${near.size}", near.size <= 2)
+        assertTrue("peak=${peak.size}", peak.size <= 3)
+        assertTrue(ans.windows.size <= 5)
+        for (w in near) {
+            assertTrue(!w.start.isAfter(today.plusMonths(24)))
+        }
+        for (w in peak) {
+            assertTrue(!w.start.isAfter(today.plusYears(10)))
+        }
+        assertEquals(ans.windows.sortedBy { it.start }, ans.windows)
+    }
+
+    @Test
+    fun next12ForecastSegments() {
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("next12"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue("forecast=${ans.forecastEn.size}", ans.forecastEn.size in 2..5)
+        assertTrue(ans.forecastEn.all { it.contains(": ") })
+        assertEquals(ans.forecastTa.size, ans.forecastEn.size)
+        assertTrue(ans.windows.all { it.kind != "peak" })
+        val segments = KpBrainNarrator.forecastSegments(chart, AstrologySettings.DEFAULT, today)
+        assertTrue("segments=${segments.size}", segments.size in 2..5)
+        assertEquals(today, segments.first().start)
+        for (seg in segments) {
+            assertTrue(!seg.end.isBefore(seg.start))
+            assertTrue(seg.themeEn.isNotBlank() && seg.themeTa.isNotBlank())
+        }
+    }
+
+    @Test
+    fun freeTextYearIsEvaluated() {
+        assertEquals(2028, KpBrainNarrator.extractYear("Will I get a job in 2028?"))
+        assertEquals(2027, KpBrainNarrator.extractYear("2027ல் என்ன நடக்கும்?"))
+        assertNull(KpBrainNarrator.extractYear("no year mentioned"))
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("job_promise"), AstrologySettings.DEFAULT, today,
+            requestedYear = 2028
+        )
+        assertTrue(ans.narratorEn.any { it.contains("2028") })
+        assertTrue(ans.narratorTa.any { it.contains("2028") })
+    }
+
+    @Test
+    fun ageAwareLifeStageFraming() {
+        val chart = fixtureChart() // born 1981; test today 2026 -> age 45
+        val marriage = KpBrainEngine.answer(
+            chart, question("marriage_promise"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(marriage.plainEn.contains("life stage"))
+        assertTrue(marriage.plainTa.contains("இந்த வயதில்"))
+        val child = KpBrainEngine.answer(
+            chart, question("child_promise"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(child.plainEn.contains("life stage"))
+    }
+
+    @Test
+    fun narratorLinesAreDynamic() {
+        val chart = fixtureChart()
+        val ans = KpBrainEngine.answer(
+            chart, question("job_promise"), AstrologySettings.DEFAULT, today
+        )
+        // Ruling planet(s) named + current-period support + guidance.
+        assertTrue(ans.narratorEn.any { it.contains("house") })
+        assertTrue(ans.narratorEn.size >= 3)
+        assertTrue(ans.narratorTa.any { it.contains("வழிநடத்துகிறது") })
     }
 }

@@ -44,7 +44,9 @@ data class BrainWindow(
     val dasha: Graha,
     val bhukti: Graha,
     val antara: Graha,
-    val score: Int
+    val score: Int,
+    /** "near" = within next 24 months, "peak" = best in next 10 years, "" = unclassified. */
+    val kind: String = ""
 )
 
 /** Structured bilingual answer card (Layer 5). */
@@ -69,7 +71,14 @@ data class BrainAnswer(
     /** 2–3 jargon-free sentences answering in everyday language. */
     val plainEn: String,
     val plainTa: String,
-    val currentChain: List<Graha> = emptyList()
+    val currentChain: List<Graha> = emptyList(),
+    /** Dynamic narrator lines (owner 0.8.4): ruling planets, current
+     *  Dasha–Bhukti support, specialist bullets, guidance. */
+    val narratorEn: List<String> = emptyList(),
+    val narratorTa: List<String> = emptyList(),
+    /** Next-12-months segmented forecast lines (special "next12"). */
+    val forecastEn: List<String> = emptyList(),
+    val forecastTa: List<String> = emptyList()
 )
 
 /**
@@ -117,7 +126,7 @@ object KpBrainEngine {
             listOf("harmony", "spouse", "relationship", "partner nature", "இணக்கம்", "துணை", "வாழ்க்கைத் துணை")),
         q("second_marriage", 0, "Second marriage promise", "இரண்டாம் திருமண வாக்குறுதி",
             setOf(9, 11), setOf(6, 8, 12), 11,
-            listOf("second marriage", "remarriage", "second married", "இரண்டாம் திருமணம்", "மறுமணம்")),
+            listOf("second marriage", "remarriage", "second married", "இரண்டாம் திருமணம்", "மறுமணம்"), "second"),
         // --- வேலை & தொழில் / Career & Business ---
         q("job_vs_business", 1, "Job or business?", "வேலையா? தொழிலா?",
             setOf(2, 6, 10, 11), setOf(1, 4, 12), 10,
@@ -360,7 +369,9 @@ object KpBrainEngine {
         settings: AstrologySettings,
         today: LocalDate,
         siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null },
-        shadbalaTotals: Map<Graha, Double>? = null
+        shadbalaTotals: Map<Graha, Double>? = null,
+        /** Year extracted from free-text questions (owner 0.8.4). */
+        requestedYear: Int? = null
     ): BrainAnswer {
         val zone = chart.input.zoneId
         val all = KpSignificatorEngine.houseSignificators(chart)
@@ -462,16 +473,49 @@ object KpBrainEngine {
         // Direct A-vs-B verdicts (owner 0.8.2): set by the love/arranged
         // and job/business comparison handlers below.
         var choiceKind: String? = null
+        // Specialist clear-card overrides (owner 0.8.4 analyzers).
+        var specialVerdictEn: String? = null
+        var specialVerdictTa: String? = null
+        var specialPlainEn: String? = null
+        var specialPlainTa: String? = null
+        var specialLevel: Int? = null
+        var forecastEnList: List<String> = emptyList()
+        var forecastTaList: List<String> = emptyList()
+        var transitTodayData: KpBrainNarrator.TransitToday? = null
         when (question.special) {
             "punarpu" -> {
-                val present = KpSignificatorEngine.hasPunarphoo(chart)
+                // Exact owner algorithm (0.8.4) OR'd with the app's
+                // pinned Marriage detector so both screens agree.
+                val reasons = KpBrainNarrator.punarphooReasons(chart)
+                val present = KpSignificatorEngine.hasPunarphoo(chart) || reasons.isNotEmpty()
+                val levels7 = RulingPlanets.levelsOf(chart.cuspsSidereal[6])
+                val satLinkEn = KpBrainNarrator.saturnSeventhLink(all, levels7.subLord, levels7.starLord, levels7.subSubLord, false)
+                val satLinkTa = KpBrainNarrator.saturnSeventhLink(all, levels7.subLord, levels7.starLord, levels7.subSubLord, true)
                 if (present) {
                     promise = downgrade(promise)
-                    specialEn.append("Punarphoo (Moon–Saturn) dosham is PRESENT in this chart — the promise is downgraded one grade. ")
-                    specialTa.append("இந்த ஜாதகத்தில் புனர்பூ தோஷம் (சந்திரன்–சனி) உள்ளது — வாக்குறுதி ஒரு நிலை குறைக்கப்பட்டது. ")
+                    specialEn.append("Punarphoo (Moon–Saturn) dosham is PRESENT in this chart")
+                    if (reasons.isNotEmpty()) {
+                        specialEn.append(" — ${reasons.joinToString("; ") { it.first }}")
+                    }
+                    specialEn.append(". $satLinkEn This causes delay or repeated negotiations before marriage — delay, NOT denial. The promise is downgraded one grade. ")
+                    specialTa.append("இந்த ஜாதகத்தில் புனர்பூ தோஷம் (சந்திரன்–சனி) உள்ளது")
+                    if (reasons.isNotEmpty()) {
+                        specialTa.append(" — ${reasons.joinToString("; ") { it.second }}")
+                    }
+                    specialTa.append(". $satLinkTa இது திருமணத்திற்கு முன் தாமதத்தையோ மீண்டும் மீண்டும் பேச்சுவார்த்தையையோ ஏற்படுத்தும் — தாமதம் தான், மறுப்பு அல்ல. வாக்குறுதி ஒரு நிலை குறைக்கப்பட்டது. ")
+                    specialVerdictEn = "Punarpu Dosham Present (Delay / Extra Steps)"
+                    specialVerdictTa = "புனர்பூ தோஷம் உள்ளது (தாமதம் / கூடுதல் முயற்சி)"
+                    specialPlainEn = "Punarphoo dosham is present in this chart. It usually brings delay or repeated negotiations before marriage — it does NOT deny marriage. With patience and clear talks, marriage still happens well."
+                    specialPlainTa = "இந்த ஜாதகத்தில் புனர்பூ தோஷம் உள்ளது. இது பொதுவாக திருமணத்திற்கு முன் தாமதத்தையோ மீண்டும் மீண்டும் பேச்சுவார்த்தையையோ கொண்டுவரும் — திருமணத்தை மறுக்காது. பொறுமையும் தெளிவான உரையாடலும் இருந்தால் திருமணம் நல்லபடியாக நடக்கும்."
+                    specialLevel = 1
                 } else {
                     specialEn.append("No Punarphoo (Moon–Saturn) dosham in this chart. ")
                     specialTa.append("இந்த ஜாதகத்தில் புனர்பூ தோஷம் (சந்திரன்–சனி) இல்லை. ")
+                    specialVerdictEn = "No Punarpu Dosham"
+                    specialVerdictTa = "புனர்பூ தோஷம் இல்லை"
+                    specialPlainEn = "No Punarphoo dosham is present in this chart. The Moon–Saturn delay combination is absent, so marriage timing follows the normal promise without this specific delay factor."
+                    specialPlainTa = "இந்த ஜாதகத்தில் புனர்பூ தோஷம் இல்லை. சந்திரன்–சனி தாமதக் கலவை இல்லாததால், திருமண நேரம் இந்தக் குறிப்பிட்ட தாமதக் காரணி இன்றி இயல்பான வாக்குறுதியைப் பின்பற்றும்."
+                    specialLevel = 0
                 }
             }
             "loveArranged" -> {
@@ -496,18 +540,54 @@ object KpBrainEngine {
                 }
             }
             "govt" -> {
-                val hits = listOf(Graha.SUN, Graha.MARS, Graha.JUPITER).filter {
-                    weighted(all, it, setOf(6, 10, 11)) > 0
-                }
+                // Strict KP govt rule (owner 0.8.4): Sun/Mars/Jupiter
+                // directly connected to the 10th or 6th CSL chain
+                // (or occupying 10th/6th) AND signifying 6, 10, 11.
+                val levels6 = RulingPlanets.levelsOf(chart.cuspsSidereal[5])
+                val planetHouses = KpSignificatorEngine.planetHouses(chart)
+                val hits = KpBrainNarrator.govtAuthorityHits(
+                    all, planetHouses,
+                    csl, starLord, ssl,
+                    levels6.subLord, levels6.starLord, levels6.subSubLord
+                )
                 specialEn.append(
-                    if (hits.isEmpty()) "Sun/Mars/Jupiter do not signify 6, 10 or 11 — government indication is weak. "
-                    else "${hits.joinToString(", ") { it.name(false) }} signify 6/10/11 — government indication present. "
+                    if (hits.isEmpty())
+                        "Strict KP check: no authority planet (Sun/Mars/Jupiter) is directly linked to the 10th or 6th CSL while signifying 6, 10, 11 — government indication is weak. "
+                    else
+                        "Strict KP check: ${hits.joinToString(", ") { it.name(false) }} link directly to the 10th/6th CSL chain and signify 6, 10, 11 (${hits.size} authority planet${if (hits.size == 1) "" else "s"}) — government indication present. "
                 )
                 specialTa.append(
-                    if (hits.isEmpty()) "சூரியன்/செவ்வாய்/குரு 6, 10, 11 ஆகியவற்றைக் குறிக்கவில்லை — அரசு அறிகுறி பலவீனம். "
-                    else "${hits.joinToString(", ") { it.name(true) }} 6/10/11 ஆகியவற்றைக் குறிக்கின்றன — அரசு அறிகுறி உள்ளது. "
+                    if (hits.isEmpty())
+                        "கண்டிப்பான KP சோதனை: அதிகாரக் கிரகம் (சூரியன்/செவ்வாய்/குரு) எதுவும் 10ஆம்/6ஆம் பாவ உபநாதனுடன் நேரடியாக இணைந்து 6, 10, 11 ஆகியவற்றைக் குறிக்கவில்லை — அரசு அறிகுறி பலவீனம். "
+                    else
+                        "கண்டிப்பான KP சோதனை: ${hits.joinToString(", ") { it.name(true) }} 10ஆம்/6ஆம் பாவ உபநாதன் சங்கிலியுடன் நேரடியாக இணைந்து 6, 10, 11 ஆகியவற்றைக் குறிக்கின்றன (${hits.size} அதிகாரக் கிரகம்${if (hits.size == 1) "" else "கள்"}) — அரசு அறிகுறி உள்ளது. "
                 )
                 if (hits.size >= 2 && promise == BrainPromise.WEAK) promise = BrainPromise.MIXED
+                specialVerdictEn = when (hits.size) {
+                    0 -> "Govt Indication Weak"
+                    1 -> "Moderate Govt Indication"
+                    else -> "Strong Govt Indication"
+                }
+                specialVerdictTa = when (hits.size) {
+                    0 -> "அரசு அறிகுறி பலவீனம்"
+                    1 -> "மிதமான அரசு அறிகுறி"
+                    else -> "அரசு அறிகுறி வலுவானது"
+                }
+                specialPlainEn = when (hits.size) {
+                    0 -> "By the strict KP government rule, the authority planets are not directly linked to your 10th/6th CSL chain with 6-10-11 signification — government job indication is weak right now. Private or business paths may suit better; competitive exams can still be tried with full preparation."
+                    1 -> "By the strict KP government rule, one authority planet (${hits[0].name(false)}) links to your 10th/6th CSL chain and signifies 6, 10, 11 — a moderate government indication. Steady exam preparation can convert this."
+                    else -> "By the strict KP government rule, ${hits.joinToString(", ") { it.name(false) }} link directly to your 10th/6th CSL chain and signify 6, 10, 11 — a strong government indication. Competitive exams and government applications deserve focused effort."
+                }
+                specialPlainTa = when (hits.size) {
+                    0 -> "கண்டிப்பான KP அரசு விதியின்படி, அதிகாரக் கிரகங்கள் உங்கள் 10ஆம்/6ஆம் பாவ உபநாதன் சங்கிலியுடன் 6-10-11 குறிப்புடன் நேரடியாக இணையவில்லை — அரசு வேலை அறிகுறி தற்போது பலவீனம். தனியார் அல்லது தொழில் பாதை சிறப்பாகப் பொருந்தலாம்; முழுத் தயாரிப்புடன் போட்டித் தேர்வுகளையும் முயற்சிக்கலாம்."
+                    1 -> "கண்டிப்பான KP அரசு விதியின்படி, ஒரு அதிகாரக் கிரகம் (${hits[0].name(true)}) உங்கள் 10ஆம்/6ஆம் பாவ உபநாதன் சங்கிலியுடன் இணைந்து 6, 10, 11 ஆகியவற்றைக் குறிக்கிறது — மிதமான அரசு அறிகுறி. நிலையான தேர்வுத் தயாரிப்பு இதை வெற்றியாக மாற்றும்."
+                    else -> "கண்டிப்பான KP அரசு விதியின்படி, ${hits.joinToString(", ") { it.name(true) }} உங்கள் 10ஆம்/6ஆம் பாவ உபநாதன் சங்கிலியுடன் நேரடியாக இணைந்து 6, 10, 11 ஆகியவற்றைக் குறிக்கின்றன — வலுவான அரசு அறிகுறி. போட்டித் தேர்வுகளிலும் அரசு விண்ணப்பங்களிலும் கவனமான முயற்சி தகும்."
+                }
+                specialLevel = when (hits.size) {
+                    0 -> 2
+                    1 -> 1
+                    else -> 0
+                }
             }
             "jobVsBusiness" -> {
                 val job = weighted(all, csl, setOf(6)) + weighted(all, ssl, setOf(6)) + weighted(all, starLord, setOf(6))
@@ -547,6 +627,23 @@ object KpBrainEngine {
                 }
                 specialEn.append("Career fields indicated by planets in the 10th/6th/2nd houses and the 10th CSL chain: ${fieldsEn.joinToString("; ")}. ")
                 specialTa.append("10/6/2ஆம் பாவங்களிலுள்ள கிரகங்கள் மற்றும் 10ஆம் பாவ உபநாதன் சங்கிலி காட்டும் துறைகள்: ${fieldsTa.joinToString("; ")}. ")
+                // Top-card concrete fields + work style (owner 0.8.4):
+                // 10th CSL, its Star Lord, Sub-Sub Lord, then occupants
+                // of the 10th, 6th and 2nd houses.
+                val occupants = LinkedHashSet<Graha>()
+                for (h in listOf(10, 6, 2)) {
+                    for (g in Names.GRAHAS_9) {
+                        if (planetHouses[g] == h) occupants += g
+                    }
+                }
+                val best = KpBrainNarrator.bestCareerFields(
+                    listOf(csl, starLord, ssl) + occupants.toList()
+                )
+                specialVerdictEn = "Best Fields Identified"
+                specialVerdictTa = "சிறந்த துறைகள் கண்டறியப்பட்டன"
+                specialPlainEn = "The strongest career fields for this chart are: ${best.fieldsEn.joinToString(", ")}. Best work style: ${best.styleEn}."
+                specialPlainTa = "இந்த ஜாதகத்திற்கு மிகவும் சாதகமான துறைகள்: ${best.fieldsTa.joinToString(", ")}. சிறந்த பணிமுறை: ${best.styleTa}."
+                specialLevel = if (best.fieldsEn.size >= 4) 0 else 1
             }
             "current" -> {
                 if (chainNow.size == 4) {
@@ -558,29 +655,47 @@ object KpBrainEngine {
                                     if (tamil) Locale("ta") else Locale.ENGLISH
                                 )
                             )
+                    fun fmtRange(p: Vimshottari.Period, tamil: Boolean): String {
+                        val f = DateTimeFormatter.ofPattern(
+                            "dd-MMM-yyyy", if (tamil) Locale("ta") else Locale.ENGLISH
+                        )
+                        return "${p.start.atZone(zone).toLocalDate().format(f)} → ${p.end.atZone(zone).toLocalDate().format(f)}"
+                    }
                     specialEn.append(
-                        "Running now: Dasha ${chainNow[0].lord.name(false)} (to ${fmt(chainNow[0], false)}) → " +
-                            "Bhukti ${chainNow[1].lord.name(false)} (to ${fmt(chainNow[1], false)}) → " +
-                            "Antara ${chainNow[2].lord.name(false)} (to ${fmt(chainNow[2], false)}) → " +
-                            "Sookshma ${chainNow[3].lord.name(false)} (to ${fmt(chainNow[3], false)}). "
+                        "Running now: Dasha ${chainNow[0].lord.name(false)} (${fmtRange(chainNow[0], false)}) → " +
+                            "Bhukti ${chainNow[1].lord.name(false)} (${fmtRange(chainNow[1], false)}) → " +
+                            "Antara ${chainNow[2].lord.name(false)} (${fmtRange(chainNow[2], false)}) → " +
+                            "Sookshma ${chainNow[3].lord.name(false)} (${fmtRange(chainNow[3], false)}). "
                     )
                     specialTa.append(
-                        "தற்போது ஓடுவது: தசா ${chainNow[0].lord.name(true)} (${fmt(chainNow[0], true)} வரை) → " +
-                            "புக்தி ${chainNow[1].lord.name(true)} (${fmt(chainNow[1], true)} வரை) → " +
-                            "அந்தரம் ${chainNow[2].lord.name(true)} (${fmt(chainNow[2], true)} வரை) → " +
-                            "சூட்சுமம் ${chainNow[3].lord.name(true)} (${fmt(chainNow[3], true)} வரை). "
+                        "தற்போது ஓடுவது: தசா ${chainNow[0].lord.name(true)} (${fmtRange(chainNow[0], true)}) → " +
+                            "புக்தி ${chainNow[1].lord.name(true)} (${fmtRange(chainNow[1], true)}) → " +
+                            "அந்தரம் ${chainNow[2].lord.name(true)} (${fmtRange(chainNow[2], true)}) → " +
+                            "சூட்சுமம் ${chainNow[3].lord.name(true)} (${fmtRange(chainNow[3], true)}). "
                     )
+                    // Top-card verdict + activated areas (owner 0.8.4).
+                    specialVerdictEn = "Running: ${chainNow[0].lord.name(false)}–${chainNow[1].lord.name(false)}–${chainNow[2].lord.name(false)}"
+                    specialVerdictTa = "தற்போது ஓடுவது: ${chainNow[0].lord.name(true)}–${chainNow[1].lord.name(true)}–${chainNow[2].lord.name(true)}"
+                    val areasEn = KpBrainNarrator.activatedAreas(all, chainNow[0].lord, chainNow[1].lord, false)
+                    val areasTa = KpBrainNarrator.activatedAreas(all, chainNow[0].lord, chainNow[1].lord, true)
+                    specialPlainEn = "Activated strongly now: ${areasEn.joinToString(", ")}. The running Dasha–Bhukti lords activate these life areas in this period — plans aligned with them move smoothly."
+                    specialPlainTa = "தற்போது வலுவாகத் தூண்டப்படுவது: ${areasTa.joinToString(", ")}. ஓடும் தசா–புக்தி நாதர்கள் இந்தக் காலத்தில் இந்த வாழ்க்கைத் துறைகளைச் செயல்படுத்துகின்றனர் — இவற்றுடன் இணைந்த திட்டங்கள் சுமூகமாக நகரும்." 
                 }
             }
             "transit" -> {
-                val moonLon = siderealLonAt(Graha.MOON, todayInstant)
-                if (moonLon == null) {
+                // Live TODAY analysis (owner 0.8.4): Chandrashtamam +
+                // Tara alert, Saturn phase, Jupiter, Rahu/Ketu axis
+                // and next transit shifts — no far-future dates.
+                val tt = KpBrainNarrator.transitToday(chart, todayInstant, siderealLonAt)
+                transitTodayData = tt
+                if (tt == null) {
                     specialEn.append("Current Moon transit unavailable (ephemeris provider not supplied) — Chandrashtamam cannot be confirmed without it. ")
                     specialTa.append("தற்போதைய சந்திரக் கோச்சாரம் கிடைக்கவில்லை (எஃபெமரிஸ் இல்லை) — சந்திராஷ்டமத்தை உறுதிப்படுத்த முடியாது. ")
                 } else {
-                    val transitSign = Nakshatra.signIndexOf(moonLon)
-                    val chandra = MuhurthamEngine.isChandrashtamam(natalMoonSign, transitSign)
-                    if (chandra) {
+                    val transitSign = Nakshatra.signIndexOf(
+                        siderealLonAt(Graha.MOON, todayInstant) ?: 0.0
+                    )
+                    if (tt.chandrashtamam) {
                         promise = BrainPromise.WEAK
                         specialEn.append("Chandrashtamam is running NOW (transit Moon in ${Names.sign(transitSign, false)}, 8th sign from natal Moon) — keep a low profile and avoid major commitments. ")
                         specialTa.append("தற்போது சந்திராஷ்டமம் நடக்கிறது (கோச்சாரச் சந்திரன் ${Names.sign(transitSign, true)} இல், நேட்டல் சந்திரனில் இருந்து 8ஆம் இடம்) — பெரிய முடிவுகளைத் தவிர்க்கவும். ")
@@ -588,7 +703,80 @@ object KpBrainEngine {
                         specialEn.append("No Chandrashtamam today (transit Moon in ${Names.sign(transitSign, false)}). ")
                         specialTa.append("இன்று சந்திராஷ்டமம் இல்லை (கோச்சாரச் சந்திரன் ${Names.sign(transitSign, true)} இல்). ")
                     }
+                    if (tt.badTara != null) {
+                        specialEn.append("Today's Tara is ${tt.badTara.en} — traditionally unfavorable for important beginnings. ")
+                        specialTa.append("இன்றைய தாரம் ${tt.badTara.ta} — முக்கியத் தொடக்கங்களுக்குப் பாரம்பரியமாகச் சாதகமற்றது. ")
+                        if (!tt.chandrashtamam && promise == BrainPromise.STRONG) {
+                            promise = BrainPromise.MIXED
+                        }
+                    }
+                    specialEn.append(tt.linesEn.joinToString(" ") + " ")
+                    specialTa.append(tt.linesTa.joinToString(" ") + " ")
+                    specialPlainEn = tt.moonEn
+                    specialPlainTa = tt.moonTa
+                    when {
+                        tt.chandrashtamam && tt.badTara != null -> {
+                            specialVerdictEn = "Chandrashtamam Today (${tt.badTara.en} Tara) — Avoid Major Decisions"
+                            specialVerdictTa = "இன்று சந்திராஷ்டமம் (${tt.badTara.ta} தாரம்) — முக்கிய முடிவுகளைத் தவிர்க்கவும்"
+                            specialLevel = 2
+                        }
+                        tt.chandrashtamam -> {
+                            specialVerdictEn = "Chandrashtamam Today — Avoid Major Decisions"
+                            specialVerdictTa = "இன்று சந்திராஷ்டமம் — முக்கிய முடிவுகளைத் தவிர்க்கவும்"
+                            specialLevel = 2
+                        }
+                        tt.badTara != null -> {
+                            specialVerdictEn = "${tt.badTara.en} Tara Today — Be Careful with Major Decisions"
+                            specialVerdictTa = "இன்று ${tt.badTara.ta} தாரம் — முக்கிய முடிவுகளில் கவனம் தேவை"
+                            specialLevel = 1
+                        }
+                        tt.level == 1 -> {
+                            specialVerdictEn = "Mixed Transit Today"
+                            specialVerdictTa = "இன்று கலவையான கோச்சாரம்"
+                            specialLevel = 1
+                        }
+                        else -> {
+                            specialVerdictEn = "Transit Supportive Today"
+                            specialVerdictTa = "இன்று கோச்சாரம் சாதகம்"
+                            specialLevel = 0
+                        }
+                    }
                 }
+            }
+            "second" -> {
+                // Strict KP second-marriage rule (owner 0.8.4).
+                val levels7 = RulingPlanets.levelsOf(chart.cuspsSidereal[6])
+                val hs7 = all.firstOrNull { it.house == 7 }
+                    ?: KpSignificatorEngine.HouseSignificators(7, emptyList(), emptyList(), emptyList(), emptyList(), levels7.subLord)
+                val check = KpBrainNarrator.secondMarriageCheck(
+                    hs7,
+                    listOf(levels7.subLord, levels7.starLord, levels7.subSubLord),
+                    Nakshatra.signIndexOf(chart.cuspsSidereal[6]),
+                    all
+                )
+                specialEn.append(check.detailEn + " ")
+                specialTa.append(check.detailTa + " ")
+                if (check.indicated) {
+                    specialVerdictEn = "Second Marriage Indicated"
+                    specialVerdictTa = "இரண்டாம் திருமண அறிகுறி உள்ளது"
+                    specialPlainEn = "The strict KP rule is met: the 7th CSL strongly signifies separation houses and a remarriage promise also exists, so a second marriage is indicated. This is an indication, not a certainty — proper matching and guidance help greatly."
+                    specialPlainTa = "கண்டிப்பான KP விதி நிறைவேறியுள்ளது: 7ஆம் பாவ உபநாதன் பிரிவு பாவங்களை வலுவாகக் குறித்து மறுமண வாக்குறுதியும் உள்ளது — எனவே இரண்டாம் திருமண அறிகுறி உள்ளது. இது அறிகுறி மட்டுமே, உறுதி அல்ல — சரியான பொருத்தமும் வழிகாட்டுதலும் பெரிதும் உதவும்."
+                    specialLevel = 1
+                } else {
+                    specialVerdictEn = "No — First Marriage Stability Indicated"
+                    specialVerdictTa = "இல்லை — முதல் திருமணமே நிலைக்கும்"
+                    specialPlainEn = "By the strict KP rule, the 7th CSL does not strongly signify separation, so a second marriage is NOT indicated. The chart favours stability of the first marriage itself."
+                    specialPlainTa = "கண்டிப்பான KP விதியின்படி, 7ஆம் பாவ உபநாதன் பிரிவை வலுவாகக் குறிக்கவில்லை — எனவே இரண்டாம் திருமணம் குறிக்கப்படவில்லை. முதல் திருமணத்தின் நிலைத்தன்மையே ஜாதகம் ஆதரிக்கிறது."
+                    specialLevel = 0
+                }
+            }
+            "next12" -> {
+                // Segmented next-12-months forecast (owner 0.8.4).
+                val segments = KpBrainNarrator.forecastSegments(chart, settings, today)
+                forecastEnList = KpBrainNarrator.forecastLines(segments, false)
+                forecastTaList = KpBrainNarrator.forecastLines(segments, true)
+                specialEn.append("The next 12 months split into ${segments.size} real sub-periods (shown on the answer card), each following the running Dasha–Bhukti–Antara themes. ")
+                specialTa.append("அடுத்த 12 மாதங்கள் ${segments.size} உண்மையான துணைக் காலங்களாகப் பிரிக்கப்பட்டுள்ளன (பதில் அட்டையில் காட்டப்பட்டுள்ளன), ஒவ்வொன்றும் ஓடும் தசா–புக்தி–அந்தரத் தன்மையைப் பின்பற்றுகிறது. ")
             }
         }
 
@@ -605,17 +793,19 @@ object KpBrainEngine {
 
         // ---- Clear-answer framing (owner 0.8.1) ---------------------
         val isSurgery = question.id == "surgery_windows"
-        val clearLevel: Int
+        var clearLevel: Int
         var clearVerdictEn: String
         var clearVerdictTa: String
         var plainEn: String
         var plainTa: String
         if (question.isRiskQuestion) {
-            clearLevel = when (promise) {
-                BrainPromise.STRONG -> if (isSurgery) 2 else 0
-                BrainPromise.MODERATE, BrainPromise.MIXED -> 1
-                BrainPromise.WEAK -> if (isSurgery) 0 else 2
-            }
+            // Calibrated safety % (owner 0.8.4): >=75% Green,
+            // 45-74% Amber, <45% Red (fixes 55% showing Green).
+            val safetyPct = KpBrainNarrator.riskSafetyPct(
+                promise, favW, denW, transitSupport, isSurgery
+            )
+            confidence = safetyPct
+            clearLevel = KpBrainNarrator.riskLevelForPct(safetyPct)
             clearVerdictEn = when (clearLevel) {
                 0 -> "Low Risk (Safe)"
                 1 -> "Moderate Caution"
@@ -706,6 +896,21 @@ object KpBrainEngine {
                 else -> "காதல் மற்றும் ஏற்பாடு இரண்டு அறிகுறிகளும் சமநிலையில் உள்ளன — திருமணத்தில் காதலும் குடும்ப ஏற்பாடும் கலந்திருக்கலாம்."
             }
         }
+        // Specialist analyzers override the generic framing (0.8.4).
+        if (specialVerdictEn != null) {
+            clearVerdictEn = specialVerdictEn!!
+            clearVerdictTa = specialVerdictTa!!
+            if (specialPlainEn != null) plainEn = specialPlainEn!!
+            if (specialPlainTa != null) plainTa = specialPlainTa!!
+        }
+        if (specialLevel != null) clearLevel = specialLevel!!
+        // Age-aware life-stage framing (owner 0.8.4): natives over
+        // 38 are not assumed unmarried/students/first-job seekers.
+        if (choiceKind == null && specialPlainEn == null) {
+            val age = KpBrainNarrator.ageYears(chart, today)
+            KpBrainNarrator.ageFrameLine(question, age, false)?.let { plainEn = it }
+            KpBrainNarrator.ageFrameLine(question, age, true)?.let { plainTa = it }
+        }
         val plainExtraEn = when (question.id) {
             "accident_risk" -> " Pay extra attention while travelling and driving in those periods."
             "speculation" -> " Avoid hurried financial decisions in those periods."
@@ -736,15 +941,31 @@ object KpBrainEngine {
                 scanFav = question.favHouses; scanDen = question.denHouses
             }
         }
+        // Smarter timing (owner 0.8.4): up to 2 near-term windows
+        // within 24 months + up to 3 peak windows within 10 years.
+        // The transit question shows today's status only (no far
+        // dates); next12 keeps its 12-month near windows.
+        fun overlapsWin(a: BrainWindow, b: BrainWindow): Boolean =
+            !a.start.isAfter(b.end) && !b.start.isAfter(a.end)
         val windows = when (question.special) {
+            "transit" -> emptyList()
             "next12" -> scanWindows(
                 chart, settings, scanFav, scanDen,
                 from = today, to = today.plusMonths(12), limit = 3
-            )
-            else -> scanWindows(
-                chart, settings, scanFav, scanDen,
-                from = today, to = today.plusYears(10), limit = 5
-            )
+            ).map { it.copy(kind = "near") }
+            else -> {
+                val near = scanWindows(
+                    chart, settings, scanFav, scanDen,
+                    from = today, to = today.plusMonths(24), limit = 2
+                ).map { it.copy(kind = "near") }
+                val peak = scanWindows(
+                    chart, settings, scanFav, scanDen,
+                    from = today, to = today.plusYears(10), limit = 8
+                ).filter { cand -> near.none { overlapsWin(cand, it) } }
+                    .take(3)
+                    .map { it.copy(kind = "peak") }
+                (near + peak).sortedBy { it.start }
+            }
         }
 
         // ---- Layer 5: proof + explanation --------------------------
@@ -794,6 +1015,44 @@ object KpBrainEngine {
             )
         }
 
+        // ---- Dynamic narrator lines (owner 0.8.4) ------------------
+        val narrEn = ArrayList<String>()
+        val narrTa = ArrayList<String>()
+        narrEn += KpBrainNarrator.rulingLine(question, csl, starLord, ssl, false)
+        narrTa += KpBrainNarrator.rulingLine(question, csl, starLord, ssl, true)
+        if (question.id != "current_dbas" && question.id != "transit_impact") {
+            KpBrainNarrator.currentSupportLine(chainLords, all, question, false)?.let { narrEn += it }
+            KpBrainNarrator.currentSupportLine(chainLords, all, question, true)?.let { narrTa += it }
+        }
+        when (question.special) {
+            "current" -> {
+                if (chainNow.size >= 2) {
+                    val prioEn = KpBrainNarrator.priorityAvoidLines(all, chainNow[0].lord, chainNow[1].lord, false)
+                    val prioTa = KpBrainNarrator.priorityAvoidLines(all, chainNow[0].lord, chainNow[1].lord, true)
+                    narrEn += prioEn.first
+                    narrTa += prioTa.first
+                    narrEn += prioEn.second
+                    narrTa += prioTa.second
+                }
+            }
+            "transit" -> {
+                transitTodayData?.let { tt ->
+                    narrEn += tt.linesEn
+                    narrTa += tt.linesTa
+                }
+            }
+        }
+        if (requestedYear != null) {
+            KpBrainNarrator.yearLine(
+                chart, settings, question, all, requestedYear, siderealLonAt, false
+            )?.let { narrEn += it }
+            KpBrainNarrator.yearLine(
+                chart, settings, question, all, requestedYear, siderealLonAt, true
+            )?.let { narrTa += it }
+        }
+        narrEn += KpBrainNarrator.guidanceLine(question, false)
+        narrTa += KpBrainNarrator.guidanceLine(question, true)
+
         return BrainAnswer(
             question = question,
             promise = promise,
@@ -812,7 +1071,11 @@ object KpBrainEngine {
             clearLevel = clearLevel,
             plainEn = plainEn + plainExtraEn,
             plainTa = plainTa + plainExtraTa,
-            currentChain = chainLords
+            currentChain = chainLords,
+            narratorEn = narrEn,
+            narratorTa = narrTa,
+            forecastEn = forecastEnList,
+            forecastTa = forecastTaList
         )
     }
 }
