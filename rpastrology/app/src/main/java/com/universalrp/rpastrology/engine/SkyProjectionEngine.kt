@@ -215,7 +215,7 @@ object SkyProjectionEngine {
     fun shadowAlpha(sunAltitudeDeg: Double): Float {
         if (sunAltitudeDeg <= 0.5) return 0f
         val t = ((sunAltitudeDeg - 0.5) / 40.0).coerceIn(0.0, 1.0)
-        return (0.10 + 0.32 * t).toFloat()
+        return (0.14 + 0.28 * t).toFloat() // max 0.42 at midday
     }
 
     fun moonIllumination(phaseDeg: Double): Double =

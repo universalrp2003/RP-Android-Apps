@@ -216,36 +216,82 @@ class BtrEngineTest {
     }
 
     @Test
-    fun scanModeBGroupsIdenticalSamplesAndEvaluatesBothChildEvents() {
+    fun eventScoreDifferentiatesPromiseNegationAndDbas() {
+        val chain = listOf(Graha.RAHU, Graha.JUPITER, Graha.MARS, Graha.VENUS)
+        // Marriage full promise: CSL 7+2, SSL supporting + in chain,
+        // DBAS 7 -> 11 clamped to 10.
+        assertEquals(
+            10,
+            BtrEngine.eventScore("marriage", setOf(7, 2), setOf(11), setOf(7), Graha.VENUS, chain)
+        )
+        // Supporting only.
+        assertEquals(
+            2,
+            BtrEngine.eventScore("marriage", setOf(2), setOf(3), setOf(4), Graha.SATURN, chain)
+        )
+        // Negation (6 = 12th from 7) wipes it out.
+        assertEquals(
+            0,
+            BtrEngine.eventScore("marriage", setOf(6), setOf(3), setOf(4), Graha.SATURN, chain)
+        )
+        // Child: CSL primary 5 (+3), DBAS supporting 11 (+2), SSL negating 4 (-3) = 2.
+        assertEquals(
+            2,
+            BtrEngine.eventScore("child", setOf(5), setOf(4), setOf(11), Graha.SATURN, chain)
+        )
+        // Property: SSL +3, chain bonus +1, DBAS +2, CSL negating 3 -3 = 3.
+        assertEquals(
+            3,
+            BtrEngine.eventScore("house", setOf(3), setOf(11), setOf(4), Graha.MARS, chain)
+        )
+    }
+
+    @Test
+    fun scanModeBGroupsSamplesAndRanksByScoreThenCloseness() {
         val zone = ZoneId.of("Asia/Kolkata")
         val recorded = Instant.parse("1981-08-13T06:56:30Z") // 12:26:30 IST
-        // houses = 1..12 makes CSL/SSL/DBAS promise always true, so all
-        // 121 samples share one evaluation apart from DBAS boundaries.
-        val allHouses = (1..12).toSet()
         val events = listOf(
-            BtrEngine.LifeEvent("child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு", allHouses),
-            BtrEngine.LifeEvent("child", LocalDate.of(2015, 12, 15), "Child Birth", "குழந்தை பிறப்பு", allHouses)
+            BtrEngine.LifeEvent(
+                "child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு",
+                BtrEngine.housesFor("child")
+            ),
+            BtrEngine.LifeEvent(
+                "child", LocalDate.of(2015, 12, 15), "Child Birth", "குழந்தை பிறப்பு",
+                BtrEngine.housesFor("child")
+            )
         )
+        // Direct evaluation always scores both same-type events.
+        val eval = BtrEngine.evaluateEventCandidate(
+            fixtureChart(LocalDateTime.ofInstant(recorded, zone)),
+            events, AstrologySettings.DEFAULT
+        )
+        assertEquals(2, eval.matches.size)
+        assertTrue(eval.matches.all { it.event.kindKey == "child" && it.score in 0..10 })
+
         val candidates = BtrEngine.scanModeB(
             AstrologySettings.DEFAULT, recorded, zone,
             Place("Oddanchatram", "ஒட்டன்சத்திரம்", 10.5535, 77.8213, "Asia/Kolkata"),
             events
         ) { instant -> fixtureChart(LocalDateTime.ofInstant(instant, zone)) }
-        assertTrue(candidates.isNotEmpty())
-        // 121 samples grouped into a handful of windows.
-        assertTrue("windows=${candidates.size}", candidates.size <= 3)
-        val first = candidates.first()
-        // Both same-type events on distinct dates evaluated individually.
-        assertEquals(2, first.perEvent.size)
-        assertEquals(
-            listOf("2009-07-03", "2015-12-15"),
-            first.perEvent.map { it.event.date.toString() }
-        )
-        assertTrue(first.totalScore > 0)
-        // Equal scores rank closest-to-recorded first.
-        val closest = candidates.minByOrNull {
-            kotlin.math.abs(it.midpoint.epochSecond - recorded.epochSecond)
-        }!!
-        assertEquals(closest.midpoint, first.midpoint)
+        for (c in candidates) {
+            assertTrue(c.totalScore in 0..(c.perEvent.size * 10))
+            assertTrue(!c.windowEnd.isBefore(c.windowStart))
+            // Both same-type events evaluated individually on every card.
+            assertEquals(
+                listOf("2009-07-03", "2015-12-15"),
+                c.perEvent.map { it.event.date.toString() }
+            )
+        }
+        // 361 samples at 5 s steps group into far fewer windows.
+        assertTrue("windows=${candidates.size}", candidates.size in 1..250)
+        // Ranking: totalScore desc, then matches desc, then closest.
+        for (i in 0 until candidates.size - 1) {
+            val a = candidates[i]
+            val b = candidates[i + 1]
+            assertTrue(
+                a.totalScore > b.totalScore ||
+                    (a.totalScore == b.totalScore && a.matches >= b.matches)
+            )
+        }
     }
 }

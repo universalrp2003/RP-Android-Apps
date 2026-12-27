@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -238,11 +239,10 @@ fun LiveSkyScreen(
     var zoom by remember { mutableFloatStateOf(1f) }
     var autoOrbit by remember { mutableStateOf(false) }
     // Compass mode (owner 0.7.1, ON by default from 0.7.4): the
-    // phone's rotation/magnetic sensors drive the sky yaw so the
-    // view always shows the real direction the device points.
-    // yaw = -azimuth: pointing the top edge north centres the north
-    // sky, east on the right — matching the hand-held inside view.
-    // Manual drag/orbit cannot override it while compass is on.
+    // phone's rotation/magnetic sensors drive yaw AND pitch from
+    // the forward vector (out the back of the phone), so azimuth
+    // increases clockwise N->E->S->W exactly as in the real sky.
+    // Manual drag turns compass off and returns to touch control.
     var compassOn by remember { mutableStateOf(true) }
     DisposableEffect(compassOn) {
         if (!compassOn) {
@@ -266,8 +266,6 @@ fun LiveSkyScreen(
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
                     val r = FloatArray(9)
-                    val remapped = FloatArray(9)
-                    val orient = FloatArray(3)
                     val ok = when (event.sensor.type) {
                         Sensor.TYPE_ROTATION_VECTOR -> {
                             SensorManager.getRotationMatrixFromVector(r, event.values)
@@ -284,15 +282,20 @@ fun LiveSkyScreen(
                         else -> false
                     }
                     if (!ok) return
-                    SensorManager.remapCoordinateSystem(
-                        r, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped
-                    )
-                    SensorManager.getOrientation(remapped, orient)
-                    smoothYaw += shortestDelta(-orient[0], smoothYaw) * 0.15f
+                    // Forward = out the back of the phone (-screen
+                    // normal), in ENU world components from R's third
+                    // column. yaw = -facing azimuth keeps azimuth
+                    // clockwise (N->E->S->W) with NO east/west mirror:
+                    // face South -> South at top, East on the LEFT.
+                    val fEast = -r[2]
+                    val fNorth = -r[5]
+                    val fUp = -r[8]
+                    val targetYaw = -atan2(fEast.toDouble(), fNorth.toDouble()).toFloat()
+                    smoothYaw += shortestDelta(targetYaw, smoothYaw) * 0.15f
                     yaw = smoothYaw
-                    // Screen-normal elevation drives camera pitch:
-                    // upright phone = horizon, tilting back = zenith.
-                    val elevation = asin(remapped[7].coerceIn(-1f, 1f))
+                    // Forward elevation drives camera pitch: upright
+                    // phone = horizon, tilting back = toward zenith.
+                    val elevation = asin(fUp.coerceIn(-1f, 1f))
                     val targetPitch = (-0.05f - elevation).coerceIn(-1.45f, 1.45f)
                     smoothPitch += (targetPitch - smoothPitch) * 0.15f
                     pitch = smoothPitch
@@ -506,39 +509,37 @@ fun LiveSkyScreen(
                     if (autoOrbit) compassOn = false
                 }
             }
-            // Live device heading (yaw = -azimuth) for the compass chip.
+            // Live device heading for the compass chip: with
+            // yaw = -(facing azimuth), heading = -yaw in degrees.
             val headingDeg = ((-(yaw * 57.2957795f)) % 360f + 360f) % 360f
-            val cardinalLabels = if (tamil) listOf("வ", "வகி", "கி", "தெகி", "தெ", "தெமே", "மே", "வமே")
-                else listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-            val headingCardinal = cardinalLabels[(((headingDeg + 22.5f) / 45f).toInt() % 8)]
-            val compassChipLabel = if (compassOn) "🧭 ${headingDeg.toInt()}° $headingCardinal"
+            val compassChipLabel = if (compassOn) "🧭 ${headingDeg.toInt()}°"
                 else if (tamil) "🧭 திசை" else "🧭 Compass"
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 SkyChip(
                     if (isLive) "● " + (if (tamil) "நேரலை" else "Live (Now)")
-                    else if (tamil) "நேரலை" else "Live", isLive
+                    else if (tamil) "நேரலை" else "Live", isLive, Modifier.weight(1f), compact = true
                 ) {
                     virtualEpochSec = null; playing = false
                 }
                 SkyChip(
                     if (playing) "❚❚ " + (if (tamil) "நிறுத்து" else "Pause")
-                    else "▶ " + (if (tamil) "இயக்கு" else "Play"), playing
+                    else "▶ " + (if (tamil) "இயக்கு" else "Play"), playing, Modifier.weight(1f), compact = true
                 ) {
                     if (virtualEpochSec == null) {
                         virtualEpochSec = Instant.now().epochSecond.toDouble()
                     }
                     playing = !playing
                 }
-                SkyChip(if (tamil) "1ம/வி" else "1h/s", speedHoursPerSec == 1.0) {
+                SkyChip(if (tamil) "1ம/வி" else "1h/s", speedHoursPerSec == 1.0, Modifier.weight(1f), compact = true) {
                     speedHoursPerSec = 1.0
                 }
-                SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0) {
+                SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0, Modifier.weight(1f), compact = true) {
                     speedHoursPerSec = 24.0
                 }
-                SkyChip(compassChipLabel, compassOn) {
+                SkyChip(compassChipLabel, compassOn, Modifier.weight(1f), compact = true) {
                     compassOn = !compassOn
                     if (compassOn) autoOrbit = false
                 }
@@ -584,7 +585,8 @@ private fun SkyChip(
     onClick: () -> Unit
 ) {
     Box(
-        modifier.clip(RoundedCornerShape(50))
+        contentAlignment = Alignment.Center,
+        modifier = modifier.clip(RoundedCornerShape(50))
             .background(if (isSelected) GOLD else Color(0xFF1B2745).copy(alpha = 0.9f))
             .clickable { onClick() }
             .padding(
@@ -1026,7 +1028,7 @@ private fun SkyCanvas(
             val lamT = signIdx * 30.0 + 15.0 + ayan
             val (alt, az) = SkyProjectionEngine.eclipticToHorizontal(lamT, 6.0, jd, lat, lon)
             val (x, y, depth) = proj.project(SkyProjectionEngine.domeUnit(alt, az))
-            if (depth > 2.2f || x < 0f || x > w || y < 0f || y > h) continue
+            if (depth > 2.2f || x < 0f || x > w || y < 96.dp.toPx() || y > h - 168.dp.toPx()) continue
             labelPaint.color = Color(0xFF040814).copy(alpha = 0.85f).toArgb()
             drawContext.canvas.nativeCanvas.drawText(signShorts[signIdx], x, y + 1.5f, labelPaint)
             labelPaint.color = GOLD.copy(alpha = if (alt >= 0.0) 0.95f else 0.4f).toArgb()
@@ -1069,10 +1071,18 @@ private fun SkyCanvas(
         else listOf("N", "E", "S", "W")
         for ((idx, az) in listOf(0.0, 90.0, 180.0, 270.0).withIndex()) {
             val d = SkyProjectionEngine.domeUnit(0.0, az)
-            val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 1.07, d.y * 1.07, d.z * 1.07))
-            val margin = 14.dp.toPx()
+            // Outside the zodiac ring (no மே/கன் collisions), haloed,
+            // and clamped to the HUD-free band (never under the dock).
+            val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 1.15, d.y * 1.15, d.z * 1.15))
+            val margin = 22.dp.toPx()
             val cx2 = x.coerceIn(margin, (w - margin).coerceAtLeast(margin))
-            val cy2 = y.coerceIn(margin, (h - margin).coerceAtLeast(margin))
+            val cy2 = y.coerceIn(
+                96.dp.toPx().coerceAtMost(h),
+                (h - 168.dp.toPx()).coerceAtLeast(96.dp.toPx())
+            )
+            labelPaint.color = Color(0xFF040814).copy(alpha = 0.85f).toArgb()
+            drawContext.canvas.nativeCanvas.drawText(compassLabels[idx], cx2, cy2 + 1.5f, labelPaint)
+            labelPaint.color = Color(0xFFF4F7FF).copy(alpha = 0.95f).toArgb()
             drawContext.canvas.nativeCanvas.drawText(compassLabels[idx], cx2, cy2, labelPaint)
         }
 
@@ -1090,7 +1100,8 @@ private fun SkyCanvas(
             val sideVec = SkyProjectionEngine.domeUnit(
                 0.0, SkyProjectionEngine.shadowAzimuthDeg(azimuthDeg) + 90.0
             )
-            val heightU = 0.055 // figure height in dome units
+            val heightU = 0.074 // figure height in dome units (x1.35 readable)
+            val shadowColor = Color(0xFF0E1626) // dark navy-charcoal
             fun shadowPoint(side: Double, height: Double): Offset {
                 val px = sideVec.x * side * heightU
                 val py = height * heightU
@@ -1114,7 +1125,13 @@ private fun SkyCanvas(
                 }
                 close()
             }
-            drawPath(bodyPath, Color.Black.copy(alpha = alpha))
+            // Soft radial base under the crisp silhouette.
+            drawLine(
+                shadowColor.copy(alpha = alpha * 0.45f),
+                shadowPoint(0.0, 0.0), shadowPoint(0.0, 1.0),
+                strokeWidth = 15.dp.toPx(), cap = StrokeCap.Round
+            )
+            drawPath(bodyPath, shadowColor.copy(alpha = alpha))
             val headPath = androidx.compose.ui.graphics.Path().apply {
                 for (k2 in 0 until 8) {
                     val ang = k2 * (Math.PI / 4.0)
@@ -1126,7 +1143,7 @@ private fun SkyCanvas(
                 }
                 close()
             }
-            drawPath(headPath, Color.Black.copy(alpha = alpha))
+            drawPath(headPath, shadowColor.copy(alpha = alpha))
         }
         if (sunPlanet != null && sunPlanet.altitudeDeg > 0.5) {
             drawHumanShadow(
@@ -1252,7 +1269,9 @@ private fun SkyCanvas(
         )
         for (it in ordered) {
             val p = it.planet
-            if (it.pos.x < -20f || it.pos.x > w + 20f || it.pos.y < -20f || it.pos.y > h + 20f) continue
+            if (it.pos.x < -20f || it.pos.x > w + 20f ||
+                it.pos.y < 96.dp.toPx() || it.pos.y > h - 168.dp.toPx()
+            ) continue
             val degInt = (AstroMath.normalize360(p.siderealLonDeg) % 30.0).toInt()
             val text = skyShortTag(p.graha, tamil) + " " + degInt + "°" +
                 if (p.retrograde) (if (tamil) "வ" else "R") else ""

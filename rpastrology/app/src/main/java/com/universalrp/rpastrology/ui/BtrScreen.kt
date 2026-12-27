@@ -311,7 +311,7 @@ fun BtrScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "${formatDateTime(cand.windowStart, zone, tamil)} – ${formatTimeOnly(cand.windowEnd, zone, tamil)}",
+                                    windowTitle(cand.windowStart, cand.windowEnd, zone, tamil),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -321,11 +321,13 @@ fun BtrScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Text(
-                                "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            if (cand.windowStart != cand.windowEnd) {
+                                Text(
+                                    "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             Text(
                                 "${if (tamil) "லக்னம்" else "Lagna"}: ${cand.lagnaLevels.chainText(tamil)}",
                                 style = MaterialTheme.typography.bodySmall
@@ -507,24 +509,26 @@ fun BtrScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
-                                    "${formatDateTime(cand.windowStart, zone, tamil)} – ${formatTimeOnly(cand.windowEnd, zone, tamil)}",
+                                    windowTitle(cand.windowStart, cand.windowEnd, zone, tamil),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    "${cand.matches}/${cand.perEvent.size}",
+                                    "${cand.totalScore}/${cand.perEvent.size * 10}",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Text(
-                                "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)} · ${if (tamil) "மதிப்பெண்" else "Score"} ${cand.totalScore}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            if (cand.windowStart != cand.windowEnd) {
+                                Text(
+                                    "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             cand.perEvent.forEach { m ->
                                 Text(
-                                    "${if (tamil) m.event.titleTa else m.event.titleEn}: " +
+                                    "${if (tamil) m.event.titleTa else m.event.titleEn} (${m.event.date}): " +
                                         (if (tamil) m.noteTa else m.noteEn),
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -560,6 +564,10 @@ fun BtrScreen(
         )
     }
 }
+
+private fun windowTitle(start: Instant, end: Instant, zone: ZoneId, tamil: Boolean): String =
+    if (start == end) formatDateTime(start, zone, tamil)
+    else "${formatDateTime(start, zone, tamil)} – ${formatTimeOnly(end, zone, tamil)}"
 
 private fun FiveLevels.chainText(tamil: Boolean): String =
     listOf(signLord, starLord, subLord, subSubLord, subSubSubLord)

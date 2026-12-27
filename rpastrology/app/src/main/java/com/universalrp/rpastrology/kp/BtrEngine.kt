@@ -302,6 +302,47 @@ object BtrEngine {
     }
 
     /**
+     * KP promise houses per event kind (owner 0.7.6): primary house(s),
+     * supporting houses, and negating houses (12th from primary etc.).
+     */
+    fun promiseSetsFor(kindKey: String): Triple<Set<Int>, Set<Int>, Set<Int>> = when (kindKey) {
+        "marriage" -> Triple(setOf(7), setOf(2, 11), setOf(1, 6, 10))
+        "child" -> Triple(setOf(5), setOf(2, 11), setOf(1, 4, 10))
+        "house" -> Triple(setOf(4), setOf(11), setOf(3, 8, 12))
+        "job" -> Triple(setOf(10), setOf(2, 6, 11), setOf(9))
+        "travel" -> Triple(setOf(9, 12), setOf(3), setOf(8, 11))
+        "surgery" -> Triple(setOf(6, 8, 12), emptySet(), setOf(5, 7, 11))
+        else -> Triple(setOf(11), emptySet(), setOf(10))
+    }
+
+    /**
+     * Nuanced per-event score 0..10 (owner 0.7.6): CSL primary +3,
+     * CSL supporting +2, SSL confirmation +3 (+1 if the SSL is one
+     * of the running DBAS-Sookshma lords), DBAS alignment +2, and a
+     * -3 negation penalty when CSL/SSL strongly signify negating
+     * houses. Replaces the old binary pass/fail so windows separate.
+     */
+    fun eventScore(
+        kindKey: String,
+        cslSig: Set<Int>,
+        sslSig: Set<Int>,
+        dbasSig: Set<Int>,
+        ssl: Graha,
+        chainLords: List<Graha>
+    ): Int {
+        val (primary, supporting, negating) = promiseSetsFor(kindKey)
+        val focus = primary + supporting
+        var score = 0
+        if (cslSig.any { it in primary }) score += 3
+        if (cslSig.any { it in supporting }) score += 2
+        if (sslSig.any { it in focus }) score += 3
+        if (ssl in chainLords) score += 1
+        if (dbasSig.any { it in focus }) score += 2
+        if (cslSig.any { it in negating } || sslSig.any { it in negating }) score -= 3
+        return score.coerceIn(0, 10)
+    }
+
+    /**
      * Scores one candidate birth instant for Mode B. [chartAt] builds
      * the natal chart for the candidate; [significatorsOf] returns
      * per-planet signified houses.
@@ -326,34 +367,39 @@ object BtrEngine {
             val ssl = cuspLevels.subSubLord
             val cslSig = sigByPlanet[csl].orEmpty()
             val sslSig = sigByPlanet[ssl].orEmpty()
-            val cslHit = cslSig.intersect(event.houses).isNotEmpty()
-            val sslHit = sslSig.intersect(event.houses).isNotEmpty()
+            val (primaryHouses, supportingHouses, _) = promiseSetsFor(event.kindKey)
+            val focusHouses = primaryHouses + supportingHouses
+            val cslHit = cslSig.intersect(focusHouses).isNotEmpty()
+            val sslHit = sslSig.intersect(focusHouses).isNotEmpty()
             val promise = cslHit || sslHit
             val eventInstant = event.date.atStartOfDay(chart.input.zoneId).toInstant()
+            // 4 levels: Dasha-Bhukti-Antara-Sookshma (owner 0.7.6).
             val chain = Vimshottari.runningChain(
                 birth, chart.moon.siderealLon, eventInstant,
-                levels = 3, yearDays = settings.yearDays
+                levels = 4, yearDays = settings.yearDays
             )
-            val dbasSig = chain.flatMap { sigByPlanet[it.lord].orEmpty() }.toSet()
-            val aligned = dbasSig.intersect(event.houses).isNotEmpty()
+            val chainLords = chain.map { it.lord }
+            val dbasSig = chainLords.flatMap { sigByPlanet[it].orEmpty() }.toSet()
+            val aligned = dbasSig.intersect(focusHouses).isNotEmpty()
+            val scored = eventScore(event.kindKey, cslSig, sslSig, dbasSig, ssl, chainLords)
             EventMatch(
                 event = event,
-                matches = cslHit && aligned,
-                dbasLords = chain.map { it.lord },
+                matches = promise && aligned,
+                dbasLords = chainLords,
                 cslSignifies = cslSig,
                 csl = csl,
                 ssl = ssl,
-                score = (if (cslHit) 2 else 0) + (if (sslHit) 1 else 0) + (if (aligned) 2 else 0),
+                score = scored,
                 noteEn = buildString {
                     append("Cusp ${decidingHouseFor(event.kindKey)} Sub Lord ${csl.name(false)} / Sub-Sub ${ssl.name(false)} ")
-                    append(if (promise) "signifies ${event.houses.sorted().joinToString(", ")}" else "does not signify these houses")
+                    append(if (promise) "signifies ${focusHouses.sorted().joinToString(", ")}" else "does not signify these houses")
                     append("; DBAS ")
                     append(chain.joinToString("-") { it.lord.name(false) })
                     append(if (aligned) " aligns" else " does not align")
                 },
                 noteTa = buildString {
                     append(decidingHouseFor(event.kindKey)).append("ஆம் பாவ உபநாதன் ${csl.name(true)} / உப-உபநாதன் ${ssl.name(true)} ")
-                    append(if (promise) "${event.houses.sorted().joinToString(", ")}ஐக் குறிக்கிறது" else "இந்தப் பாவங்களைக் குறிக்கவில்லை")
+                    append(if (promise) "${focusHouses.sorted().joinToString(", ")}ஐக் குறிக்கிறது" else "இந்தப் பாவங்களைக் குறிக்கவில்லை")
                     append("; DBAS ")
                     append(chain.joinToString("-") { it.lord.name(true) })
                     append(if (aligned) " பொருந்துகிறது" else " பொருந்தவில்லை")
@@ -369,7 +415,7 @@ object BtrEngine {
     }
 
     /**
-     * Scans ±15 minutes at 15-second steps; returns the candidates
+     * Scans ±15 minutes at 5-second steps; returns the candidates
      * satisfying the most life events. Synchronous native work.
      */
     fun scanModeB(
@@ -395,7 +441,7 @@ object BtrEngine {
                     totalScore = eval.matches.sumOf { it.score }
                 )
             }
-            t = t.plusSeconds(15)
+            t = t.plusSeconds(5)
         }
         // Group consecutive samples with identical CSL/SSL + DBAS
         // evaluation into distinct windows (owner 0.7.5).
@@ -425,7 +471,7 @@ object BtrEngine {
             val p = prev
             val same = p != null &&
                 signature(cand) == signature(p) &&
-                !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(30))
+                !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(10))
             if (!same) flushGroup()
             group += cand
             prev = cand
