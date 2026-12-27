@@ -330,12 +330,24 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                // Shrink-to-fit title (owner 0.8.7): start at
+                                // 16sp; if the layout reports width overflow,
+                                // step down until ஆர்.பி. ஜோதிடம் fits fully on
+                                // any screen width — ellipsis is the last resort.
+                                var titleFontSize by remember(tamil) {
+                                    mutableStateOf(16.sp)
+                                }
                                 Text(
                                     stringResource(R.string.app_name),
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
+                                    fontSize = titleFontSize,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    onTextLayout = { layout ->
+                                        if (layout.didOverflowWidth && titleFontSize > 11.sp) {
+                                            titleFontSize = (titleFontSize.value - 0.5f).sp
+                                        }
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(top = 6.dp, end = 4.dp)
