@@ -111,8 +111,8 @@ object BtrEngine {
     @JvmName("lifeEventsFromRowsWithNegative")
     fun lifeEventsFromRows(rows: List<Triple<String, String, Boolean>>): List<LifeEvent> =
         rows.mapNotNull { (kindKey, dateText, negative) ->
-            val date = runCatching { LocalDate.parse(dateText.trim()) }.getOrNull()
-                ?: return@mapNotNull null
+            // Accepts dd/MM/yyyy (0.8.3 UI) and legacy yyyy-MM-dd rows.
+            val date = SlashDate.parse(dateText) ?: return@mapNotNull null
             val pair = EVENT_KINDS.firstOrNull { it.first == kindKey }?.second
                 ?: return@mapNotNull null
             LifeEvent(

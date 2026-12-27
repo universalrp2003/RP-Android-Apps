@@ -139,10 +139,12 @@ fun DateTimeButtons(
                         onDate(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text(if (tamil) "சரி" else "OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
             }
         ) {
             DatePicker(state = state)
@@ -162,10 +164,12 @@ fun DateTimeButtons(
                 TextButton(onClick = {
                     onTime(LocalTime.of(state.hour, state.minute, pickerSec))
                     showTimePicker = false
-                }) { Text("OK") }
+                }) { Text(if (tamil) "சரி" else "OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
             },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

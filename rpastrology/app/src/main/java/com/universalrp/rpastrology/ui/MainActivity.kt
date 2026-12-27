@@ -325,6 +325,12 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 )
                                 Row {
                                     TextButton(
+                                        onClick = { homeScreen = "guide" },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    TextButton(
                                         onClick = {
                                             darkScheme = !darkScheme
                                             AppPrefs.setDark(baseContext, darkScheme)
@@ -393,6 +399,10 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                         )
                     } else if (current == null) {
                         when (homeScreen) {
+                            "guide" -> UserGuideScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
                             "panchangam" -> PanchangamScreen(
                                 tamil = tamil,
                                 onBack = { homeScreen = null }

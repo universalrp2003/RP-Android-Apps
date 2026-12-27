@@ -1,6 +1,9 @@
 package com.universalrp.rpastrology.ui
 
-import android.app.DatePickerDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +51,7 @@ import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
 import com.universalrp.rpastrology.kp.Place
 import com.universalrp.rpastrology.kp.RulingPlanets
+import com.universalrp.rpastrology.kp.SlashDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -166,12 +170,36 @@ fun BtrScreen(
         }
     }
 
-    fun openDatePicker(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
+    // Compose Material3 picker (owner 0.8.3): the old
+    // android.app.DatePickerDialog crashed with
+    // WindowManager.BadTokenException on Xiaomi/MIUI. Dialog button
+    // labels use the app-language flag directly (stringResource
+    // inside a Dialog does not reliably inherit the per-app locale).
+    var pickerRequest by remember { mutableStateOf<LocalDate?>(null) }
+    var pickerCallback by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun MaterialDatePickerDialog(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = initial.atStartOfDay(zone).toInstant().toEpochMilli()
+        )
         DatePickerDialog(
-            context,
-            { _, y, m, d -> onPicked(LocalDate.of(y, m + 1, d)) },
-            initial.year, initial.monthValue - 1, initial.dayOfMonth
-        ).show()
+            onDismissRequest = { pickerRequest = null; pickerCallback = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        onPicked(Instant.ofEpochMilli(ms).atZone(zone).toLocalDate())
+                    }
+                    pickerRequest = null; pickerCallback = null
+                }) { Text(if (tamil) "சரி" else "OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickerRequest = null; pickerCallback = null }) {
+                    Text(if (tamil) "ரத்து" else "Cancel")
+                }
+            }
+        ) { DatePicker(state = state) }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -248,10 +276,11 @@ fun BtrScreen(
                             ) { Text(if (tamil) "ஆம் (சரி)" else "Yes", fontSize = 12.sp, maxLines = 1) }
                             OutlinedButton(
                                 onClick = {
-                                    openDatePicker(pred.peakDate) { picked ->
+                                    pickerCallback = { picked ->
                                         addAnchor(pred.kindKey, picked, negative = false)
                                         consumedPred = consumedPred + predKey(pred)
                                     }
+                                    pickerRequest = pred.peakDate
                                 },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
@@ -312,24 +341,28 @@ fun BtrScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
+                            // dd/MM/yyyy with auto-slashes (owner 0.8.3);
+                            // typing pre-selects in the 📅 picker.
+                            AutoSlashDateField(
                                 value = row.dateText,
                                 onValueChange = { v ->
                                     eventRows = eventRows.map { if (it.key == row.key) it.copy(dateText = v) else it }
                                 },
-                                label = { Text(stringResource(R.string.btr_event_date) + " (yyyy-MM-dd)") },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
+                                label = stringResource(R.string.btr_event_date) + " (dd/MM/yyyy)",
+                                tamil = tamil,
+                                modifier = Modifier.weight(1f)
                             )
                             OutlinedButton(
                                 onClick = {
-                                    val initial = runCatching { LocalDate.parse(row.dateText.trim()) }
-                                        .getOrDefault(LocalDate.now(zone))
-                                    openDatePicker(initial) { picked ->
+                                    pickerCallback = { picked ->
                                         eventRows = eventRows.map {
-                                            if (it.key == row.key) it.copy(dateText = picked.toString()) else it
+                                            if (it.key == row.key) {
+                                                it.copy(dateText = SlashDate.format(picked))
+                                            } else it
                                         }
                                     }
+                                    pickerRequest = SlashDate.parse(row.dateText)
+                                        ?: LocalDate.now(zone)
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                             ) { Text("📅", fontSize = 14.sp) }
@@ -516,6 +549,13 @@ fun BtrScreen(
     val dlgApplyText = stringResource(R.string.btr_apply)
     val dlgConfirmText = stringResource(R.string.btr_apply_confirm)
     val dlgCancelText = stringResource(R.string.cancel)
+
+    // Material3 date picker for the event rows (owner 0.8.3).
+    pickerRequest?.let { initial ->
+        MaterialDatePickerDialog(initial) { picked ->
+            pickerCallback?.invoke(picked)
+        }
+    }
 
     confirmApply?.let { instant ->
         AlertDialog(
