@@ -1337,36 +1337,36 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     PanchLine(
-                        "${stringResource(R.string.porutham_male)} 7th CSL",
+                        "${stringResource(R.string.porutham_male)} ${if (tamil) "7ஆம் பாவ உபநாதன்" else "7th CSL"}",
                         kpr.maleCsl7.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_female)} 7th CSL",
+                        "${stringResource(R.string.porutham_female)} ${if (tamil) "7ஆம் பாவ உபநாதன்" else "7th CSL"}",
                         kpr.femaleCsl7.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_male)} 5th CSL",
+                        "${stringResource(R.string.porutham_male)} ${if (tamil) "5ஆம் பாவ உபநாதன்" else "5th CSL"}",
                         kpr.maleCsl5.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_female)} 5th CSL",
+                        "${stringResource(R.string.porutham_female)} ${if (tamil) "5ஆம் பாவ உபநாதன்" else "5th CSL"}",
                         kpr.femaleCsl5.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_male)} 11th CSL",
+                        "${stringResource(R.string.porutham_male)} ${if (tamil) "11ஆம் பாவ உபநாதன்" else "11th CSL"}",
                         kpr.maleCsl11.name(tamil)
                     )
                     PanchLine(
-                        "${stringResource(R.string.porutham_female)} 11th CSL",
+                        "${stringResource(R.string.porutham_female)} ${if (tamil) "11ஆம் பாவ உபநாதன்" else "11th CSL"}",
                         kpr.femaleCsl11.name(tamil)
                     )
                     PanchLine(
                         if (tamil) "புனர்பூ தோஷம் (ஆண்)" else "Punarpu Dosha (Male)",
-                        if (kpr.punarpuMale) (if (tamil) "உண்டு" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                        if (kpr.punarpuMale) (if (tamil) "உள்ளது" else "Present") else (if (tamil) "இல்லை" else "Absent")
                     )
                     PanchLine(
                         if (tamil) "புனர்பூ தோஷம் (பெண்)" else "Punarpu Dosha (Female)",
-                        if (kpr.punarpuFemale) (if (tamil) "உண்டு" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                        if (kpr.punarpuFemale) (if (tamil) "உள்ளது" else "Present") else (if (tamil) "இல்லை" else "Absent")
                     )
                     Text(
                         if (tamil) kpr.verdictTa else kpr.verdictEn,

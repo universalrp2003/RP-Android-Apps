@@ -232,6 +232,71 @@ object SkyProjectionEngine {
         )
     }
 
+    /**
+     * Shortest signed delta from [currentDeg] to [targetDeg] on the
+     * degree circle, in (-180, 180]: ((t - c + 540) % 360) - 180.
+     */
+    fun shortestDeltaDeg(targetDeg: Double, currentDeg: Double): Double =
+        ((targetDeg - currentDeg + 540.0) % 360.0) - 180.0
+
+    /**
+     * Flat/upright azimuth-source hysteresis (owner 0.7.9): while
+     * the phone is clearly upright (screen-normal tilt from vertical
+     * > 55 deg) the forward azimuth is used; clearly flat (< 45 deg)
+     * the top-edge azimuth is used; in between the previous source
+     * is kept so the view never flips at the boundary.
+     */
+    fun isFlatForAzimuth(tiltDeg: Double, currentlyFlat: Boolean): Boolean = when {
+        tiltDeg > 55.0 -> false
+        tiltDeg < 45.0 -> true
+        else -> currentlyFlat
+    }
+
+    /**
+     * Circular compass-azimuth stabilizer (owner 0.7.9): a 5-sample
+     * circular-mean buffer (atan2 of summed sin/cos, rejecting
+     * magnetic spikes), then a stationary deadband with adaptive
+     * smoothing — |delta| < 1.8 deg: no update (zero shaking when
+     * still); 1.8..8 deg: alpha 0.08; > 8 deg: alpha 0.25.
+     * Returns the filtered azimuth normalized to [0, 360).
+     */
+    class CompassAzimuthFilter {
+        private val buffer = DoubleArray(5)
+        private var count = 0
+        private var index = 0
+        private var filtered: Double? = null
+
+        fun update(rawAzimuthDeg: Double): Double {
+            val raw = AstroMath.normalize360(rawAzimuthDeg)
+            buffer[index] = raw
+            index = (index + 1) % buffer.size
+            if (count < buffer.size) count++
+            var sinSum = 0.0
+            var cosSum = 0.0
+            for (i in 0 until count) {
+                val r = Math.toRadians(buffer[i])
+                sinSum += sin(r)
+                cosSum += cos(r)
+            }
+            val buffered = AstroMath.normalize360(Math.toDegrees(atan2(sinSum, cosSum)))
+            val f = filtered
+            if (f == null) {
+                filtered = buffered
+                return buffered
+            }
+            val delta = shortestDeltaDeg(buffered, f)
+            val ad = abs(delta)
+            val alpha = when {
+                ad < 1.8 -> 0.0
+                ad <= 8.0 -> 0.08
+                else -> 0.25
+            }
+            val nf = AstroMath.normalize360(f + delta * alpha)
+            filtered = nf
+            return nf
+        }
+    }
+
     /** Moon phase angle: (Moon − Sun) sidereal longitudes, 0–360. */
     fun moonPhaseDeg(sunSiderealLonDeg: Double, moonSiderealLonDeg: Double): Double =
         AstroMath.normalize360(moonSiderealLonDeg - sunSiderealLonDeg)

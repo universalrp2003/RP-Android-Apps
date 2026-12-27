@@ -269,4 +269,75 @@ class SkyProjectionEngineTest {
         val east = SkyProjectionEngine.domeUnit(0.0, 90.0)
         assertTrue(dot3(east, right) < -0.9) // East on the LEFT
     }
+
+    // ---- Compass azimuth stabilizer (owner 0.7.9): 5-sample
+    // circular buffer + deadband 1.8 / alpha 0.08 / 0.25, hysteresis.
+
+    @Test
+    fun shortestDeltaWrapsCorrectly() {
+        assertEquals(20.0, SkyProjectionEngine.shortestDeltaDeg(10.0, 350.0), 1e-9)
+        assertEquals(-20.0, SkyProjectionEngine.shortestDeltaDeg(350.0, 10.0), 1e-9)
+        assertEquals(10.0, SkyProjectionEngine.shortestDeltaDeg(5.0, 355.0), 1e-9)
+        assertEquals(0.0, SkyProjectionEngine.shortestDeltaDeg(42.0, 42.0), 1e-9)
+        assertEquals(180.0, abs(SkyProjectionEngine.shortestDeltaDeg(180.0, 0.0)), 1e-9)
+    }
+
+    @Test
+    fun compassFilterDeadbandHoldsStillPhone() {
+        val f = SkyProjectionEngine.CompassAzimuthFilter()
+        repeat(5) { f.update(100.0) }
+        // Micro-jitter within +-1 deg: buffered delta < 1.8 -> no move.
+        var out = 100.0
+        repeat(10) { out = f.update(100.0 + (it % 3) - 1.0) }
+        assertEquals(100.0, out, 1e-9)
+    }
+
+    @Test
+    fun compassFilterSlowThenFastAlpha() {
+        val f = SkyProjectionEngine.CompassAzimuthFilter()
+        repeat(5) { f.update(100.0) }
+        // One 105 sample among 100s: buffered ~101 -> still deadband.
+        assertEquals(100.0, f.update(105.0), 1e-9)
+        // Sustained small turn (delta ~5): slow alpha 0.08 creep.
+        var out = 100.0
+        repeat(10) { out = f.update(105.0) }
+        assertTrue("slow approach: $out", out > 100.05 && out < 104.0)
+        // Sustained large turn: fast alpha 0.25 converges quickly.
+        repeat(40) { out = f.update(200.0) }
+        assertTrue("fast convergence: $out", abs(SkyProjectionEngine.shortestDeltaDeg(200.0, out)) < 1.0)
+    }
+
+    @Test
+    fun compassFilterWrapsAroundNorth() {
+        val f = SkyProjectionEngine.CompassAzimuthFilter()
+        repeat(5) { f.update(359.0) }
+        var out = 359.0
+        repeat(40) { out = f.update(1.0) }
+        assertTrue(
+            "wrapped to ~1: $out",
+            abs(SkyProjectionEngine.shortestDeltaDeg(1.0, out)) < 1.0
+        )
+    }
+
+    @Test
+    fun compassFilterRecoversFromSingleSpike() {
+        val f = SkyProjectionEngine.CompassAzimuthFilter()
+        repeat(5) { f.update(100.0) }
+        var peak = 100.0
+        peak = maxOf(peak, f.update(200.0))
+        repeat(30) { peak = maxOf(peak, f.update(100.0)) }
+        val settled = f.update(100.0)
+        assertTrue("spike bounded: peak=$peak", SkyProjectionEngine.shortestDeltaDeg(peak, 100.0) < 12.0)
+        assertTrue("recovered: $settled", abs(SkyProjectionEngine.shortestDeltaDeg(100.0, settled)) < 1.0)
+    }
+
+    @Test
+    fun flatSourceHysteresis() {
+        assertFalse(SkyProjectionEngine.isFlatForAzimuth(60.0, false))
+        assertTrue(SkyProjectionEngine.isFlatForAzimuth(40.0, false))
+        assertFalse(SkyProjectionEngine.isFlatForAzimuth(50.0, false))
+        assertTrue(SkyProjectionEngine.isFlatForAzimuth(50.0, true))
+        assertFalse(SkyProjectionEngine.isFlatForAzimuth(56.0, true))
+        assertTrue(SkyProjectionEngine.isFlatForAzimuth(44.0, true))
+    }
 }

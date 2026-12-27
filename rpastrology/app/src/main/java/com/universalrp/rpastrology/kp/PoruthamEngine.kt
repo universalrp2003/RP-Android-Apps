@@ -442,7 +442,7 @@ object PoruthamEngine {
 
     // ------------------------------------------------------------------
     // KP Porutham upgrade (owner 0.7.0): deciding-cusp Sub-Lords of
-    // both charts, Punarpu (Guru-Mangala) dosha, 5-year dasha sync.
+    // both charts, Punarphoo (Moon-Saturn) dosha, 5-year dasha sync.
     // ------------------------------------------------------------------
 
     data class KpReport(
@@ -464,13 +464,13 @@ object PoruthamEngine {
         r: com.universalrp.rpastrology.engine.ChartResult, house: Int
     ): Graha = SubLordTable.subLordOf(r.cuspsSidereal[house - 1]).lord
 
-    private fun punarpu(r: com.universalrp.rpastrology.engine.ChartResult): Boolean {
-        val mars = r.planet(Graha.MARS).siderealLon
-        val jup = r.planet(Graha.JUPITER).siderealLon
-        if (Nakshatra.signIndexOf(mars) == Nakshatra.signIndexOf(jup)) return true
-        val hit = KpAspectEngine.between(mars, jup) ?: return false
-        return hit.def.key in setOf("trin", "oppn") // Jupiter 5th/7th/9th aspect on Mars
-    }
+    /**
+     * Punarpu Dosham = the Moon-Saturn Punarphoo link, reusing the
+     * exact Marriage-engine detector (owner 0.7.9) so KP Porutham
+     * and the Marriage prediction/PDF always agree 100%.
+     */
+    private fun punarpu(r: com.universalrp.rpastrology.engine.ChartResult): Boolean =
+        KpSignificatorEngine.hasPunarphoo(r)
 
     private fun marriageAlignedYears(
         r: com.universalrp.rpastrology.engine.ChartResult,
@@ -513,16 +513,16 @@ object PoruthamEngine {
         val femaleYears = marriageAlignedYears(female, settings, now)
         val bothYears = maleYears.intersect(femaleYears).sorted()
         val punTextEn = when {
-            punMale && punFemale -> "Punarpu (Guru-Mangala) dosha is present in BOTH charts."
-            punMale -> "Punarpu dosha is present in the male chart only."
-            punFemale -> "Punarpu dosha is present in the female chart only."
-            else -> "No Punarpu dosha in either chart."
+            punMale && punFemale -> "Punarphoo dosha (Moon-Saturn) is present in BOTH charts."
+            punMale -> "Punarphoo dosha (Moon-Saturn) is present in the male chart only."
+            punFemale -> "Punarphoo dosha (Moon-Saturn) is present in the female chart only."
+            else -> "No Punarphoo dosha (Moon-Saturn) in either chart."
         }
         val punTextTa = when {
-            punMale && punFemale -> "புனர்பூ தோஷம் இரு ஜாதகங்களிலும் உள்ளது."
-            punMale -> "புனர்பூ தோஷம் ஆண் ஜாதகத்தில் மட்டும் உள்ளது."
-            punFemale -> "புனர்பூ தோஷம் பெண் ஜாதகத்தில் மட்டும் உள்ளது."
-            else -> "இரு ஜாதகங்களிலும் புனர்பூ தோஷம் இல்லை."
+            punMale && punFemale -> "புனர்பூ தோஷம் (சந்திரன்-சனி) இரு ஜாதகங்களிலும் உள்ளது."
+            punMale -> "புனர்பூ தோஷம் (சந்திரன்-சனி) ஆண் ஜாதகத்தில் மட்டும் உள்ளது."
+            punFemale -> "புனர்பூ தோஷம் (சந்திரன்-சனி) பெண் ஜாதகத்தில் மட்டும் உள்ளது."
+            else -> "இரு ஜாதகங்களிலும் புனர்பூ தோஷம் (சந்திரன்-சனி) இல்லை."
         }
         val syncEn = if (bothYears.isEmpty())
             "No strongly synchronised marriage-dasha year in the next 5 years."
