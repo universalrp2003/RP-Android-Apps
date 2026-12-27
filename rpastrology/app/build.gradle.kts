@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "com.universalrp.rpastrology"
-        versionCode = 32
-        versionName = "0.8.5"
+        versionCode = 33
+        versionName = "0.8.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

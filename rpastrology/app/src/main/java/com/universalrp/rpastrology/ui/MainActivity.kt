@@ -340,11 +340,18 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                         .weight(1f)
                                         .padding(top = 6.dp, end = 4.dp)
                                 )
+                                // Compact buttons (owner 0.8.6 fix): drop
+                                // Material3's 48dp minimum interactive size
+                                // so ?/theme/settings/pill fit beside the
+                                // full ஆர்.பி. ஜோதிடம் title (no ellipsis).
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 32.dp
+                                ) {
                                 Row {
                                     TextButton(
                                         onClick = { homeScreen = "guide" },
-                                        modifier = Modifier.height(38.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
                                     ) {
                                         Text("?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -353,15 +360,15 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             darkScheme = !darkScheme
                                             AppPrefs.setDark(baseContext, darkScheme)
                                         },
-                                        modifier = Modifier.height(38.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
                                     ) {
                                         Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
                                     }
                                     TextButton(
                                         onClick = { homeScreen = "settings" },
-                                        modifier = Modifier.height(38.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
                                     ) {
                                         Text("\u2699", fontSize = 16.sp)
                                     }
@@ -378,8 +385,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             tamil = next
                                             AppPrefs.setTamil(baseContext, next)
                                         },
-                                        modifier = Modifier.height(38.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(34.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
                                             if (tamil) "EN" else "த",
@@ -388,6 +395,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
+                                }
                                 }
                             }
                         },

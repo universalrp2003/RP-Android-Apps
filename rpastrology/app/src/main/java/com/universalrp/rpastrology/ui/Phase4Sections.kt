@@ -408,18 +408,28 @@ fun LiveRulingCard(tamil: Boolean, lat: Double?, lon: Double?, zone: ZoneId) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Title may wrap; the Now button never does (owner
+                // 0.8.6 fix: இப்போது must stay on one line).
                 Text(
                     stringResource(R.string.ruling_now),
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
-                FilledTonalButton(onClick = {
-                    val now = LocalDateTime.now(zone)
-                    date = now.toLocalDate()
-                    time = now.toLocalTime().withSecond(0).withNano(0)
-                }) {
-                    Text(stringResource(R.string.now_button))
+                FilledTonalButton(
+                    onClick = {
+                        val now = LocalDateTime.now(zone)
+                        date = now.toLocalDate()
+                        time = now.toLocalTime().withSecond(0).withNano(0)
+                    },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.now_button),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
             DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
