@@ -198,6 +198,38 @@ private val LightScheme = lightColorScheme(
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Tamil glyphs render visually larger than Latin at the same sp
+ * (owner 0.7.1 feedback: text everywhere felt oversized and wrapped).
+ * Scaling every Material text style keeps the layout rhythm while
+ * making Tamil comfortably smaller; English is untouched, and PDFs
+ * (own paint sizes) are unaffected.
+ */
+private fun scaledTypography(base: androidx.compose.material3.Typography, scale: Float):
+    androidx.compose.material3.Typography {
+    fun androidx.compose.ui.text.TextStyle.s() = copy(
+        fontSize = fontSize * scale,
+        lineHeight = lineHeight * scale
+    )
+    return androidx.compose.material3.Typography(
+        displayLarge = base.displayLarge.s(),
+        displayMedium = base.displayMedium.s(),
+        displaySmall = base.displaySmall.s(),
+        headlineLarge = base.headlineLarge.s(),
+        headlineMedium = base.headlineMedium.s(),
+        headlineSmall = base.headlineSmall.s(),
+        titleLarge = base.titleLarge.s(),
+        titleMedium = base.titleMedium.s(),
+        titleSmall = base.titleSmall.s(),
+        bodyLarge = base.bodyLarge.s(),
+        bodyMedium = base.bodyMedium.s(),
+        bodySmall = base.bodySmall.s(),
+        labelLarge = base.labelLarge.s(),
+        labelMedium = base.labelMedium.s(),
+        labelSmall = base.labelSmall.s()
+    )
+}
+
 @Composable
 fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     val baseContext = LocalContext.current
@@ -267,7 +299,14 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
         baseContext.createConfigurationContext(config)
     }
 
-    MaterialTheme(colorScheme = if (darkScheme) DarkScheme else LightScheme) {
+    val appTypography = remember(tamil) {
+        if (tamil) scaledTypography(androidx.compose.material3.Typography(), 0.85f)
+        else androidx.compose.material3.Typography()
+    }
+    MaterialTheme(
+        colorScheme = if (darkScheme) DarkScheme else LightScheme,
+        typography = appTypography
+    ) {
         CompositionLocalProvider(LocalContext provides localizedContext) {
             Scaffold(
                 topBar = {
@@ -639,19 +678,18 @@ private fun BirthInputScreen(
         SectionHeader(stringResource(R.string.home_more_title))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onOpenPorutham, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_porutham))
+                Text(stringResource(R.string.home_porutham), fontSize = 13.sp, maxLines = 2)
             }
             OutlinedButton(onClick = onOpenHora, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_hora))
+                Text(stringResource(R.string.home_hora), fontSize = 13.sp, maxLines = 2)
             }
-
             OutlinedButton(onClick = onOpenMuhurtham, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.nav_muhurtham))
+                Text(stringResource(R.string.nav_muhurtham), fontSize = 13.sp, maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_panchangam))
+                Text(stringResource(R.string.home_panchangam), fontSize = 13.sp, maxLines = 2)
             }
             OutlinedButton(onClick = onOpenSky, modifier = Modifier.weight(1f)) {
                 Text("✦ " + if (tamil) "நேரலை வானம்" else "Live Sky")
@@ -1226,9 +1264,12 @@ private fun ChartResultScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TextButton(onClick = onBack) { Text("←") }
-            Column(Modifier.padding(top = 4.dp)) {
+            Column(Modifier.weight(1f).padding(top = 2.dp)) {
                 Text(
                     input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
                     style = MaterialTheme.typography.titleMedium,
@@ -1242,13 +1283,13 @@ private fun ChartResultScreen(
             }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { saveAllPages() }) {
-                Text(stringResource(R.string.save))
+                Text(stringResource(R.string.save), fontSize = 12.sp, maxLines = 1)
             }
             TextButton(onClick = { shareAllPages() }) {
-                Text(stringResource(R.string.share_all_short))
+                Text(stringResource(R.string.share_all_short), fontSize = 12.sp, maxLines = 2)
             }
             TextButton(onClick = { showAskAi = true }) {
-                Text(stringResource(R.string.ask_ai))
+                Text(stringResource(R.string.ask_ai), fontSize = 12.sp, maxLines = 2)
             }
         }
 
@@ -1263,7 +1304,7 @@ private fun ChartResultScreen(
                 ) {
                     Text(
                         label,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
                         color = if (tab == i) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1274,9 +1315,10 @@ private fun ChartResultScreen(
 
         Column(
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (tabOrder[tab]) {

@@ -1,6 +1,12 @@
 package com.universalrp.rpastrology.ui
 
+import android.content.Context
 import android.graphics.Paint
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.widget.Toast
 import android.graphics.Typeface
 import android.graphics.Path as AndroidPath
 import androidx.activity.compose.BackHandler
@@ -28,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -129,6 +136,29 @@ private val SIGN_SHORT_TA = listOf(
 )
 
 /** Perspective projector: dome unit vector → screen (x, y, depth toward viewer). */
+/** Last place chosen in the sky picker, persisted so the sky always
+ *  opens where the user last looked (owner 0.7.1: frequent/last-used
+ *  place as the default instead of always Trichy). */
+private fun loadLastSkyPlace(context: Context): Place? = runCatching {
+    val raw = context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+        .getString("sky_place_v1", null) ?: return@runCatching null
+    val parts = raw.split("|")
+    if (parts.size < 5) null
+    else Place(parts[0], parts[1], parts[2].toDouble(), parts[3].toDouble(), parts[4])
+}.getOrNull()
+
+private fun saveLastSkyPlace(context: Context, place: Place) {
+    runCatching {
+        context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE).edit()
+            .putString(
+                "sky_place_v1",
+                listOf(place.nameEn, place.nameTa, place.lat.toString(), place.lon.toString(), place.zoneId)
+                    .joinToString("|")
+            )
+            .apply()
+    }
+}
+
 private class SkyProjector(
     private val cx: Float,
     private val cy: Float,
@@ -178,7 +208,12 @@ fun LiveSkyScreen(
     val context = LocalContext.current
     var place by remember {
         mutableStateOf(
-            PlaceAtlas.byNameEn("Tiruchirappalli")
+            loadLastSkyPlace(context)
+                ?: if (context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+                        .contains("frequent_places")) {
+                    AppPrefs.frequentPlaces(context).firstOrNull()
+                } else null
+                ?: PlaceAtlas.byNameEn("Tiruchirappalli")
                 ?: Place("Tiruchirappalli", "திருச்சிராப்பள்ளி", 10.7905, 78.7047, "Asia/Kolkata")
         )
     }
@@ -195,9 +230,83 @@ fun LiveSkyScreen(
     var selected by remember { mutableStateOf<Graha?>(null) }
     var showPlacePicker by remember { mutableStateOf(false) }
     var yaw by remember { mutableFloatStateOf(0f) }
-    var pitch by remember { mutableFloatStateOf(0.05f) }
+    // Slightly negative: puts the North rim label above centre in the
+    // first (Horizon/Orbit) view instead of below it (owner 0.7.1).
+    var pitch by remember { mutableFloatStateOf(-0.05f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var autoOrbit by remember { mutableStateOf(true) }
+    // Compass mode (owner 0.7.1): the phone's rotation/magnetic sensors
+    // drive the sky yaw so the view follows where the device points.
+    // yaw = -azimuth: pointing the top edge north centres the north
+    // sky, east on the right — matching the hand-held inside view.
+    var compassOn by remember { mutableStateOf(false) }
+    DisposableEffect(compassOn) {
+        if (!compassOn) {
+            onDispose { }
+        } else {
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            val rotSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            val mag = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+            var smoothYaw = yaw
+            fun shortestDelta(target: Float, current: Float): Float {
+                var d = target - current
+                val twoPi = 6.2831855f
+                while (d > 3.1415927f) d -= twoPi
+                while (d < -3.1415927f) d += twoPi
+                return d
+            }
+            val gravity = FloatArray(3)
+            val geomag = FloatArray(3)
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val r = FloatArray(9)
+                    val remapped = FloatArray(9)
+                    val orient = FloatArray(3)
+                    val ok = when (event.sensor.type) {
+                        Sensor.TYPE_ROTATION_VECTOR -> {
+                            SensorManager.getRotationMatrixFromVector(r, event.values)
+                            true
+                        }
+                        Sensor.TYPE_ACCELEROMETER -> {
+                            System.arraycopy(event.values, 0, gravity, 0, 3)
+                            SensorManager.getRotationMatrix(r, null, gravity, geomag)
+                        }
+                        Sensor.TYPE_MAGNETIC_FIELD -> {
+                            System.arraycopy(event.values, 0, geomag, 0, 3)
+                            SensorManager.getRotationMatrix(r, null, gravity, geomag)
+                        }
+                        else -> false
+                    }
+                    if (!ok) return
+                    SensorManager.remapCoordinateSystem(
+                        r, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped
+                    )
+                    SensorManager.getOrientation(remapped, orient)
+                    smoothYaw += shortestDelta(-orient[0], smoothYaw) * 0.35f
+                    yaw = smoothYaw
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            }
+            var registered = false
+            if (rotSensor != null) {
+                registered = sm?.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_GAME) == true
+            } else if (accel != null && mag != null) {
+                val a = sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_GAME)
+                val m = sm.registerListener(listener, mag, SensorManager.SENSOR_DELAY_GAME)
+                registered = a || m
+            }
+            if (!registered) {
+                Toast.makeText(
+                    context,
+                    if (tamil) "இந்த சாதனத்தில் திசை சென்சார் இல்லை" else "No compass sensor on this device",
+                    Toast.LENGTH_LONG
+                ).show()
+                compassOn = false
+            }
+            onDispose { if (registered) sm?.unregisterListener(listener) }
+        }
+    }
     val screenPos = remember { mutableMapOf<Graha, Offset>() }
 
     LaunchedEffect(place) {
@@ -273,7 +382,7 @@ fun LiveSkyScreen(
             onTapPlanet = { selected = it },
             onTapEmpty = { selected = null },
             onTransform = { panX, panY, zoomChange ->
-                yaw += panX * 0.005f
+                if (!compassOn) yaw += panX * 0.005f
                 pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
                 zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
             },
@@ -370,8 +479,8 @@ fun LiveSkyScreen(
                 val domeLabel = if (tamil) "குவிமாடம்" else "Dome"
                 val topLabel = if (tamil) "மேற்பார்வை" else "Top"
                 val orbitLabel = if (tamil) "சுழற்சி" else "Orbit"
-                SkyChip(horizonLabel, pitch in -0.05f..0.2f && !autoOrbit, Modifier.weight(1f), compact = true) {
-                    yaw = 0f; pitch = 0.05f; zoom = 1f; autoOrbit = false
+                SkyChip(horizonLabel, pitch in -0.2f..0.05f && !autoOrbit && !compassOn, Modifier.weight(1f), compact = true) {
+                    yaw = 0f; pitch = -0.05f; zoom = 1f; autoOrbit = false; compassOn = false
                 }
                 SkyChip(domeLabel, pitch < -0.6f && pitch > -1.1f, Modifier.weight(1f), compact = true) {
                     pitch = -0.85f; zoom = 1f; autoOrbit = false
@@ -408,6 +517,10 @@ fun LiveSkyScreen(
                 SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0) {
                     speedHoursPerSec = 24.0
                 }
+                SkyChip(if (tamil) "🧭 திசை" else "🧭 Compass", compassOn) {
+                    compassOn = !compassOn
+                    if (compassOn) autoOrbit = false
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DockButton("☉", if (tamil) "ஜாதகம்" else "Horoscope", Modifier.weight(1f)) {
@@ -434,6 +547,7 @@ fun LiveSkyScreen(
                 place = picked
                 snapshot = null
                 AppPrefs.recordFrequent(context, picked)
+                saveLastSkyPlace(context, picked)
                 showPlacePicker = false
             }
         )
@@ -884,14 +998,17 @@ private fun SkyCanvas(
                 strokeWidth = 1.2.dp.toPx()
             )
         }
-        labelPaint.textSize = 9.5.sp.toPx()
-        labelPaint.color = GOLD.copy(alpha = 0.35f).toArgb()
+        labelPaint.textSize = 12.5.sp.toPx()
+        labelPaint.isFakeBoldText = true
         val signShorts = if (tamil) SIGN_SHORT_TA else SIGN_SHORT_EN
         for (signIdx in 0 until 12) {
             val lamT = signIdx * 30.0 + 15.0 + ayan
             val (alt, az) = SkyProjectionEngine.eclipticToHorizontal(lamT, 6.0, jd, lat, lon)
             val (x, y, depth) = proj.project(SkyProjectionEngine.domeUnit(alt, az))
             if (depth > 2.2f || x < 0f || x > w || y < 0f || y > h) continue
+            labelPaint.color = Color(0xFF040814).copy(alpha = 0.85f).toArgb()
+            drawContext.canvas.nativeCanvas.drawText(signShorts[signIdx], x, y + 1.5f, labelPaint)
+            labelPaint.color = GOLD.copy(alpha = if (alt >= 0.0) 0.95f else 0.4f).toArgb()
             drawContext.canvas.nativeCanvas.drawText(signShorts[signIdx], x, y, labelPaint)
         }
 
@@ -925,15 +1042,17 @@ private fun SkyCanvas(
                 strokeWidth = 1.2.dp.toPx()
             )
         }
-        labelPaint.textSize = 12.sp.toPx()
-        labelPaint.color = Color(0xFFF4F7FF).copy(alpha = 0.9f).toArgb()
+        labelPaint.textSize = 13.sp.toPx()
+        labelPaint.color = Color(0xFFF4F7FF).copy(alpha = 0.95f).toArgb()
         val compassLabels = if (tamil) listOf("வ", "கி", "தெ", "மே")
         else listOf("N", "E", "S", "W")
         for ((idx, az) in listOf(0.0, 90.0, 180.0, 270.0).withIndex()) {
             val d = SkyProjectionEngine.domeUnit(0.0, az)
-            val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 1.12, d.y * 1.12, d.z * 1.12))
-            if (x < 0f || x > w || y < 0f || y > h) continue
-            drawContext.canvas.nativeCanvas.drawText(compassLabels[idx], x, y, labelPaint)
+            val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 1.07, d.y * 1.07, d.z * 1.07))
+            val margin = 14.dp.toPx()
+            val cx2 = x.coerceIn(margin, (w - margin).coerceAtLeast(margin))
+            val cy2 = y.coerceIn(margin, (h - margin).coerceAtLeast(margin))
+            drawContext.canvas.nativeCanvas.drawText(compassLabels[idx], cx2, cy2, labelPaint)
         }
 
         // Standing observer at the exact centre (0,0,0).
@@ -1041,6 +1160,7 @@ private fun SkyCanvas(
         // card): "Su 10°" / "சூ 10°", retrograde suffix R / வ. Screen-space
         // repulsion nudges colliding tags vertically by 16 dp steps.
         labelPaint.textSize = 11.sp.toPx()
+        labelPaint.isFakeBoldText = false
         val placed = mutableListOf<Offset>()
         val ordered = items.sortedWith(
             compareByDescending<SkyDrawItem> { item ->

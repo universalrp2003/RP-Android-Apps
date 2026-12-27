@@ -267,7 +267,7 @@
     <string name="muhurtham_score">மதிப்பெண்</string>
     <string name="btr_title">பிறப்பு நேர திருத்தம்</string>
     <string name="btr_subtitle">பதிவு செய்த பிறப்பு நேரத்தை ஆலோசனை நேர உள்ளீட்டார்களுடன் பொருத்தவும் அல்லது வாழ்க்கை நிகழ்வுகளால் சரிபார்க்கவும்.</string>
-    <string name="btr_mode_a">முறை A — RP தானியங்கு திருத்தம்</string>
+    <string name="btr_mode_a">முறை A — RP திருத்தம்</string>
     <string name="btr_mode_b">முறை B — வாழ்க்கை நிகழ்வு சரிபார்ப்பு</string>
     <string name="btr_use_now">தற்போது</string>
     <string name="btr_scan">ஆய்வு செய்</string>

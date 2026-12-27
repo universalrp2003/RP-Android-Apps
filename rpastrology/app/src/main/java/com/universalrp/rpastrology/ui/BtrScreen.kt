@@ -233,7 +233,12 @@ fun BtrScreen(
                                 FilterChip(
                                     selected = windowMinutes == mins,
                                     onClick = { windowMinutes = mins },
-                                    label = { Text(stringResource(labelRes)) },
+                                    label = {
+                                        Text(
+                                            stringResource(labelRes),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
