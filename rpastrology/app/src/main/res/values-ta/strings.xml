@@ -307,6 +307,8 @@
     <string name="json_exported_toast">காப்புப்பிரதி ஏற்றுமதி செய்யப்பட்டது</string>
     <string name="json_imported_toast">காப்புப்பிரதி இறக்குமதி செய்யப்பட்டது — ஜாதகங்கள் மீட்டமைக்கப்பட்டன</string>
     <string name="json_import_failed">அந்தக் காப்புப்பிரதிக் கோப்பைப் படிக்க முடியவில்லை</string>
+    <string name="json_open_failed">கோப்புத் தேர்வைத் திறக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="json_imported_count">%1$d ஜாதகங்கள் இறக்குமதி செய்யப்பட்டன — காப்புப்பிரதி மீட்டமைக்கப்பட்டது</string>
     <string name="kp_porutham_title">KP பொருத்தம்</string>
     <string name="settings_button_desc">KP அமைப்புகள்</string>
     <string name="back">பின்செல்</string>

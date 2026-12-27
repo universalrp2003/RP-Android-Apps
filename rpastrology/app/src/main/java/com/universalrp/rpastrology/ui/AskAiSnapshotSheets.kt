@@ -70,7 +70,7 @@ private fun shareText(context: Context, subject: String, text: String) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, subject))
+    safeStartActivity(context, Intent.createChooser(intent, subject))
 }
 
 private fun sharePdf(context: Context, subject: String, pdf: File) {
@@ -81,7 +81,7 @@ private fun sharePdf(context: Context, subject: String, pdf: File) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, subject))
+    safeStartActivity(context, Intent.createChooser(intent, subject))
 }
 
 /**

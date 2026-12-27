@@ -502,7 +502,7 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
         )
         LatLonFields(latText, { latText = it }, lonText, { lonText = it })
         Text(
-            "${stringResource(R.string.place)}: $placeName",
+            "${if (tamil) "இடம்" else "Location"}: $placeName",
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.labelMedium
         )

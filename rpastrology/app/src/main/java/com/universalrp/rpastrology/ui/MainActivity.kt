@@ -471,25 +471,23 @@ private fun appFieldColors() = TextFieldDefaults.colors(
  * The ML Kit text-recognition model is bundled, so this works offline. */
 private fun openInMaps(context: Context, query: String): Boolean {
     if (query.isBlank()) return false
-    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-        .firstOrNull { it is ComponentActivity } as? ComponentActivity
-    val host = activity ?: context
-    // FLAG_ACTIVITY_NEW_TASK: starting from a wrapped (non-Activity)
-    // context without it throws, which looked like "Maps not found".
+    // safeStartActivity unwraps wrapper contexts (localized app
+    // context is not an Activity) and adds FLAG_ACTIVITY_NEW_TASK
+    // only when needed — raw startActivity from a wrapper throws.
     val flags = Intent.FLAG_ACTIVITY_NEW_TASK
     val geoUri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
     val pinned = Intent(Intent.ACTION_VIEW, geoUri).apply {
         setPackage("com.google.android.apps.maps")
         addFlags(flags)
     }
-    if (runCatching { host.startActivity(pinned) }.isSuccess) return true
+    if (safeStartActivity(context, pinned)) return true
     val unpinned = Intent(Intent.ACTION_VIEW, geoUri).apply { addFlags(flags) }
-    if (runCatching { host.startActivity(unpinned) }.isSuccess) return true
+    if (safeStartActivity(context, unpinned)) return true
     // No maps app handled the geo: intent: fall back to the Google
     // Maps web URL in the browser.
     val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query))
     val web = Intent(Intent.ACTION_VIEW, webUri).apply { addFlags(flags) }
-    return runCatching { host.startActivity(web) }.isSuccess
+    return safeStartActivity(context, web)
 }
 
 private fun shareText(context: Context, subject: String, body: String) {
@@ -505,9 +503,7 @@ private fun shareText(context: Context, subject: String, body: String) {
     }
     val chooser = Intent.createChooser(send, subject)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-        .firstOrNull { it is ComponentActivity } as? ComponentActivity
-    val started = runCatching { (activity ?: context).startActivity(chooser) }.isSuccess
+    val started = safeStartActivity(context, chooser)
     if (!started) {
         runCatching {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -1043,11 +1039,39 @@ private fun BirthInputScreen(
             }
             FilledTonalButton(
                 onClick = {
-                    shareText(
-                        context,
-                        context.getString(R.string.app_name),
-                        ProfileJson.encode(profiles)
-                    )
+                    // Duplicate-button cleanup (owner 0.8.0): this is
+                    // now a clean Share-JSON action — writes the
+                    // backup to an app-private cache file and shares
+                    // it via FileProvider ACTION_SEND. Never crashes.
+                    val ok = runCatching {
+                        val dir = java.io.File(context.cacheDir, "horoscopes")
+                        dir.mkdirs()
+                        val file = java.io.File(dir, "rp_astrology_charts_backup.json")
+                        file.writeText(
+                            ProfileJson.encodeBackup(profiles, AstrologySettings.load(context)),
+                            Charsets.UTF_8
+                        )
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            context, context.packageName + ".fileprovider", file
+                        )
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        safeStartActivity(
+                            context,
+                            Intent.createChooser(send, context.getString(R.string.export_backup))
+                        )
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 enabled = profiles.isNotEmpty()
@@ -1058,13 +1082,39 @@ private fun BirthInputScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton(
-                onClick = { context.startActivity(SafBridgeActivity.exportIntent(context)) },
+                onClick = {
+                    // Crash fix (owner 0.8.0): the localized context
+                    // is not an Activity — launching raw threw
+                    // AndroidRuntimeException (NEW_TASK flag).
+                    // safeStartActivity unwraps/flags as needed.
+                    val ok = runCatching {
+                        safeStartActivity(context, SafBridgeActivity.exportIntent(context))
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.json_export), fontSize = 12.sp, maxLines = 2)
             }
             FilledTonalButton(
-                onClick = { context.startActivity(SafBridgeActivity.importIntent(context)) },
+                onClick = {
+                    val ok = runCatching {
+                        safeStartActivity(context, SafBridgeActivity.importIntent(context))
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.json_import), fontSize = 12.sp, maxLines = 2)

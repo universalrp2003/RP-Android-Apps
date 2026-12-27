@@ -307,6 +307,8 @@
     <string name="json_exported_toast">Backup exported</string>
     <string name="json_imported_toast">Backup imported — charts restored</string>
     <string name="json_import_failed">Could not read that backup file</string>
+    <string name="json_open_failed">Could not open the file picker. Please try again.</string>
+    <string name="json_imported_count">Imported %1$d chart(s) — backup restored</string>
     <string name="kp_porutham_title">KP Porutham</string>
     <string name="settings_button_desc">KP Settings</string>
     <string name="back">Back</string>
