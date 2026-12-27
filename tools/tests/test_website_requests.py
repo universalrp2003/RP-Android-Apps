@@ -73,10 +73,10 @@ class WebsiteRequestsTest(unittest.TestCase):
         expected_total = len(json.loads((ROOT / 'site/catalog-v13.json').read_text())['apps']) + 1
         expected_optional = 1
         expected_non_store = expected_total - expected_optional
-        self.assertEqual(expected_total, 25)
-        self.assertEqual(expected_non_store, 24)
+        self.assertEqual(expected_total, 26)
+        self.assertEqual(expected_non_store, 25)
 
-        self.assertIn(f'The 25 apps in the catalogue below ({expected_non_store} non-Store apps + {expected_optional} optional: Tamilan Store)', self.source)
+        self.assertIn(f'The 26 apps in the catalogue below ({expected_non_store} non-Store apps + {expected_optional} optional: Tamilan Store)', self.source)
         self.assertNotIn('13 non-Store + optional Tamilan Store', self.source)
         self.assertNotIn('13 non-Store apps + optional Tamilan Store', self.source)
 
@@ -107,9 +107,9 @@ class WebsiteRequestsTest(unittest.TestCase):
             r'[^>]*href="https://github\.com/universalrp2003/RP-Android-Apps/releases/download/([a-z0-9.-]+)/\1"',
             self.source, re.S,
         )
-        self.assertEqual(len(items), 25)
-        self.assertEqual(len(table), 25)
-        self.assertEqual(len(cards), 25)
+        self.assertEqual(len(items), 26)
+        self.assertEqual(len(table), 26)
+        self.assertEqual(len(cards), 26)
         self.assertEqual({asset for asset, _ in table}, ld_assets)
         self.assertEqual({asset for asset, _ in cards}, ld_assets)
         self.assertEqual({tag for _, tag in table}, ld_tags)
@@ -121,8 +121,8 @@ class WebsiteRequestsTest(unittest.TestCase):
         optional_tags = {'tamilan-store-v0.32'}
         self.assertTrue(optional_tags.issubset(ld_tags))
         self.assertEqual(len(optional_tags), 1)
-        self.assertEqual(len(ld_tags - optional_tags), 24)
-        self.assertEqual(localization.verify_site_versions_match_downloads(), (75, 25))
+        self.assertEqual(len(ld_tags - optional_tags), 25)
+        self.assertEqual(localization.verify_site_versions_match_downloads(), (78, 26))
 
     def assert_site_rejected(self, source):
         with tempfile.TemporaryDirectory() as directory:
@@ -191,7 +191,7 @@ class WebsiteRequestsTest(unittest.TestCase):
                                                 'அனைத்து 7 RP Ideas செயலிகள்', 1)
         self.assert_site_rejected(stale_tamil_count)
         stale_intro = self.source.replace(
-            '(24 non-Store apps + 1 optional: Tamilan Store)',
+            '(25 non-Store apps + 1 optional: Tamilan Store)',
             '(13 non-Store apps + 2 optional: Tamilan Store and DailyVault)',
         )
         self.assertNotEqual(stale_intro, self.source)
@@ -217,7 +217,7 @@ class RealApplicationImageCoverageTest(unittest.TestCase):
         site=(ROOT/'site/index.html').read_text()
         cards=re.findall(r'<article class="card"[^>]*>(.*?)</article>',site,re.S)
         app_cards=[c for c in cards if re.search(r'<h2[^>]+id="app-',c)]
-        self.assertEqual(len(app_cards),25)
+        self.assertEqual(len(app_cards),26)
         for card in app_cards:
             sources=re.findall(r'<img[^>]+src="(images/[^"]+)"',card)
             self.assertTrue(sources)
@@ -229,7 +229,7 @@ class ApkButtonVersionTest(unittest.TestCase):
     def test_all_table_and_card_apk_buttons_show_their_exact_link_version(self):
         source=(ROOT/'site/index.html').read_text()
         buttons=re.findall(r'(<a\b[^>]*data-apk="[^"]+"[^>]*>)([^<]*)</a>',source)
-        self.assertEqual(len(buttons),50)
+        self.assertEqual(len(buttons),52)
         for opening,label in buttons:
             version=re.search(r'-v([0-9.]+)\.apk',opening).group(1)
             self.assertEqual(label,f'APK · v{version}')

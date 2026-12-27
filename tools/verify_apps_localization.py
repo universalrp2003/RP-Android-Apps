@@ -819,8 +819,8 @@ def verify_about_links() -> None:
     site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
     site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
     site_app_ids.discard("app-tamilan-store")
-    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone", "app-daily-collection", "app-smart-file-manager", "app-voiceengine", "app-speechengine", "app-announcer", "app-smart-gallery"} or secret_app_ids - site_app_ids:
-        raise ValueError("Secret Message links its then-current 17-app directory; Phone to Phone, Daily Collection, Smart File Manager, Announcer and Gallery were published later.")
+    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone", "app-daily-collection", "app-smart-file-manager", "app-voiceengine", "app-speechengine", "app-announcer", "app-smart-gallery", "app-rpastrology"} or secret_app_ids - site_app_ids:
+        raise ValueError("Secret Message links its then-current 17-app directory; Phone to Phone, Daily Collection, Smart File Manager, Announcer, Gallery and RP Astrology were published later.")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
         "All RP Ideas apps, guides and source code",
@@ -1007,7 +1007,11 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    expected = len(RELEASE_TAG_PREFIX) + 13
+    # RP Astrology (published at 0.8.6) is listed above but deliberately stays out
+    # of RELEASE_TAG_PREFIX: it is a zero-network offline app with no self-update
+    # check (see EXCLUDED_FROM_SELF_UPDATE in test_shared_update_maps). Count it
+    # explicitly with the legacy-covered apps.
+    expected = len(RELEASE_TAG_PREFIX) + 13 + 1
     if not any("Smart Gallery" in n for n in names):
         raise ValueError("README must include Smart Gallery.")
     if len(names) != expected:

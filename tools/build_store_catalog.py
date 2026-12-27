@@ -53,10 +53,18 @@ def write_catalogs(result, directory):
     directory = Path(directory)
     speech = [a for a in result['apps'] if a['id'] == 'speechengine']
     if speech:
-        if len(speech) != 1 or speech[0]['packageName'] != 'com.universalrp.speechengine' or len(result['apps']) != 24:
+        astro = [a for a in result['apps'] if a['id'] == 'rpastrology']
+        if len(speech) != 1 or speech[0]['packageName'] != 'com.universalrp.speechengine' or len(result['apps']) != 24 + len(astro):
             raise ValueError('Unexpected speech engine catalog identity')
         directory.joinpath('catalog-v13.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
         result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'speechengine'])
+        # RP Astrology joined with the v13 feed (0.8.6); older Store endpoints
+        # do not know it (same peel pattern as Smart File Manager at v8), so
+        # every older generated feed keeps its frozen identity set.
+        if astro:
+            if len(astro) != 1 or astro[0]['packageName'] != 'com.universalrp.rpastrology':
+                raise ValueError('Unexpected RP Astrology catalog identity')
+            result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'rpastrology'])
     voiceengine = [a for a in result['apps'] if a['id'] == 'voiceengine']
     if voiceengine:
         if len(voiceengine) != 1 or voiceengine[0]['packageName'] != 'com.universalrp.voiceengine' or len(result['apps']) != 23:

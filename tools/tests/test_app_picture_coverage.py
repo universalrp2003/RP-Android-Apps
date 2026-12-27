@@ -21,9 +21,10 @@ APP_CARDS = {
     'dailycollection': 'daily-collection', 'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
     'tamilkeyboard': 'tamilan-keyboard', 'phonetophone': 'phone-to-phone',
     'filemanager': 'smart-file-manager', 'speechengine': 'speechengine', 'voiceengine': 'voiceengine', 'announcer': 'announcer', 'smartgallery': 'smart-gallery',
+    'rpastrology': 'rpastrology',
 }
 # Daily Collection has its own launcher icon, not owner screenshots.
-PENDING = {'dailycollection'}
+PENDING = {'dailycollection', 'rpastrology'}  # RP Astrology: owner screenshots pending (icon.svg placeholder)
 
 class Cards(HTMLParser):
     def __init__(self):

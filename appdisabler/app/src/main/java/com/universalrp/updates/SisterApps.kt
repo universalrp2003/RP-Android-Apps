@@ -184,6 +184,16 @@ object SisterApps {
             aboutLabel = "ஸ்மார்ட் கோப்பு மேலாளர் / Smart File Manager — GitHub release",
         ),
         SisterApp(
+            id = "rpastrology",
+            name = "RP Astrology",
+            tamilName = "ஆர்.பி. ஜோதிடம்",
+            tagPrefix = "rp-astrology",
+            version = "0.8.6",
+            publishedVersion = "0.8.6",
+            packageName = "com.universalrp.rpastrology",
+            aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
+        ),
+        SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
             tagPrefix = "tamilan-store", version = "0.32", publishedVersion = "0.32",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
