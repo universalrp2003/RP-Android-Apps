@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -51,8 +52,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val BTR_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
-
 private data class EventRowState(
     val key: String,
     val kindKey: String,
@@ -77,9 +76,10 @@ fun BtrScreen(
     val recordedInstant: Instant = result.input.localDateTime.atZone(zone).toInstant()
 
     var mode by remember { mutableStateOf(0) } // 0=A, 1=B
-    var rpDateText by remember { mutableStateOf(LocalDate.now(zone).toString()) }
-    var rpTimeText by remember { mutableStateOf(LocalTime.now(zone).format(DateTimeFormatter.ofPattern("HH:mm"))) }
-    var rpPlace by remember { mutableStateOf(PlaceAtlas.nearest(result.input.latitudeDeg, result.input.longitudeDeg) ?: settings.defaultPlace()) }
+    var rpDateText by remember { mutableStateOf(result.input.localDateTime.toLocalDate().toString()) }
+    var rpTimeText by remember { mutableStateOf(result.input.localDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))) }
+    // Exact birth place coordinates (not the nearest city's centre).
+    var rpPlace by remember { mutableStateOf(snapshotPlace(result)) }
     var rpQuery by remember { mutableStateOf("") }
     var rpResults by remember { mutableStateOf<List<Place>>(emptyList()) }
     var windowMinutes by remember { mutableStateOf(5) }
@@ -211,6 +211,11 @@ fun BtrScreen(
                         }) { Text(stringResource(R.string.btr_use_now)) }
                     }
                     Text(
+                        stringResource(R.string.btr_prefilled_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
                         rpPlace.name(tamil) + " — " + "%.4f".format(rpPlace.lat) + "°, " + "%.4f".format(rpPlace.lon) + "°",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -304,7 +309,7 @@ fun BtrScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    cand.birthInstant.atZone(zone).format(BTR_TIME_FMT),
+                                    formatDateTime(cand.birthInstant, zone, tamil),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -337,7 +342,7 @@ fun BtrScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.btr_fine_tune), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        inspectInstant.atZone(zone).format(BTR_TIME_FMT),
+                        formatDateTime(inspectInstant, zone, tamil),
                         style = MaterialTheme.typography.titleLarge
                     )
                     if (!inspectLagnaLon.isNaN()) {
@@ -380,23 +385,29 @@ fun BtrScreen(
                     eventRows.forEach { row ->
                         val titles = BtrEngine.EVENT_KINDS.firstOrNull { it.first == row.kindKey }?.second
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                BtrEngine.EVENT_KINDS.forEach { (kindKey, pair) ->
-                                    FilterChip(
-                                        selected = row.kindKey == kindKey,
-                                        onClick = {
-                                            eventRows = eventRows.map {
-                                                if (it.key == row.key) it.copy(kindKey = kindKey) else it
-                                            }
-                                        },
-                                        label = {
-                                            Text(
-                                                if (tamil) pair.second else pair.first,
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
+                            BtrEngine.EVENT_KINDS.chunked(2).forEach { chunk ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    chunk.forEach { (kindKey, pair) ->
+                                        FilterChip(
+                                            selected = row.kindKey == kindKey,
+                                            onClick = {
+                                                eventRows = eventRows.map {
+                                                    if (it.key == row.key) it.copy(kindKey = kindKey) else it
+                                                }
+                                            },
+                                            label = {
+                                                Text(
+                                                    if (tamil) pair.second else pair.first,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 2
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (chunk.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -482,7 +493,7 @@ fun BtrScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
-                                    cand.birthInstant.atZone(zone).format(BTR_TIME_FMT),
+                                    formatDateTime(cand.birthInstant, zone, tamil),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -509,19 +520,23 @@ fun BtrScreen(
         }
     }
 
+    val dlgApplyText = stringResource(R.string.btr_apply)
+    val dlgConfirmText = stringResource(R.string.btr_apply_confirm)
+    val dlgCancelText = stringResource(R.string.cancel)
+
     confirmApply?.let { instant ->
         AlertDialog(
             onDismissRequest = { confirmApply = null },
-            title = { Text(stringResource(R.string.btr_apply)) },
-            text = { Text(stringResource(R.string.btr_apply_confirm)) },
+            title = { Text(dlgApplyText) },
+            text = { Text(dlgConfirmText) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmApply = null
                     applyInstant(instant)
-                }) { Text(stringResource(R.string.btr_apply)) }
+                }) { Text(dlgApplyText) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmApply = null }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { confirmApply = null }) { Text(dlgCancelText) }
             }
         )
     }

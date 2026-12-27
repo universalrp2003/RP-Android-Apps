@@ -104,6 +104,7 @@ class AiPromptExporterTest {
         )
         assertTrue(text.contains("Ramesh"))
         assertTrue(text.contains(preset.second))
-        assertTrue(text.contains("House 12:"))
+        assertTrue(text.contains("House 12 / வீடு 12:"))
+        assertTrue(text.contains("பிறப்பு விவரங்கள்"))
     }
 }

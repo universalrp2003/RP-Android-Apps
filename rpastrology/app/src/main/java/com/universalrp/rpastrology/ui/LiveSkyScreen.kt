@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,6 +88,7 @@ import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.tan
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -236,12 +238,14 @@ fun LiveSkyScreen(
     // first (Horizon/Orbit) view instead of below it (owner 0.7.1).
     var pitch by remember { mutableFloatStateOf(-0.05f) }
     var zoom by remember { mutableFloatStateOf(1f) }
-    var autoOrbit by remember { mutableStateOf(true) }
-    // Compass mode (owner 0.7.1): the phone's rotation/magnetic sensors
-    // drive the sky yaw so the view follows where the device points.
+    var autoOrbit by remember { mutableStateOf(false) }
+    // Compass mode (owner 0.7.1, ON by default from 0.7.4): the
+    // phone's rotation/magnetic sensors drive the sky yaw so the
+    // view always shows the real direction the device points.
     // yaw = -azimuth: pointing the top edge north centres the north
     // sky, east on the right — matching the hand-held inside view.
-    var compassOn by remember { mutableStateOf(false) }
+    // Manual drag/orbit cannot override it while compass is on.
+    var compassOn by remember { mutableStateOf(true) }
     DisposableEffect(compassOn) {
         if (!compassOn) {
             onDispose { }
@@ -341,7 +345,7 @@ fun LiveSkyScreen(
     val isLive = virtualEpochSec == null
     val locale = if (tamil) Locale("ta") else Locale.ENGLISH
     val dateFmt = remember(locale) {
-        DateTimeFormatter.ofPattern("dd-MMM-yyyy HH:mm:ss", locale)
+        DateTimeFormatter.ofPattern("dd-MMM-yyyy hh:mm:ss a", locale)
     }
     val zoneLabel = remember(place, locale) {
         if (place.zoneId == "Asia/Kolkata") "IST"
@@ -492,8 +496,16 @@ fun LiveSkyScreen(
                 }
                 SkyChip("⟳ $orbitLabel", autoOrbit, Modifier.weight(1f), compact = true) {
                     autoOrbit = !autoOrbit
+                    if (autoOrbit) compassOn = false
                 }
             }
+            // Live device heading (yaw = -azimuth) for the compass chip.
+            val headingDeg = ((-(yaw * 57.2957795f)) % 360f + 360f) % 360f
+            val cardinalLabels = if (tamil) listOf("வ", "வகி", "கி", "தெகி", "தெ", "தெமே", "மே", "வமே")
+                else listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+            val headingCardinal = cardinalLabels[(((headingDeg + 22.5f) / 45f).toInt() % 8)]
+            val compassChipLabel = if (compassOn) "🧭 ${headingDeg.toInt()}° $headingCardinal"
+                else if (tamil) "🧭 திசை" else "🧭 Compass"
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -519,7 +531,7 @@ fun LiveSkyScreen(
                 SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0) {
                     speedHoursPerSec = 24.0
                 }
-                SkyChip(if (tamil) "🧭 திசை" else "🧭 Compass", compassOn) {
+                SkyChip(compassChipLabel, compassOn) {
                     compassOn = !compassOn
                     if (compassOn) autoOrbit = false
                 }
@@ -1064,6 +1076,32 @@ private fun SkyCanvas(
             topLeft = Offset(ox - 17.dp.toPx(), oy - 2.dp.toPx()),
             size = Size(34.dp.toPx(), 7.dp.toPx())
         )
+        // Real sun-cast shadow: falls opposite the Sun's azimuth,
+        // length = observer height / tan(sun altitude), projected
+        // onto the ground disc through the same camera.
+        val sunPlanet = snapshot.planets.firstOrNull { it.graha == Graha.SUN }
+        if (sunPlanet != null && sunPlanet.altitudeDeg > 0.5) {
+            val altRad = Math.toRadians(sunPlanet.altitudeDeg.coerceAtMost(88.0))
+            val shadowLen = (0.055 / tan(altRad)).coerceIn(0.03, 0.38)
+            val back = SkyProjectionEngine.domeUnit(0.0, sunPlanet.azimuthDeg + 180.0)
+            val (tx, ty, _) = proj.project(
+                SkyProjectionEngine.Vec3(back.x * shadowLen, back.y * shadowLen, 0.0)
+            )
+            val tip = Offset(tx, ty)
+            drawLine(
+                Color.Black.copy(alpha = 0.18f), Offset(ox, oy), tip,
+                strokeWidth = 11.dp.toPx(), cap = StrokeCap.Round
+            )
+            drawLine(
+                Color.Black.copy(alpha = 0.38f), Offset(ox, oy), tip,
+                strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round
+            )
+            drawOval(
+                Color.Black.copy(alpha = 0.32f),
+                topLeft = Offset(tx - 6.dp.toPx(), ty - 2.5.dp.toPx()),
+                size = Size(12.dp.toPx(), 5.dp.toPx())
+            )
+        }
         val silhouette = Color(0xFF05080F)
         val rim = SSKY.copy(alpha = 0.55f)
         fun limb(a: Offset, b: Offset) {

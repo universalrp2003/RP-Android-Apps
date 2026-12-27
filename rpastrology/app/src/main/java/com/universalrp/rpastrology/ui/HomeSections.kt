@@ -129,6 +129,23 @@ internal fun formatTimeOnly(instant: Instant, zone: ZoneId, tamil: Boolean): Str
     return df.format(instant.atZone(zone))
 }
 
+/**
+ * Window range in 12-hour form (owner 0.7.4): "3:30 – 4:30 PM" when
+ * both ends share a meridiem, otherwise "11:53 AM – 12:39 PM".
+ */
+internal fun fmt12hRange(start: Instant, end: Instant, zone: ZoneId): String {
+    val sf = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+    val startText = sf.format(start.atZone(zone))
+    val endText = sf.format(end.atZone(zone))
+    val startMeridiem = startText.substringAfterLast(' ')
+    val endMeridiem = endText.substringAfterLast(' ')
+    return if (startMeridiem == endMeridiem) {
+        "${startText.substringBeforeLast(' ')} – $endText"
+    } else {
+        "$startText – $endText"
+    }
+}
+
 @Composable
 private fun PlaceSearchField(
     query: String,

@@ -51,7 +51,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val MUH_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 private val MUH_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH)
 
 /**
@@ -148,11 +147,11 @@ fun MuhurthamScreen(
                     )
                     MetaLine(
                         if (tamil) "அபிஜித் முகூர்த்தம்" else "Abhijit Muhurtham",
-                        "${abhijit.first.atZone(zone).format(MUH_TIME_FMT)} – ${abhijit.second.atZone(zone).format(MUH_TIME_FMT)}"
+                        fmt12hRange(abhijit.first, abhijit.second, zone)
                     )
                     MetaLine(
                         if (tamil) "பிரம்ம முகூர்த்தம்" else "Brahma Muhurtham",
-                        "${brahma.first.atZone(zone).format(MUH_TIME_FMT)} – ${brahma.second.atZone(zone).format(MUH_TIME_FMT)}"
+                        fmt12hRange(brahma.first, brahma.second, zone)
                     )
                     PanchangamEngine.KalamKind.entries.forEach { kind ->
                         val (ks, ke) = PanchangamEngine.kalamWindow(kind, day.weekdayAtSunrise, day.sunrise, day.sunset)
@@ -162,7 +161,7 @@ fun MuhurthamScreen(
                                 PanchangamEngine.KalamKind.YAMAGANDAM -> if (tamil) "எமகண்டம்" else "Yamagandam"
                                 PanchangamEngine.KalamKind.GULIKAI -> if (tamil) "குளிகை" else "Gulikai"
                             },
-                            "${ks.atZone(zone).format(MUH_TIME_FMT)} – ${ke.atZone(zone).format(MUH_TIME_FMT)}"
+                            fmt12hRange(ks, ke, zone)
                         )
                     }
                     MetaLine(
@@ -310,7 +309,7 @@ fun MuhurthamScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            "${w.start.atZone(zone).format(MUH_DATE_FMT)} ${w.start.atZone(zone).format(MUH_TIME_FMT)} – ${w.end.atZone(zone).format(MUH_TIME_FMT)}",
+                            "${w.start.atZone(zone).format(MUH_DATE_FMT)} ${fmt12hRange(w.start, w.end, zone)}",
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
@@ -338,7 +337,7 @@ private fun Graha_name(g: Graha, tamil: Boolean): String = g.name(tamil)
 
 @Composable
 private fun MetaLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
     }

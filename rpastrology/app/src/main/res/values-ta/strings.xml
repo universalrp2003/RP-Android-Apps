@@ -270,6 +270,7 @@
     <string name="btr_mode_a">முறை A — RP திருத்தம்</string>
     <string name="btr_mode_b">முறை B — நிகழ்வு சரிபார்ப்பு</string>
     <string name="btr_use_now">தற்போது</string>
+    <string name="btr_prefilled_hint">இந்த ஜாதகத்தின் பிறப்பு தேதி, நேரம் மற்றும் இடம் நிரப்பப்பட்டுள்ளது — தேவைக்கேற்ப மாற்றவும் அல்லது தற்போது என்பதை அழுத்தவும்.</string>
     <string name="btr_scan">ஆய்வு செய்</string>
     <string name="btr_window">சாளரம்</string>
     <string name="btr_min2">±2 நிமிடம்</string>

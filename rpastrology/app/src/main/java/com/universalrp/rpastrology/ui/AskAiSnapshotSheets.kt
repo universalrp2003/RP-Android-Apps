@@ -111,6 +111,18 @@ fun AskAiSheet(
         withContext(Dispatchers.Default) { runCatching { rebuild() } }
     }
 
+    // Hoisted above the Dialog (owner 0.7.4): Dialog windows do not
+    // inherit the activity's localized context, so stringResource
+    // inside would fall back to the system language (English).
+    val askTitle = stringResource(R.string.ask_ai_title)
+    val askSubtitle = stringResource(R.string.ask_ai_subtitle)
+    val askQuestionHint = stringResource(R.string.ask_ai_question_hint)
+    val askPreview = stringResource(R.string.ask_ai_preview)
+    val askCopyFull = stringResource(R.string.ask_ai_copy_full)
+    val askShareText = stringResource(R.string.ask_ai_share_text)
+    val askSharePdf = stringResource(R.string.ask_ai_share_pdf)
+    val cancelText = stringResource(R.string.cancel)
+
     // Full-screen dialog (owner 0.7.3): scrolling the content must
     // never swipe the panel away like a bottom sheet did on device.
     Dialog(
@@ -127,7 +139,7 @@ fun AskAiSheet(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(
-                    stringResource(R.string.ask_ai_title),
+                    askTitle,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
@@ -141,7 +153,7 @@ fun AskAiSheet(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-            Text(stringResource(R.string.ask_ai_subtitle), style = MaterialTheme.typography.bodySmall)
+            Text(askSubtitle, style = MaterialTheme.typography.bodySmall)
 
             AiPromptExporter.PRESET_QUESTIONS.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,12 +176,12 @@ fun AskAiSheet(
             OutlinedTextField(
                 value = customQuestion,
                 onValueChange = { customQuestion = it },
-                label = { Text(stringResource(R.string.ask_ai_question_hint)) },
+                label = { Text(askQuestionHint) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2
             )
             OutlinedButton(onClick = { rebuild() }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ask_ai_preview))
+                Text(askPreview)
             }
 
             Card(Modifier.fillMaxWidth()) {
@@ -186,12 +198,12 @@ fun AskAiSheet(
                     Toast.makeText(context, context.getString(R.string.ask_ai_copied), Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.ask_ai_copy_full)) }
+            ) { Text(askCopyFull) }
 
             OutlinedButton(
                 onClick = { shareText(context, context.getString(R.string.ask_ai_subject), dossier) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.ask_ai_share_text)) }
+            ) { Text(askShareText) }
 
             OutlinedButton(
                 onClick = {
@@ -213,10 +225,10 @@ fun AskAiSheet(
                 },
                 enabled = !busyPdf,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.ask_ai_share_pdf)) }
+            ) { Text(askSharePdf) }
 
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.cancel))
+                Text(cancelText)
             }
             }
         }
@@ -297,6 +309,13 @@ fun DateSnapshotSheet(
 
     LaunchedEffect(result, settings) { compute() }
 
+    // Hoisted above the Dialog for the same locale reason as AskAiSheet.
+    val snapTitle = stringResource(R.string.snapshot_title)
+    val checkDateText = stringResource(R.string.check_any_date)
+    val snapConvergenceText = stringResource(R.string.snapshot_convergence)
+    val snapNoConvergenceText = stringResource(R.string.snapshot_no_convergence)
+    val cancelText = stringResource(R.string.cancel)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -311,7 +330,7 @@ fun DateSnapshotSheet(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(
-                    stringResource(R.string.snapshot_title),
+                    snapTitle,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
@@ -333,7 +352,7 @@ fun DateSnapshotSheet(
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
-                Button(onClick = { compute() }) { Text(stringResource(R.string.check_any_date)) }
+                Button(onClick = { compute() }) { Text(checkDateText) }
             }
             val d = data
             if (d != null && computedFor == dateText) {
@@ -361,11 +380,11 @@ fun DateSnapshotSheet(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            stringResource(R.string.snapshot_convergence),
+                            snapConvergenceText,
                             style = MaterialTheme.typography.titleSmall
                         )
                         if (d.convergence.isEmpty()) {
-                            Text(stringResource(R.string.snapshot_no_convergence))
+                            Text(snapNoConvergenceText)
                         } else {
                             Text(
                                 d.convergence.sorted().joinToString(", "),
@@ -377,7 +396,7 @@ fun DateSnapshotSheet(
                 }
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.cancel))
+                Text(cancelText)
             }
             }
         }

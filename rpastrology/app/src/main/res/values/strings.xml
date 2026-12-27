@@ -270,6 +270,7 @@
     <string name="btr_mode_a">Mode A — RP Auto-Rectifier</string>
     <string name="btr_mode_b">Mode B — Life-Event Verification</string>
     <string name="btr_use_now">Now</string>
+    <string name="btr_prefilled_hint">Prefilled with this horoscope\'s birth date, time and place — adjust as needed, or tap Now.</string>
     <string name="btr_scan">Scan</string>
     <string name="btr_window">Window</string>
     <string name="btr_min2">±2 min</string>
