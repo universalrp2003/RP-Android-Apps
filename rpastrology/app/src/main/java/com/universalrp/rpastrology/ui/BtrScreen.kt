@@ -196,11 +196,13 @@ fun BtrScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = rpDateText, onValueChange = { rpDateText = it },
-                            label = { Text("yyyy-MM-dd") }, modifier = Modifier.weight(1f), singleLine = true
+                            label = { Text("yyyy-MM-dd") }, modifier = Modifier.weight(1.15f), singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium
                         )
                         OutlinedTextField(
                             value = rpTimeText, onValueChange = { rpTimeText = it },
-                            label = { Text("HH:mm") }, modifier = Modifier.weight(1f), singleLine = true
+                            label = { Text("HH:mm") }, modifier = Modifier.weight(0.85f), singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium
                         )
                         OutlinedButton(onClick = {
                             val now = LocalDateTime.now(zone)

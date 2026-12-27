@@ -689,19 +689,35 @@ private fun BirthInputScreen(
 
         SectionHeader(stringResource(R.string.home_more_title))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onOpenPorutham, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_porutham), fontSize = 12.sp, maxLines = 2)
+            OutlinedButton(
+                onClick = onOpenPorutham,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.home_porutham), fontSize = 11.sp, maxLines = 2)
             }
-            OutlinedButton(onClick = onOpenHora, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_hora), fontSize = 12.sp, maxLines = 2)
+            OutlinedButton(
+                onClick = onOpenHora,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.home_hora), fontSize = 11.sp, maxLines = 2)
             }
-            OutlinedButton(onClick = onOpenMuhurtham, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.nav_muhurtham), fontSize = 12.sp, maxLines = 2)
+            OutlinedButton(
+                onClick = onOpenMuhurtham,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.nav_muhurtham), fontSize = 11.sp, maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_panchangam), fontSize = 12.sp, maxLines = 2)
+            OutlinedButton(
+                onClick = onOpenPanchangam,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.home_panchangam), fontSize = 11.sp, maxLines = 2)
             }
             OutlinedButton(onClick = onOpenSky, modifier = Modifier.weight(1f)) {
                 Text("✦ " + if (tamil) "நேரலை வானம்" else "Live Sky")
@@ -1164,12 +1180,13 @@ private fun ChartResultScreen(
     val context = LocalContext.current
     var tab by remember {
         mutableStateOf(
+            // Positions in tabOrder (BTR=14 first): BTR 0, CuspalLinks 4, Aspects 8.
             when (settings.significatorView) {
-                SignificatorView.KP_AD -> 6
-                SignificatorView.BASKARAN -> 7
-                SignificatorView.DEVARAJ -> 3
-                SignificatorView.WEBJYOTISHI_AE -> 6
-            }.coerceIn(0, 12)
+                SignificatorView.KP_AD -> 0
+                SignificatorView.BASKARAN -> 8
+                SignificatorView.DEVARAJ -> 4
+                SignificatorView.WEBJYOTISHI_AE -> 0
+            }
         )
     }
     var showSnapshot by remember { mutableStateOf(false) }
@@ -1183,7 +1200,8 @@ private fun ChartResultScreen(
     // longer result tabs — both live on the home page (tiles + their own
     // windows, where male/female details are entered). Values are
     // original tab indices.
-    val tabOrder = listOf(0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8, 14)
+    // BTR first (owner 0.7.3): rectify the birth time before reading.
+    val tabOrder = listOf(14, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),

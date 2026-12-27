@@ -265,7 +265,7 @@
     <string name="muhurtham_none">No strong window found in this period. Try a wider range or another event.</string>
     <string name="muhurtham_top10">Top 10 Best Windows</string>
     <string name="muhurtham_score">Score</string>
-    <string name="btr_title">Birth Time Rectification</string>
+    <string name="btr_title">Birth Time Rectification Research</string>
     <string name="btr_subtitle">Align the recorded birth time with the Ruling Planets at consultation, or verify it against life events.</string>
     <string name="btr_mode_a">Mode A — RP Auto-Rectifier</string>
     <string name="btr_mode_b">Mode B — Life-Event Verification</string>
