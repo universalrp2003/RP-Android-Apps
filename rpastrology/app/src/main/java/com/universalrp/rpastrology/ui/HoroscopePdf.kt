@@ -1031,7 +1031,7 @@ private fun writePdfPage(
             w.tableHeader(listOf(
                 48f to L(tamil, "Bhava", "பாவம்"),
                 100f to L(tamil, "Sub Lord (A)", "சப் (A)"),
-                195f to L(tamil, "A's Star Lord", "A நட்சத்திர அதிபதி"),
+                195f to L(tamil, "A's Star Lord", "A நட். அதிபதி"),
                 315f to L(tamil, "A's Sub Lord", "A சப்"),
                 410f to L(tamil, "Effective links", "பயன் இணைப்புகள்")
             ))

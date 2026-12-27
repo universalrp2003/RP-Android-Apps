@@ -160,29 +160,38 @@ private fun saveLastSkyPlace(context: Context, place: Place) {
     }
 }
 
+/**
+ * Perspective projector onto a camera basis (right, up, forward) in
+ * dome coordinates. Manual mode derives the basis from yaw/pitch;
+ * compass mode uses the device axes directly, so azimuth runs
+ * clockwise N->E->S->W in every pose (owner 0.7.7).
+ */
 private class SkyProjector(
     private val cx: Float,
     private val cy: Float,
     private val scale: Float,
-    yaw: Float,
-    pitch: Float
+    basis: Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>
 ) {
-    private val cosYaw = cos(yaw)
-    private val sinYaw = sin(yaw)
-    private val cosPitch = cos(pitch)
-    private val sinPitch = sin(pitch)
+    private val rx = basis.first.x.toFloat()
+    private val ry = basis.first.y.toFloat()
+    private val rz = basis.first.z.toFloat()
+    private val ux = basis.second.x.toFloat()
+    private val uy = basis.second.y.toFloat()
+    private val uz = basis.second.z.toFloat()
+    private val fx = basis.third.x.toFloat()
+    private val fy = basis.third.y.toFloat()
+    private val fz = basis.third.z.toFloat()
 
     fun project(v: SkyProjectionEngine.Vec3): Triple<Float, Float, Float> {
         val x = v.x.toFloat()
         val y = v.y.toFloat()
         val z = v.z.toFloat()
-        val x1 = x * cosYaw + z * sinYaw
-        val z1 = -x * sinYaw + z * cosYaw
-        val y2 = y * cosPitch - z1 * sinPitch
-        val z2 = y * sinPitch + z1 * cosPitch
+        val sx = x * rx + y * ry + z * rz
+        val sy = x * ux + y * uy + z * uz
+        val sz = x * fx + y * fy + z * fz
         val camDist = 3.4f
-        val persp = camDist / (camDist - z2).coerceAtLeast(0.45f)
-        return Triple(cx + x1 * persp * scale, cy - y2 * persp * scale, z2)
+        val persp = camDist / (camDist - sz).coerceAtLeast(0.45f)
+        return Triple(cx + sx * persp * scale, cy - sy * persp * scale, sz)
     }
 }
 
@@ -238,74 +247,103 @@ fun LiveSkyScreen(
     var pitch by remember { mutableFloatStateOf(-0.05f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var autoOrbit by remember { mutableStateOf(false) }
-    // Compass mode (owner 0.7.1, ON by default from 0.7.4): the
-    // phone's rotation/magnetic sensors drive yaw AND pitch from
-    // the forward vector (out the back of the phone), so azimuth
-    // increases clockwise N->E->S->W exactly as in the real sky.
+    // Compass mode (owner 0.7.7): accelerometer up + magnetic north
+    // give the device axes in world coordinates directly, so the
+    // camera basis is faithful in every pose and azimuth runs
+    // clockwise N->E->S->W (South centred => East left, West right).
     // Manual drag turns compass off and returns to touch control.
     var compassOn by remember { mutableStateOf(true) }
+    var sensorBasis by remember {
+        mutableStateOf<Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>?>(null)
+    }
     DisposableEffect(compassOn) {
         if (!compassOn) {
             onDispose { }
         } else {
             val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            val rotSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             val mag = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
-            var smoothYaw = yaw
-            var smoothPitch = pitch
-            fun shortestDelta(target: Float, current: Float): Float {
-                var d = target - current
-                val twoPi = 6.2831855f
-                while (d > 3.1415927f) d -= twoPi
-                while (d < -3.1415927f) d += twoPi
-                return d
+            // Smoothed camera basis, re-orthonormalised per event.
+            var smR = floatArrayOf(1f, 0f, 0f)
+            var smU = floatArrayOf(0f, 1f, 0f)
+            var smF = floatArrayOf(0f, 0f, 1f)
+            var seeded = false
+            fun seedFromYawPitch() {
+                val b = SkyProjectionEngine.yawPitchBasis(yaw.toDouble(), pitch.toDouble())
+                smR = floatArrayOf(b.first.x.toFloat(), b.first.y.toFloat(), b.first.z.toFloat())
+                smU = floatArrayOf(b.second.x.toFloat(), b.second.y.toFloat(), b.second.z.toFloat())
+                smF = floatArrayOf(b.third.x.toFloat(), b.third.y.toFloat(), b.third.z.toFloat())
+                seeded = true
             }
-            val gravity = FloatArray(3)
-            val geomag = FloatArray(3)
+            val accelV = FloatArray(3)
+            val magV = FloatArray(3)
+            var hasAccel = false
+            var hasMag = false
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    val r = FloatArray(9)
-                    val ok = when (event.sensor.type) {
-                        Sensor.TYPE_ROTATION_VECTOR -> {
-                            SensorManager.getRotationMatrixFromVector(r, event.values)
-                            true
-                        }
+                    when (event.sensor.type) {
                         Sensor.TYPE_ACCELEROMETER -> {
-                            System.arraycopy(event.values, 0, gravity, 0, 3)
-                            SensorManager.getRotationMatrix(r, null, gravity, geomag)
+                            System.arraycopy(event.values, 0, accelV, 0, 3); hasAccel = true
                         }
                         Sensor.TYPE_MAGNETIC_FIELD -> {
-                            System.arraycopy(event.values, 0, geomag, 0, 3)
-                            SensorManager.getRotationMatrix(r, null, gravity, geomag)
+                            System.arraycopy(event.values, 0, magV, 0, 3); hasMag = true
                         }
-                        else -> false
+                        else -> return
                     }
-                    if (!ok) return
-                    // Forward = out the back of the phone (-screen
-                    // normal), in ENU world components from R's third
-                    // column. yaw = -facing azimuth keeps azimuth
-                    // clockwise (N->E->S->W) with NO east/west mirror:
-                    // face South -> South at top, East on the LEFT.
-                    val fEast = -r[2]
-                    val fNorth = -r[5]
-                    val fUp = -r[8]
-                    val targetYaw = -atan2(fEast.toDouble(), fNorth.toDouble()).toFloat()
-                    smoothYaw += shortestDelta(targetYaw, smoothYaw) * 0.15f
-                    yaw = smoothYaw
-                    // Forward elevation drives camera pitch: upright
-                    // phone = horizon, tilting back = toward zenith.
-                    val elevation = asin(fUp.coerceIn(-1f, 1f))
-                    val targetPitch = (-0.05f - elevation).coerceIn(-1.45f, 1.45f)
-                    smoothPitch += (targetPitch - smoothPitch) * 0.15f
-                    pitch = smoothPitch
+                    if (!hasAccel || !hasMag) return
+                    // Up in device coords (accelerometer at rest reads
+                    // +g along world up), horizontal magnetic north in
+                    // device coords (magnetometer minus its up part).
+                    val aLen = kotlin.math.sqrt(accelV[0] * accelV[0] + accelV[1] * accelV[1] + accelV[2] * accelV[2])
+                    if (aLen < 0.1f) return
+                    val upD = SkyProjectionEngine.Vec3(
+                        (accelV[0] / aLen).toDouble(), (accelV[1] / aLen).toDouble(), (accelV[2] / aLen).toDouble()
+                    )
+                    val dotMU = magV[0] * upD.x.toFloat() + magV[1] * upD.y.toFloat() + magV[2] * upD.z.toFloat()
+                    val nX = magV[0] - dotMU * upD.x.toFloat()
+                    val nY = magV[1] - dotMU * upD.y.toFloat()
+                    val nZ = magV[2] - dotMU * upD.z.toFloat()
+                    val nLen = kotlin.math.sqrt(nX * nX + nY * nY + nZ * nZ)
+                    if (nLen < 0.01f) return
+                    val northD = SkyProjectionEngine.Vec3(
+                        (nX / nLen).toDouble(), (nY / nLen).toDouble(), (nZ / nLen).toDouble()
+                    )
+                    val b = SkyProjectionEngine.basisFromDeviceVectors(upD, northD)
+                    if (!seeded) seedFromYawPitch()
+                    fun smooth(dst: FloatArray, src: SkyProjectionEngine.Vec3) {
+                        dst[0] += (src.x.toFloat() - dst[0]) * 0.15f
+                        dst[1] += (src.y.toFloat() - dst[1]) * 0.15f
+                        dst[2] += (src.z.toFloat() - dst[2]) * 0.15f
+                    }
+                    smooth(smR, b.first); smooth(smU, b.second); smooth(smF, b.third)
+                    // Gram-Schmidt orthonormalisation (forward first).
+                    fun norm(v: FloatArray): FloatArray {
+                        val l = kotlin.math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).coerceAtLeast(1e-6f)
+                        return floatArrayOf(v[0] / l, v[1] / l, v[2] / l)
+                    }
+                    fun dot3(a: FloatArray, c: FloatArray): Float = a[0] * c[0] + a[1] * c[1] + a[2] * c[2]
+                    val f = norm(smF)
+                    val dfR = dot3(smR, f)
+                    val r = norm(floatArrayOf(smR[0] - f[0] * dfR, smR[1] - f[1] * dfR, smR[2] - f[2] * dfR))
+                    val dfU = dot3(smU, f)
+                    val drU = dot3(smU, r)
+                    val u = norm(
+                        floatArrayOf(
+                            smU[0] - f[0] * dfU - r[0] * drU,
+                            smU[1] - f[1] * dfU - r[1] * drU,
+                            smU[2] - f[2] * dfU - r[2] * drU
+                        )
+                    )
+                    sensorBasis = Triple(
+                        SkyProjectionEngine.Vec3(r[0].toDouble(), r[1].toDouble(), r[2].toDouble()),
+                        SkyProjectionEngine.Vec3(u[0].toDouble(), u[1].toDouble(), u[2].toDouble()),
+                        SkyProjectionEngine.Vec3(f[0].toDouble(), f[1].toDouble(), f[2].toDouble())
+                    )
                 }
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
             var registered = false
-            if (rotSensor != null) {
-                registered = sm?.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_GAME) == true
-            } else if (accel != null && mag != null) {
+            if (accel != null && mag != null) {
                 val a = sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_GAME)
                 val m = sm.registerListener(listener, mag, SensorManager.SENSOR_DELAY_GAME)
                 registered = a || m
@@ -321,6 +359,19 @@ fun LiveSkyScreen(
             onDispose { if (registered) sm?.unregisterListener(listener) }
         }
     }
+    // Effective camera basis: device axes in compass mode,
+    // yaw/pitch otherwise. Mode switches keep the view continuous.
+    val camBasis: Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3> =
+        if (compassOn && sensorBasis != null) sensorBasis!!
+        else SkyProjectionEngine.yawPitchBasis(yaw.toDouble(), pitch.toDouble())
+
+    fun syncYawPitchFromBasis() {
+        val b = sensorBasis ?: return
+        val f = b.third
+        yaw = -atan2(f.x, f.z).toFloat()
+        pitch = asin(f.y.coerceIn(-1.0, 1.0)).toFloat().coerceIn(-1.45f, 1.45f)
+    }
+
     val screenPos = remember { mutableMapOf<Graha, Offset>() }
 
     LaunchedEffect(place) {
@@ -388,22 +439,33 @@ fun LiveSkyScreen(
         SkyCanvas(
             tamil = tamil,
             snap = snap,
-            yaw = yaw,
-            pitch = pitch,
+            basis = camBasis,
             zoom = zoom,
             selected = selected,
             screenPos = screenPos,
             onTapPlanet = { selected = it },
             onTapEmpty = { selected = null },
             onTransform = { panX, panY, zoomChange ->
-                // Manual drag hands control back to touch (owner 0.7.5).
-                if (compassOn && (panX != 0f || panY != 0f)) compassOn = false
+                // Manual drag hands control back to touch (owner 0.7.5),
+                // continuing from the compass view with no jump.
+                if (compassOn && (panX != 0f || panY != 0f)) {
+                    syncYawPitchFromBasis()
+                    compassOn = false
+                    sensorBasis = null
+                }
                 yaw += panX * 0.005f
                 pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
                 zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
             },
             modifier = Modifier.fillMaxSize().clipToBounds()
         )
+
+        // Live device heading for the compass toggle (owner 0.7.7:
+        // the toggle lives in the top HUD; Row 2 keeps 4 pills).
+        val headingVec = if (Math.abs(camBasis.third.y) < 0.9) camBasis.third else camBasis.second
+        val headingDeg = ((Math.toDegrees(atan2(headingVec.x, headingVec.z))) % 360.0 + 360.0) % 360.0
+        val compassChipLabel = if (compassOn) "🧭 ${headingDeg.toInt()}°"
+            else if (tamil) "🧭 திசை" else "🧭 Compass"
 
         // ---- Compact translucent floating top HUD (2 single-line rows) ----
         Column(
@@ -444,6 +506,16 @@ fun LiveSkyScreen(
                         phaseLabel, color = Color(0xFF1B2A4A),
                         fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
+                }
+                SkyChip(compassChipLabel, compassOn, compact = true) {
+                    if (compassOn) {
+                        syncYawPitchFromBasis()
+                        compassOn = false
+                        sensorBasis = null
+                    } else {
+                        compassOn = true
+                        autoOrbit = false
+                    }
                 }
             }
             Text(
@@ -496,24 +568,21 @@ fun LiveSkyScreen(
                 val topLabel = if (tamil) "மேல்" else "Top"
                 val orbitLabel = if (tamil) "சுழற்சி" else "Orbit"
                 SkyChip(horizonLabel, pitch in -0.2f..0.05f && !autoOrbit && !compassOn, Modifier.weight(1f), compact = true) {
-                    yaw = 0f; pitch = -0.05f; zoom = 1f; autoOrbit = false; compassOn = false
+                    yaw = 0f; pitch = -0.05f; zoom = 1f; autoOrbit = false; compassOn = false; sensorBasis = null
                 }
                 SkyChip(domeLabel, pitch < -0.6f && pitch > -1.1f, Modifier.weight(1f), compact = true) {
-                    pitch = -0.85f; zoom = 1f; autoOrbit = false
+                    pitch = -0.85f; zoom = 1f; autoOrbit = false; compassOn = false; sensorBasis = null
                 }
                 SkyChip(topLabel, pitch <= -1.1f, Modifier.weight(1f), compact = true) {
-                    pitch = -1.35f; zoom = 0.9f; autoOrbit = false
+                    pitch = -1.35f; zoom = 0.9f; autoOrbit = false; compassOn = false; sensorBasis = null
                 }
                 SkyChip("⟳ $orbitLabel", autoOrbit, Modifier.weight(1f), compact = true) {
                     autoOrbit = !autoOrbit
                     if (autoOrbit) compassOn = false
                 }
             }
-            // Live device heading for the compass chip: with
-            // yaw = -(facing azimuth), heading = -yaw in degrees.
-            val headingDeg = ((-(yaw * 57.2957795f)) % 360f + 360f) % 360f
-            val compassChipLabel = if (compassOn) "🧭 ${headingDeg.toInt()}°"
-                else if (tamil) "🧭 திசை" else "🧭 Compass"
+            // Row 2: exactly four pills (owner 0.7.7) — the compass
+            // toggle lives in the top HUD, so nothing truncates.
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -538,10 +607,6 @@ fun LiveSkyScreen(
                 }
                 SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0, Modifier.weight(1f), compact = true) {
                     speedHoursPerSec = 24.0
-                }
-                SkyChip(compassChipLabel, compassOn, Modifier.weight(1f), compact = true) {
-                    compassOn = !compassOn
-                    if (compassOn) autoOrbit = false
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -826,8 +891,7 @@ private data class SkyDrawItem(
 private fun SkyCanvas(
     tamil: Boolean,
     snap: SkyProjectionEngine.SkySnapshot?,
-    yaw: Float,
-    pitch: Float,
+    basis: Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>,
     zoom: Float,
     selected: Graha?,
     screenPos: MutableMap<Graha, Offset>,
@@ -910,7 +974,7 @@ private fun SkyCanvas(
         val cx = w / 2f
         val cy = h * 0.48f
         val scale = minOf(w, h) * 0.42f * zoom
-        val proj = SkyProjector(cx, cy, scale, yaw, pitch)
+        val proj = SkyProjector(cx, cy, scale, basis)
 
         val state = snap?.state ?: SkyProjectionEngine.SkyState.NIGHT
         val palette = when (state) {
@@ -1071,9 +1135,9 @@ private fun SkyCanvas(
         else listOf("N", "E", "S", "W")
         for ((idx, az) in listOf(0.0, 90.0, 180.0, 270.0).withIndex()) {
             val d = SkyProjectionEngine.domeUnit(0.0, az)
-            // Outside the zodiac ring (no மே/கன் collisions), haloed,
-            // and clamped to the HUD-free band (never under the dock).
-            val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 1.15, d.y * 1.15, d.z * 1.15))
+            // Slightly inside the horizon rim (never colliding with
+            // the outer zodiac labels), haloed, HUD-clamped.
+            val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 0.92, d.y * 0.92, d.z * 0.92))
             val margin = 22.dp.toPx()
             val cx2 = x.coerceIn(margin, (w - margin).coerceAtLeast(margin))
             val cy2 = y.coerceIn(

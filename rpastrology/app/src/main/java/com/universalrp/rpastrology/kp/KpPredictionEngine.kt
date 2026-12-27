@@ -414,6 +414,11 @@ object KpPredictionEngine {
         for (h in ctx.sigByPlanet[sub].orEmpty().sorted()) {
             val thodarbuRel = relHouse(house, h)
             val phrase = thodarbuPhrases[thodarbuRel] ?: continue
+            // Owner 0.7.7: a signified house that is itself a primary
+            // favorable house of this domain (e.g. 2 for Marriage,
+            // 11 for Property/Vehicle) must never raise the 4th/8th
+            // "reversal / weakened" warning — it is a promise house.
+            if ((thodarbuRel == 4 || thodarbuRel == 8) && h in favorable) continue
             val point = PredictionPoint(
                 en = "Sub-Lord ${sub.name(false)} signifies house $h (${thodarbuRel}th from house $house): ${phrase.en}.",
                 ta = "உபநாதன் ${sub.name(true)} ${h}ஆம் பாவத்தைக் குறிக்கிறது (${house}இடமிருந்து ${thodarbuRel}ஆம் இடம்): ${phrase.ta}."

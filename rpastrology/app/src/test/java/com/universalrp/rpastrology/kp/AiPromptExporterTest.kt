@@ -107,4 +107,83 @@ class AiPromptExporterTest {
         assertTrue(text.contains("House 12 / வீடு 12:"))
         assertTrue(text.contains("பிறப்பு விவரங்கள்"))
     }
+
+    /** Owner 0.7.7 dossier bug fixes, verified on the Ramesh fixture
+     *  (Libra Lagna; Sun Cancer, Moon Sagittarius, Jupiter Virgo). */
+    @Test
+    fun dossierDataBugsFixedEnglish() {
+        val text = AiPromptExporter.build(ramesh, AstrologySettings.DEFAULT, tamil = false, now = fixedNow)
+        // 1. Birth time carries seconds.
+        assertTrue(text.contains("13-Aug-1981 12:26:30 PM"))
+        // 2. Panchangam names, not raw indices.
+        assertTrue(text.contains("Trayodashi (Shukla Paksha #13)"))
+        assertTrue(text.contains("- Yoga: Preeti"))
+        assertTrue(text.contains("- Karana: Gara"))
+        // 3. Star NAME + 1-based Pada (never index numbers / Pada 5).
+        val sunLine = text.lines().first { it.startsWith("- Sun:") }
+        assertTrue(sunLine, sunLine.contains("Ashlesha Pada 4"))
+        assertTrue(!text.contains("Pada 5"))
+        assertTrue(!text.contains("Pada 0"))
+        // 4. Rasi house counted from Lagna (Libra): Sun/Cancer=10,
+        //    Moon/Sagittarius=3, Jupiter/Virgo=12 (PDF p.4 values).
+        assertTrue(sunLine, sunLine.contains("Rasi house 10"))
+        val moonLine = text.lines().first { it.startsWith("- Moon:") }
+        assertTrue(moonLine, moonLine.contains("Rasi house 3"))
+        val jupiterLine = text.lines().first { it.startsWith("- Jupiter:") }
+        assertTrue(jupiterLine, jupiterLine.contains("Rasi house 12"))
+    }
+
+    @Test
+    fun dossierDataBugsFixedTamil() {
+        val text = AiPromptExporter.build(ramesh, AstrologySettings.DEFAULT, tamil = true, now = fixedNow)
+        assertTrue(text.contains("13-Aug-1981 12:26:30 PM"))
+        assertTrue(text.contains("Trayodashi / திரயோதசி (Shukla Paksha #13)"))
+        assertTrue(text.contains("Preeti / ப்ரீதி"))
+        assertTrue(text.contains("Gara / கரஜை"))
+        val sunLine = text.lines().first { it.contains("Pada 4") }
+        assertTrue(sunLine, sunLine.contains("Ashlesha"))
+        assertTrue(sunLine, sunLine.contains("ஆயில்யம்"))
+    }
+
+    @Test
+    fun significatorsSectionHasOnlyNineGrahas() {
+        val withOuter = ramesh.copy(
+            planets = ramesh.planets + listOf(
+                position(Graha.URANUS, 212.57666643, 0.00777589),
+                position(Graha.NEPTUNE, 238.69336553, -0.01086099),
+                position(Graha.PLUTO, 178.53018161, 0.02307356)
+            )
+        )
+        val text = AiPromptExporter.build(withOuter, AstrologySettings.DEFAULT, tamil = false, now = fixedNow)
+        val sigStart = text.indexOf("Significators (KP A-D)")
+        val sigEnd = text.indexOf("- Rahu represents", sigStart)
+        assertTrue(sigStart >= 0 && sigEnd > sigStart)
+        val sigSection = text.substring(sigStart, sigEnd)
+        assertTrue(!sigSection.contains("Uranus"))
+        assertTrue(!sigSection.contains("Neptune"))
+        assertTrue(!sigSection.contains("Pluto"))
+    }
+
+    @Test
+    fun shadbalaTotalsUseRealSunTimesWhenAvailable() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val text = AiPromptExporter.build(ramesh, AstrologySettings.DEFAULT, tamil = false, now = fixedNow)
+        // The native ephemeris may be absent on the test host; when
+        // the shared sunrise helper works, the dossier total must
+        // equal the PDF computation (same inputs, same engine).
+        val times = runCatching {
+            PanchangamEngine.sunTimesForDay(
+                ramesh.input.localDateTime.toLocalDate(), zone,
+                ramesh.input.latitudeDeg, ramesh.input.longitudeDeg
+            )
+        }.getOrNull()
+        if (times != null && times.sunrise != null) {
+            val birth = ramesh.input.localDateTime.atZone(zone).toInstant()
+            val wd = times.sunrise.atZone(zone).dayOfWeek
+            val sun = ShadbalaEngine.compute(
+                ramesh, birth, times.prevSunset, times.sunrise, times.sunset, times.nextSunrise, wd
+            ).first { it.graha == Graha.SUN }
+            assertTrue(text.contains("- Sun: ${"%.1f".format(sun.total)}"))
+        }
+    }
 }

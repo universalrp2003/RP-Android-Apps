@@ -181,4 +181,92 @@ class SkyProjectionEngineTest {
         assertTrue(SkyProjectionEngine.shadowAlpha(45.0) > SkyProjectionEngine.shadowAlpha(3.0))
         assertTrue(SkyProjectionEngine.shadowAlpha(3.0) > 0f)
     }
+
+    // ---- Camera basis handedness (owner 0.7.7): azimuth clockwise
+    // N->E->S->W in every pose; South centred => East screen-left.
+
+    private fun dot3(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): Double =
+        a.x * b.x + a.y * b.y + a.z * b.z
+
+    @Test
+    fun yawPitchBasisNorthUpEastRight() {
+        val (right, up, fwd) = SkyProjectionEngine.yawPitchBasis(0.0, 0.0)
+        assertEquals(1.0, right.x, 1e-9) // East (+X)
+        assertEquals(0.0, right.y, 1e-9)
+        assertEquals(0.0, right.z, 1e-9)
+        assertEquals(1.0, up.y, 1e-9) // Zenith
+        assertEquals(1.0, fwd.z, 1e-9) // North
+        val east = SkyProjectionEngine.domeUnit(0.0, 90.0)
+        assertTrue(dot3(east, right) > 0.9) // East on the right
+    }
+
+    @Test
+    fun yawPitchBasisFacingSouthEastLeft() {
+        val (right, _, fwd) = SkyProjectionEngine.yawPitchBasis(-Math.PI, 0.0)
+        assertTrue(fwd.z < -0.999) // forward = South
+        val east = SkyProjectionEngine.domeUnit(0.0, 90.0)
+        val west = SkyProjectionEngine.domeUnit(0.0, 270.0)
+        assertTrue(dot3(east, right) < -0.9) // East on the LEFT
+        assertTrue(dot3(west, right) > 0.9) // West on the right
+    }
+
+    @Test
+    fun deviceBasisUprightFacingNorth() {
+        // Upright phone facing North: up = device +Y, north = device -Z.
+        val (right, up, fwd) = SkyProjectionEngine.basisFromDeviceVectors(
+            SkyProjectionEngine.Vec3(0.0, 1.0, 0.0),
+            SkyProjectionEngine.Vec3(0.0, 0.0, -1.0)
+        )
+        assertEquals(1.0, right.x, 1e-9) // East
+        assertEquals(0.0, right.z, 1e-9)
+        assertEquals(1.0, up.y, 1e-9) // Zenith
+        assertEquals(1.0, fwd.z, 1e-9) // North
+        assertEquals(0.0, fwd.x, 1e-9)
+    }
+
+    @Test
+    fun deviceBasisUprightFacingSouthEastLeft() {
+        // Upright phone facing South: north = device +Z.
+        val (right, up, fwd) = SkyProjectionEngine.basisFromDeviceVectors(
+            SkyProjectionEngine.Vec3(0.0, 1.0, 0.0),
+            SkyProjectionEngine.Vec3(0.0, 0.0, 1.0)
+        )
+        assertEquals(-1.0, right.x, 1e-9) // right hand points West
+        assertEquals(1.0, up.y, 1e-9)
+        assertEquals(-1.0, fwd.z, 1e-9) // forward = South
+        val east = SkyProjectionEngine.domeUnit(0.0, 90.0)
+        assertTrue(dot3(east, right) < -0.9) // East screen-left
+    }
+
+    @Test
+    fun deviceBasisFlatTopEdgeNorthIsMapLike() {
+        // Phone flat, screen up, top edge North: up = device +Z,
+        // north = device +Y. Screen-up = North, screen-right = East,
+        // forward = Down at the ground disc (map handedness).
+        val (right, up, fwd) = SkyProjectionEngine.basisFromDeviceVectors(
+            SkyProjectionEngine.Vec3(0.0, 0.0, 1.0),
+            SkyProjectionEngine.Vec3(0.0, 1.0, 0.0)
+        )
+        assertEquals(1.0, right.x, 1e-9) // East on the right
+        assertEquals(1.0, up.z, 1e-9) // North at the top
+        assertEquals(-1.0, fwd.y, 1e-9) // looking down at the disc
+        val east = SkyProjectionEngine.domeUnit(0.0, 90.0)
+        val north = SkyProjectionEngine.domeUnit(0.0, 0.0)
+        assertTrue(dot3(east, right) > 0.9)
+        assertTrue(dot3(north, up) > 0.9)
+    }
+
+    @Test
+    fun deviceBasisFlatTopEdgeSouthEastLeft() {
+        // Phone flat, top edge South (user turned around).
+        val (right, up, fwd) = SkyProjectionEngine.basisFromDeviceVectors(
+            SkyProjectionEngine.Vec3(0.0, 0.0, 1.0),
+            SkyProjectionEngine.Vec3(0.0, -1.0, 0.0)
+        )
+        assertEquals(-1.0, right.x, 1e-9) // West on the right
+        assertEquals(-1.0, up.z, 1e-9) // South at the top
+        assertEquals(-1.0, fwd.y, 1e-9)
+        val east = SkyProjectionEngine.domeUnit(0.0, 90.0)
+        assertTrue(dot3(east, right) < -0.9) // East on the LEFT
+    }
 }

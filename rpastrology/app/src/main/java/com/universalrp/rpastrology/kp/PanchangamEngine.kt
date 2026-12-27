@@ -6,6 +6,7 @@ import com.universalrp.rpastrology.engine.SwissEphBridge
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.floor
 
 /**
@@ -118,6 +119,42 @@ object PanchangamEngine {
     fun karanaName(index: Int, tamil: Boolean): String {
         val k = karanaNameIndex(index)
         return if (tamil) KARANA_TA[k] else KARANA_EN[k]
+    }
+
+    // ---------- Sunrise/sunset around a local date (Shadbala Kala Bala) ----------
+
+    /** Sunrise/sunset instants around local midnight of a date. */
+    data class DaySunTimes(
+        val prevSunset: Instant?,
+        val sunrise: Instant?,
+        val sunset: Instant?,
+        val nextSunrise: Instant?
+    )
+
+    private fun jdToInstant(jd: Double): Instant? =
+        if (jd > 0.0) Instant.ofEpochMilli(Math.round((jd - 2440587.5) * 86_400_000.0)) else null
+
+    /**
+     * Sunrise/sunset/next-sunrise around local midnight of [date] via
+     * Swiss Ephemeris — the single source used by the on-screen
+     * Shadbala, the Details PDF and the AI dossier, so their Kala
+     * Bala (and therefore the totals) always match identically.
+     */
+    fun sunTimesForDay(date: LocalDate, zone: ZoneId, lat: Double, lon: Double): DaySunTimes {
+        val jdMidnight = AstroMath.juldayUt(date.atStartOfDay(), zone)
+        val prevSunset = jdToInstant(
+            SwissEphBridge.riseTrans(jdMidnight - 1.1, lon, lat, SwissEphBridge.SE_CALC_SET)
+        )
+        val sunriseJd = SwissEphBridge.riseTrans(jdMidnight - 0.25, lon, lat, SwissEphBridge.SE_CALC_RISE)
+        val sunrise = jdToInstant(sunriseJd)
+        val sunset = if (sunriseJd > 0.0) {
+            jdToInstant(SwissEphBridge.riseTrans(sunriseJd + 0.02, lon, lat, SwissEphBridge.SE_CALC_SET))
+        } else null
+        val nextSunrise = if (sunset != null) {
+            val sunsetJd = sunset.toEpochMilli() / 86_400_000.0 + 2440587.5
+            jdToInstant(SwissEphBridge.riseTrans(sunsetJd + 0.02, lon, lat, SwissEphBridge.SE_CALC_RISE))
+        } else null
+        return DaySunTimes(prevSunset, sunrise, sunset, nextSunrise)
     }
 
     // ---------- Weekday lord and Hora ----------

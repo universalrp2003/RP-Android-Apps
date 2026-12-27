@@ -27,7 +27,7 @@ object AiPromptExporter {
             "செல்வம், சொத்து அல்லது வெளிநாட்டு வாய்ப்பு எப்போது கிடைக்கும்?")
     )
 
-    private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy hh:mm a", Locale.ENGLISH)
+    private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy hh:mm:ss a", Locale.ENGLISH)
     private val DAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH)
 
     private fun fmtDeg(lon: Double, tamil: Boolean = false): String {
@@ -95,14 +95,16 @@ object AiPromptExporter {
             val tithi = PanchangamEngine.tithi(sunLon, moonLon)
             val yoga = PanchangamEngine.yogaIndex(sunLon, moonLon)
             val karana = PanchangamEngine.karanaIndex(sunLon, moonLon)
+            fun bi(en: String, ta: String): String = if (tamil) "$en / $ta" else en
             line(h("Panchangam at birth", "பிறப்பில் பஞ்சாங்கம்"))
-            line("- ${lbl("Tithi", "திதி")}: ${tithi.index} (${if (tithi.waxing) "Shukla" else "Krishna"} Paksha #${tithi.number})")
-            line("- ${lbl("Yoga", "யோகம்")}: $yoga")
-            line("- ${lbl("Karana", "கரணம்")}: $karana")
+            line("- ${lbl("Tithi", "திதி")}: ${bi(PanchangamEngine.tithiName(tithi, false), PanchangamEngine.tithiName(tithi, true))} (${if (tithi.waxing) "Shukla" else "Krishna"} Paksha #${tithi.number})")
+            line("- ${lbl("Yoga", "யோகம்")}: ${bi(PanchangamEngine.yogaName(yoga, false), PanchangamEngine.yogaName(yoga, true))}")
+            line("- ${lbl("Karana", "கரணம்")}: ${bi(PanchangamEngine.karanaName(karana, false), PanchangamEngine.karanaName(karana, true))}")
             line("- ${lbl("Weekday Lord", "வார நாதன்")}: ${pname(PanchangamEngine.weekdayLord(input.localDateTime.dayOfWeek))}")
             line()
         }
 
+        val lagnaSignIdx = Nakshatra.signIndexOf(result.ascendantSidereal)
         val planets = result.planets.filter { it.graha in Names.GRAHAS_9 }
         val houses = KpSignificatorEngine.planetHouses(result)
         val houseSig = KpSignificatorEngine.houseSignificators(result)
@@ -118,10 +120,13 @@ object AiPromptExporter {
         for (p in planets) {
             val retro = if (p.retrograde) " (R)" else ""
             val star = pname(p.starLord)
-            val pada = Nakshatra.padaOf(p.siderealLon) + 1
+            // Star name + 1-based Pada exactly as the PDF planet
+            // table (pada already 1..4 via padaOf; never 0-based).
+            val starName = if (tamil) "${Names.STARS_EN[p.starIndex]} / ${Names.STARS_TA[p.starIndex]}"
+                else Names.STARS_EN[p.starIndex]
             line(
-                "- ${pname(p.graha)}: ${fmtDeg(p.siderealLon, tamil)}${retro} — ${p.starIndex} Pada $pada " +
-                    "(star lord $star), Rasi house ${Nakshatra.signIndexOf(p.siderealLon) + 1}, " +
+                "- ${pname(p.graha)}: ${fmtDeg(p.siderealLon, tamil)}${retro} — $starName Pada ${p.pada} " +
+                    "(star lord $star), Rasi house ${((Nakshatra.signIndexOf(p.siderealLon) - lagnaSignIdx + 12) % 12) + 1}, " +
                     "KP bhava ${houses[p.graha] ?: "-"}, levels ${fiveLevelsText(p.siderealLon, tamil)}"
             )
         }
@@ -153,11 +158,15 @@ object AiPromptExporter {
 
         line(h("Significators (KP A-D)", "சிக்னிபிகேட்டர்கள் (KP A-D)"))
         for (hs in houseSig) {
+            // 9 Navagrahas only, exactly like PDF page 14 (no
+            // Uranus/Neptune/Pluto even if the chart carries them).
+            fun l9(level: List<Graha>): String =
+                level.filter { it in Names.GRAHAS_9 }.joinToString(", ") { pname(it) }
             line(
-                "- ${lbl("House ${hs.house}", "வீடு ${hs.house}")}: A[${hs.levelA.joinToString(", ") { pname(it) }}] " +
-                    "B[${hs.levelB.joinToString(", ") { pname(it) }}] " +
-                    "C[${hs.levelC.joinToString(", ") { pname(it) }}] " +
-                    "D[${hs.levelD.joinToString(", ") { pname(it) }}]"
+                "- ${lbl("House ${hs.house}", "வீடு ${hs.house}")}: A[${l9(hs.levelA)}] " +
+                    "B[${l9(hs.levelB)}] " +
+                    "C[${l9(hs.levelC)}] " +
+                    "D[${l9(hs.levelD)}]"
             )
         }
         // Rahu/Ketu representations
@@ -213,7 +222,15 @@ object AiPromptExporter {
         line()
         line(h("Shadbala totals (of 315)", "ஷட்பல மொத்தம் (315 இல்)"))
         runCatching {
-            val balas = ShadbalaEngine.compute(result, birth, null, null, null, null, null)
+            // Identical inputs to the Details PDF: real sunrise/
+            // sunset times so Kala Bala (and the totals) match.
+            val times = PanchangamEngine.sunTimesForDay(
+                input.localDateTime.toLocalDate(), zone, input.latitudeDeg, input.longitudeDeg
+            )
+            val wd = times.sunrise?.atZone(zone)?.dayOfWeek ?: input.localDateTime.dayOfWeek
+            val balas = ShadbalaEngine.compute(
+                result, birth, times.prevSunset, times.sunrise, times.sunset, times.nextSunrise, wd
+            )
             for (bala in balas.filter { it.graha in Names.GRAHAS_9 }) {
                 line("- ${pname(bala.graha)}: ${"%.1f".format(bala.total)}")
             }

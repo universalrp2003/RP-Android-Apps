@@ -190,6 +190,48 @@ object SkyProjectionEngine {
         return Vec3(cosAlt * sin(az), sin(alt), cosAlt * cos(az))
     }
 
+    /** Cross product in component space (device-frame helper). */
+    fun cross(a: Vec3, b: Vec3): Vec3 = Vec3(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    )
+
+    /**
+     * Camera basis (screen-right, screen-up, forward) in dome
+     * coordinates for yaw/pitch manual control. yaw = -(centre
+     * azimuth): yaw 0 / pitch 0 faces North; south at the centre
+     * puts East screen-left and West screen-right (clockwise).
+     */
+    fun yawPitchBasis(yawRad: Double, pitchRad: Double): Triple<Vec3, Vec3, Vec3> {
+        val cy = cos(yawRad); val sy = sin(yawRad)
+        val cp = cos(pitchRad); val sp = sin(pitchRad)
+        return Triple(
+            Vec3(cy, 0.0, sy),
+            Vec3(sy * sp, cp, -cy * sp),
+            Vec3(-sy * cp, sp, cy * cp)
+        )
+    }
+
+    /**
+     * Camera basis (right, up, forward) in dome coordinates from the
+     * device-frame unit up vector [upD] (accelerometer) and the
+     * horizontal magnetic-north vector [northD], both expressed in
+     * device coordinates (X right, Y to top edge, Z out of screen).
+     * eastD = northD x upD (device frame is right-handed); screen
+     * right/up/forward are the device +X/+Y/-Z axes in world
+     * components, so the view is faithful in every pose and azimuth
+     * runs clockwise N->E->S->W on the ground disc (owner 0.7.7).
+     */
+    fun basisFromDeviceVectors(upD: Vec3, northD: Vec3): Triple<Vec3, Vec3, Vec3> {
+        val eastD = cross(northD, upD)
+        return Triple(
+            Vec3(eastD.x, upD.x, northD.x),
+            Vec3(eastD.y, upD.y, northD.y),
+            Vec3(-eastD.z, -upD.z, -northD.z)
+        )
+    }
+
     /** Moon phase angle: (Moon − Sun) sidereal longitudes, 0–360. */
     fun moonPhaseDeg(sunSiderealLonDeg: Double, moonSiderealLonDeg: Double): Double =
         AstroMath.normalize360(moonSiderealLonDeg - sunSiderealLonDeg)

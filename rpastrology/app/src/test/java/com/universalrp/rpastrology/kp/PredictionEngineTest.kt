@@ -225,4 +225,26 @@ class PredictionEngineTest {
         assertTrue(KpPredictionEngine.isNaturalMalefic(Graha.MOON, false))
         assertTrue(!KpPredictionEngine.isNaturalMalefic(Graha.JUPITER, true))
     }
+
+    /**
+     * Owner 0.7.7: the 9-Bhava Thodarbu "8th-from" reversal warning
+     * must never fire for a house that is itself a primary favorable
+     * house of the domain (Marriage: 2; Property: 11; Education: 4).
+     */
+    @Test
+    fun favorableHousesNeverRaiseThodarbuReversalWarning() {
+        val report = KpPredictionEngine.predict(ramesh, fixedNow)
+        val marriage = report.domains.first { it.domainKey == "MARRIAGE" }
+        assertTrue(
+            marriage.warnings.none { it.en.contains("signifies house 2 (8th from house 7)") }
+        )
+        val property = report.domains.first { it.domainKey == "PROPERTY" }
+        assertTrue(
+            property.warnings.none { it.en.contains("signifies house 11 (8th from house 4)") }
+        )
+        val education = report.domains.first { it.domainKey == "EDUCATION" }
+        assertTrue(
+            education.warnings.none { it.en.contains("signifies house 4 (8th from house 9)") }
+        )
+    }
 }

@@ -89,19 +89,10 @@ internal fun sunTimesForDay(
     lon: Double
 ): SunTimes3 {
     SwissEphBridge.ensureEphemerisFiles(context.applicationContext)
-    val jdMidnight = AstroMath.juldayUt(date.atStartOfDay(), zone)
-    val prevSunset = jdToInstant(
-        SwissEphBridge.riseTrans(jdMidnight - 1.1, lon, lat, SwissEphBridge.SE_CALC_SET)
-    )
-    val sunriseJd = SwissEphBridge.riseTrans(jdMidnight - 0.25, lon, lat, SwissEphBridge.SE_CALC_RISE)
-    val sunrise = jdToInstant(sunriseJd)
-    val sunset = if (sunriseJd > 0.0) {
-        jdToInstant(SwissEphBridge.riseTrans(sunriseJd + 0.02, lon, lat, SwissEphBridge.SE_CALC_SET))
-    } else null
-    val nextSunrise = if (sunset != null) {
-        jdToInstant(SwissEphBridge.riseTrans(instantToJd(sunset) + 0.02, lon, lat, SwissEphBridge.SE_CALC_RISE))
-    } else null
-    return SunTimes3(prevSunset, sunrise, sunset, nextSunrise)
+    // Single shared computation (kp engine) so the screen, the
+    // Details PDF and the AI dossier always agree (owner 0.7.7).
+    val t = PanchangamEngine.sunTimesForDay(date, zone, lat, lon)
+    return SunTimes3(t.prevSunset, t.sunrise, t.sunset, t.nextSunrise)
 }
 
 @Composable
