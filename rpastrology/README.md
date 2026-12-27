@@ -8,12 +8,11 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.3.0 (not yet published). Phases 1–3 are
+- **Status:** preview candidate 0.4.2 (not yet published). Phases 1–6 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
-  coordinate paste/share), plus Phase 4's nine-tab layout, live Ruling
-  Planets and transit cuspal links. The horary screen was dropped by the
-  owner (its 1-249 engine stays in the codebase); the prediction engine
-  is Phase 5.
+  coordinate paste/share, nine-tab layout, live Ruling Planets, transit
+  cuspal links, and the full bilingual prediction engine). The horary
+  screen was dropped by the owner (its 1-249 engine stays in the codebase).
 
 ## How the accuracy is guaranteed
 
@@ -114,6 +113,17 @@ the Ghataka chakra are not yet implemented.
   and IANA timezones; search in English or Tamil, quick chips, and
   nearest-place/timezone inference for arbitrary coordinates. Pallapatti
   and Dindigul keep their exact legacy coordinates.
+- **Extended place list** (0.4.0 update, owner request): the bundled
+  `assets/places_extended.tsv` (18,227 places from GeoNames, CC BY 4.0 —
+  Indian places with population ≥ 2000 plus admin seats, world cities
+  ≥ 50000) loads lazily in the background and merges into search and
+  nearest-place results behind the curated list.
+- **Plus Codes & Maps pickup**: full and short Open Location Codes are
+  decoded (short codes resolve against the locality named in the shared
+  text, e.g. `WQ6Q+84X Jaipur`); a place name in the shared text labels
+  the spot. A "Select Place in Google Maps" button opens Maps so the
+  user can long-press the exact birth spot and Share it back — the
+  coordinates fill automatically even when numbers cannot be copied.
 - **Google Maps coordinates** (`engine/CoordinateParser.kt`) — paste or
   share `10.7236858, 77.8915704`, a `geo:` URI, a Maps URL
   (`@lat,lon`, `?q=`, `?ll=`, `%2C`) or DMS text; the latitude/longitude
@@ -135,8 +145,8 @@ the Ghataka chakra are not yet implemented.
 
 - The result screen is now the spec's nine-tab layout (Details &
   Panchangam, Kundali, KP Bhava, Cuspal Links, Dasha, Transit Links,
-  Significators, Aspects, Prediction). Prediction is a placeholder plus
-  a shareable bio-card until Phase 5.
+  Significators, Aspects, Prediction). Prediction became the full
+  Phase-5 engine in 0.4.0 (next section).
 - **Live Ruling Planets (Now)** on the input screen and the birth
   **Ruling Planets** table (Lagna/Moon x sign/star/sub/sub-sub/sub-sub-sub
   lords + Day Lord, `kp/RulingPlanets.kt`), plus special points: Fortuna
@@ -149,8 +159,124 @@ the Ghataka chakra are not yet implemented.
   are separate tabs now, per spec section 4.3.
 
 Still deferred: the full Settings screen (ayanamsa/node/house-system
-options), the BTR stepping rectification loop, marriage matching
-(Porutham), the Ghataka chakra, and Phase 5 prediction.
+options), the BTR stepping rectification loop, and the Ghataka chakra.
+(Marriage matching and page-wise PDF sharing landed in Phase 6 below.)
+
+## Phase 5 (0.4.0): bilingual prediction engine (பலன்)
+
+- `kp/KpPredictionEngine.kt` implements the spec section 5 rules as
+  auditable points/warnings per domain: Marriage (incl. the 1–12
+  connection matrix and Punarphoo warning), Career & Business (10th
+  70% + 7th 30%), Education (9th/4th), Health & Treatment (5th
+  Sub-Lord treatment modality), Children (Jupiter karaka), Property &
+  Vehicle (source influence, sale/loss cautions), Foreign (Rahu
+  cross-check), Wealth, and Litigation.
+- Scoring is the spec's 60% Sub-Lord / 25% Sub-Sub-Lord / 15% Star-Lord
+  promise formula over classic A–D signified houses, with the natural
+  benefic (+0.20) modifier. Every card explains itself: Akam star/sub
+  outcome, negation intensity (Sub-Lord rel. to Star-Lord's house),
+  9 Bhava Thodarbu readings, 3/11 protection, Vipareeta neutralisation
+  for 6/8/12 cusps, retrograde Sub-Lord obstruction, destiny-override
+  planet count, same-team SSL amplification, and karaka delivery flavour.
+- **DBAS timing** header: the running Dasha–Bhukti–Antara chain, how
+  many of its three levels signify each domain, and the next Antara
+  window where all three align (transit alone never triggers).
+- Verified against an independent Python oracle on the Ramesh fixture
+  (`PredictionEngineTest`); scores: Marriage 57, Career 77, Education
+  57, Health 100, Children 54, Property 90, Foreign 68, Wealth 100,
+  Legal 100.
+
+## Phase 6 (0.4.0 candidate update): reference methods & page-wise PDF
+
+Owner-requested additions (2026-12-26), built into the same 0.4.0
+candidate before approval:
+
+- **Page-wise PDF share**: Share now exports the CURRENT page with its
+  full details — Details/Panchangam, Kundali, Bhava cusps, Cuspal links,
+  Dasha, Transit, Significators, Aspects, Prediction, and the five new
+  pages below — instead of always the same default PDF. The header
+  Share button and the per-page button both follow the selected tab.
+- **Tarabalam** (`kp/Tarabalam.kt`) — live transit Moon star counted
+  from the birth star (Janma…Atimitra with quality and meaning),
+  mirroring the reference app's analysis tab.
+- **Hora Chart** — the 24 horas from today's sunrise at the birth place
+  (12 day + 12 night), current hora highlighted; engine in
+  `PanchangamEngine.horas`.
+- **Ashtakavarga** (`kp/AshtakavargaEngine.kt`) — Sarvashtakavarga grid
+  plus the seven Bhinnashtakavargas (BPHS benefic tables; totals
+  48/49/39/54/56/52/39, SAV 337 — pinned in `TraditionalEngineTest`).
+- **Shadbala + Bhava Bala** (`kp/ShadbalaEngine.kt`) — simplified BPHS
+  sixfold strength per graha (Uchcha, Saptavarga, Kendradi, Drekkana,
+  Oja-Yugma, Dig, Kala, Cheshta; max 315 virupas) with bars, plus
+  per-bhava strength bars. Nishta/Drik follow other schools and are
+  labelled as such in the UI.
+- **Porutham** (`kp/PoruthamEngine.kt`) — the Tamil ten-porutham match
+  (Dina, Gana, Mahendra, Stree Deergha, Yoni, Rasi, Rasi Athipathi,
+  Vashya, Rajju, Vedha) with Rajju/Vedha as separate gates. Partner is
+  picked by star & Moon sign or taken from a saved profile (computed
+  live). Counts run bride → groom; the native chart is the groom side.
+- **Extended Panchangam** at birth: tithi lord, yoga lord, star lord
+  and devata, Tamil year (60-year cycle), Tamil month/season, Brahma
+  Muhurtham window and Udhayathi Nazhigai.
+
+## Phase 7 (0.4.1 candidate update): daily Panchangam, Porutham window & all-pages PDF
+
+Owner-requested additions (2026-12-26 device feedback), built into the
+0.4.1 candidate before approval:
+
+- **Daily Panchangam** (home page tile): a standalone almanac page for
+  any date and place — Previous/Next Day, date picker, place search.
+  Nakshatra/Thithi/Yoga/Karana at sunrise with end times and the next
+  limb, lords and devathas, Thithi Sunya Rasi, Tamil year, Suriya and
+  Chandra Matham, season, Gunam, Pancha/Uba Tatvam, star letters,
+  Pakshi bird + Seyalpaadu, Hora Adhipathi, sunrise/sunset, Udhayathi
+  Nazhigai, Ayanamsam, and Rahu/Yamagandam/Kuligai/Brahma Muhurtham
+  windows. Computed with the app's KP New ayanamsa, so end times can
+  differ by a few minutes from Lahiri-based almanacs.
+- **Porutham window** (home page tile): a separate match screen with
+  both partners' full birth inputs (prefilled with the reference pair
+  for instant checking), the Tamil ten-porutham score, and the
+  **Stellar (KP) matching** — lagna-sign and Moon-sign counts both
+  ways with For Male/For Female flags, blessing houses from KP cusp
+  sub-lord effective links (7th bhava, Venus/Mars, Lagna, 5th/Jupiter,
+  9th, 11th, present dasha/bhukti), and the 5-7-11 / 6-8-12
+  relationship grahas (`PoruthamEngine.stellar`).
+- **All-pages PDF share**: the header Share button (and the main
+  bottom button) now export ONE complete PDF — every page's full
+  details plus today's daily Panchangam appendix. The per-page PDF
+  remains as a secondary button. A place pick/removal now also shows
+  a confirmation line with the filled coordinates, and the
+  "Select Place in Google Maps" button falls back to the Google Maps
+  web URL when no maps app handles the `geo:` intent.
+
+## Phase 8 (0.4.2 candidate update): device-feedback fixes
+
+From 0.4.1 device testing (2026-12-26 screenshots):
+
+- **Tab order**: Porutham and Hora moved to the front; Prediction
+  (பலன்) moved to the last tab. The all-pages PDF follows the same
+  order.
+- **Panchangam times fixed**: limb end times and sunrise/kaalam rows
+  now show HH:mm:ss (they previously showed the date only); the
+  Udhayathi Nazhigai fraction is computed in exact double arithmetic.
+  Section headers corrected for the daily page.
+- **Light theme**: a ☀/🌙 toggle in the header switches between the
+  dark scheme and a warm, colourful light scheme (persisted).
+- **Expandable Vimshottari**: EVERY dasha row (mahadasha, bhukti,
+  antara, pratyantara, sukshma) taps to expand/collapse its
+  sub-periods; the running path starts expanded.
+- **Porutham window**: no prefilled names — it asks for both
+  partners' details, remembers the last matched pair, and can load
+  either partner from the saved-profiles list. Score/gates lines now
+  format their placeholders correctly.
+- **Tamil text fitting**: label/value rows now weight BOTH columns
+  (previously long values squeezed Tamil labels into single letters)
+  and Tamil sizes are bumped slightly to match English visually; the
+  paste field stacks above its buttons on narrow screens.
+- **Maps open**: intents carry FLAG_ACTIVITY_NEW_TASK (starting from
+  the wrapped context previously threw and read as "not found"), the
+  query prefers exact lat/lon, and short links (maps.app.goo.gl) get
+  a specific offline guidance message.
 
 ## License
 

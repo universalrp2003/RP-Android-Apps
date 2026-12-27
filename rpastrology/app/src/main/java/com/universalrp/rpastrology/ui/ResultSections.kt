@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,17 +9,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.R
 import com.universalrp.rpastrology.engine.AstroMath
+import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
@@ -72,7 +83,7 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
             Text(stringResource(R.string.sub_sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         HorizontalDivider(Modifier.width(tableWidth))
-        result.planets.forEach { p ->
+        result.planets.filter { it.graha in Names.GRAHAS_9 }.forEach { p ->
             val retro = if (p.retrograde) " (R)" else ""
             Row(Modifier.width(tableWidth).padding(vertical = 6.dp)) {
                 Text(
@@ -116,28 +127,65 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
     }
 }
 
+private fun dashaPeriodKey(p: Vimshottari.Period): String =
+    "${p.lord.name(false)}:${p.start.toEpochMilli()}"
+
 @Composable
-private fun DashaChildren(parent: Vimshottari.Period, zone: ZoneId, tamil: Boolean, now: Instant, depth: Int) {
-    Vimshottari.subPeriodsOf(parent).forEach { child ->
-        val running = !now.isBefore(child.start) && now.isBefore(child.end)
-        Row(Modifier.fillMaxWidth().padding(start = (12 + depth * 14).dp, top = 2.dp)) {
+private fun DashaPeriodRow(
+    period: Vimshottari.Period,
+    zone: ZoneId,
+    tamil: Boolean,
+    now: Instant,
+    depth: Int,
+    openKeys: Set<String>,
+    yearDays: Double = Vimshottari.DEFAULT_YEAR_DAYS,
+    onToggle: (String) -> Unit
+) {
+    val key = dashaPeriodKey(period)
+    val expanded = key in openKeys
+    val running = !now.isBefore(period.start) && now.isBefore(period.end)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = (depth * 14).dp, top = 2.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .clickable { onToggle(key) }
+                .padding(horizontal = 4.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                child.lord.name(tamil),
-                Modifier.weight(1f),
+                if (expanded) "▾" else "▸",
                 fontSize = 13.sp,
-                fontWeight = if (running) FontWeight.Bold else FontWeight.Normal,
-                color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.primary
             )
-            Text(formatInstant(child.end, zone, tamil), fontSize = 13.sp)
+            Text(
+                "${period.lord.name(tamil)} " +
+                    if (depth == 0) "${formatInstant(period.start, zone, tamil)} → ${formatInstant(period.end, zone, tamil)}" else "",
+                Modifier.weight(1f).padding(start = 6.dp),
+                fontSize = if (depth == 0) 14.sp else 13.sp,
+                fontWeight = if (running || depth == 0) FontWeight.Bold else FontWeight.Normal,
+                color = if (running) Color(0xFFFF5722) else MaterialTheme.colorScheme.onSurface
+            )
+            if (depth > 0) {
+                Text(formatInstant(period.end, zone, tamil), fontSize = 13.sp)
+            }
         }
-        if (running && depth < 4) {
-            DashaChildren(child, zone, tamil, now, depth + 1)
+        if (expanded && depth < 4) {
+            Vimshottari.subPeriodsOf(period, yearDays).forEach { child ->
+                DashaPeriodRow(child, zone, tamil, now, depth + 1, openKeys, yearDays, onToggle)
+            }
         }
     }
 }
 
 @Composable
-fun DashaSection(result: ChartResult, tamil: Boolean) {
+fun DashaSection(
+    result: ChartResult,
+    tamil: Boolean,
+    settings: AstrologySettings = AstrologySettings.DEFAULT,
+    onPeriodTap: ((java.time.LocalDate) -> Unit)? = null
+) {
     val input = result.input
     val birthInstant: Instant = input.localDateTime.atZone(input.zoneId).toInstant()
     val (by, bm, bd) = Vimshottari.splitDays(result.dashaBalanceDays)
@@ -149,42 +197,39 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
         style = MaterialTheme.typography.bodyMedium
     )
 
-    val mds = Vimshottari.mahadashas(birthInstant, result.moon.siderealLon, count = 9)
-    mds.forEachIndexed { index, md ->
-        Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            Text(
-                text = "${md.lord.name(tamil)} — ${formatInstant(md.start, input.zoneId, tamil)} → " +
-                    formatInstant(md.end, input.zoneId, tamil),
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            val nowInstant = Instant.now()
-            if (index == 0) {
-                // Full bhukti end-dates for the running-at-birth mahadasha.
-                Vimshottari.bhuktisOf(md).forEach { bh ->
-                    val runningBh = !nowInstant.isBefore(bh.start) && nowInstant.isBefore(bh.end)
-                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp)) {
-                        Text(
-                            bh.lord.name(tamil),
-                            Modifier.weight(1f),
-                            fontSize = 13.sp,
-                            fontWeight = if (runningBh) FontWeight.Bold else FontWeight.Normal,
-                            color = if (runningBh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(formatInstant(bh.end, input.zoneId, tamil), fontSize = 13.sp)
-                    }
-                    if (runningBh) {
-                        DashaChildren(bh, input.zoneId, tamil, nowInstant, depth = 2)
-                    }
-                }
-            } else if (!nowInstant.isBefore(md.start) && nowInstant.isBefore(md.end)) {
-                // Drill-down of the currently running mahadasha (5 levels).
-                DashaChildren(md, input.zoneId, tamil, nowInstant, depth = 1)
+    val mds = Vimshottari.mahadashas(birthInstant, result.moon.siderealLon, count = 9, yearDays = settings.yearDays)
+    val zone = input.zoneId
+    val nowInstant = Instant.now()
+    // Expanded by default along the currently running path; every row
+    // can be tapped to expand/collapse its sub-periods (owner request).
+    var openKeys by remember(result) {
+        val keys = mutableSetOf<String>()
+        var level: List<Vimshottari.Period> = mds
+        var d = 0
+        while (d < 4) {
+            val running = level.firstOrNull { p ->
+                !nowInstant.isBefore(p.start) && nowInstant.isBefore(p.end)
+            } ?: break
+            keys += dashaPeriodKey(running)
+            level = Vimshottari.subPeriodsOf(running, settings.yearDays)
+            d++
+        }
+        mutableStateOf<Set<String>>(keys)
+    }
+    Text(
+        stringResource(R.string.dasha_expand_hint),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        mds.forEach { md ->
+            DashaPeriodRow(md, zone, tamil, nowInstant, depth = 0, openKeys, settings.yearDays) { key ->
+                openKeys = if (key in openKeys) openKeys - key else openKeys + key
             }
         }
     }
 
-    val chain = Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 5)
+    val chain = Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 5, yearDays = settings.yearDays)
     if (chain.isNotEmpty()) {
         val chainText = chain.joinToString(" – ") { it.lord.name(tamil) }
         val last = chain.last()
@@ -201,6 +246,6 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
 
 internal fun formatLocalInput(local: LocalDateTime, tamil: Boolean): String {
     val df = dateFormatter(tamil)
-    val tf = DateTimeFormatter.ofPattern("HH:mm:ss")
+    val tf = DateTimeFormatter.ofPattern("hh:mm:ss a", if (tamil) Locale("ta") else Locale.ENGLISH)
     return "${df.format(local.toLocalDate())} ${tf.format(local.toLocalTime())}"
 }

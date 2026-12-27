@@ -3,11 +3,14 @@ package com.universalrp.rpastrology.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
@@ -41,7 +46,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -60,12 +68,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.R
 import com.universalrp.rpastrology.engine.AppPrefs
+import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.engine.SignificatorView
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
 import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ChartResult
+import android.net.Uri
 import com.universalrp.rpastrology.engine.CoordinateParser
+import com.universalrp.rpastrology.engine.LatLon
 import com.universalrp.rpastrology.engine.ProfileJson
 import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.kp.Graha
@@ -74,10 +86,13 @@ import com.universalrp.rpastrology.kp.Names
 import com.universalrp.rpastrology.kp.Place
 import com.universalrp.rpastrology.kp.PlaceAtlas
 import com.universalrp.rpastrology.kp.Vimshottari
+import com.universalrp.rpastrology.kp.AiPromptExporter
+import com.universalrp.rpastrology.kp.BtrEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
@@ -87,7 +102,27 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val sharedText = mutableStateOf<String?>(null)
 
+    /**
+     * Records the next crash's stack trace to crash_trace.txt so the
+     * app can display it on the following launch (device-side beta
+     * diagnosis, e.g. OEM-specific crashes the emulator cannot
+     * reproduce). Never throws; the platform handler still runs.
+     */
+    private fun installCrashCapture() {
+        runCatching {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                runCatching {
+                    val trace = throwable.stackTraceToString().take(6000)
+                    java.io.File(filesDir, "crash_trace.txt").writeText(trace)
+                }
+                previous?.uncaughtException(thread, throwable)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashCapture()
         super.onCreate(savedInstanceState)
         sharedText.value = intent?.sharedTextExtra()
         setContent {
@@ -141,6 +176,59 @@ private val DarkScheme = darkColorScheme(
     error = Color(0xFFFFB4AB)
 )
 
+/** Opposite (light) theme (owner request 2026-12-26): warm cream
+ *  background with stronger, more colourful accents. */
+private val LightScheme = lightColorScheme(
+    primary = Color(0xFF9A6200),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFD68A),
+    onPrimaryContainer = Color(0xFF3D2A00),
+    secondary = Color(0xFF00695C),
+    onSecondary = Color(0xFFFFFFFF),
+    tertiary = Color(0xFFAD1457),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFFFFBF2),
+    onBackground = Color(0xFF1B2A4A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1B2A4A),
+    surfaceVariant = Color(0xFFFFE3B3),
+    onSurfaceVariant = Color(0xFF5A4A2A),
+    outline = Color(0xFFB08954),
+    error = Color(0xFFB3261E)
+)
+
+/**
+ * Tamil glyphs render visually larger than Latin at the same sp
+ * (owner 0.7.1 feedback: text everywhere felt oversized and wrapped).
+ * Scaling every Material text style keeps the layout rhythm while
+ * making Tamil comfortably smaller; English is untouched, and PDFs
+ * (own paint sizes) are unaffected.
+ */
+private fun scaledTypography(base: androidx.compose.material3.Typography, scale: Float):
+    androidx.compose.material3.Typography {
+    fun androidx.compose.ui.text.TextStyle.s() = copy(
+        fontSize = fontSize * scale,
+        lineHeight = lineHeight * scale
+    )
+    return androidx.compose.material3.Typography(
+        displayLarge = base.displayLarge.s(),
+        displayMedium = base.displayMedium.s(),
+        displaySmall = base.displaySmall.s(),
+        headlineLarge = base.headlineLarge.s(),
+        headlineMedium = base.headlineMedium.s(),
+        headlineSmall = base.headlineSmall.s(),
+        titleLarge = base.titleLarge.s(),
+        titleMedium = base.titleMedium.s(),
+        titleSmall = base.titleSmall.s(),
+        bodyLarge = base.bodyLarge.s(),
+        bodyMedium = base.bodyMedium.s(),
+        bodySmall = base.bodySmall.s(),
+        labelLarge = base.labelLarge.s(),
+        labelMedium = base.labelMedium.s(),
+        labelSmall = base.labelSmall.s()
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
@@ -148,7 +236,61 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     // Tamil-first default (owner-approved); toggle is always one tap away
     // and the choice now persists across launches (Phase 3).
     var tamil by remember { mutableStateOf(AppPrefs.tamil(baseContext)) }
+    var darkScheme by remember { mutableStateOf(AppPrefs.dark(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
+    var settings by remember { mutableStateOf(AstrologySettings.load(baseContext)) }
+    var crashTrace by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        crashTrace = runCatching {
+            val f = java.io.File(baseContext.filesDir, "crash_trace.txt")
+            if (f.exists()) f.readText().take(4000) else ""
+        }.getOrDefault("")
+    }
+    if (crashTrace.isNotBlank()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { crashTrace = "" },
+            title = { Text("Last crash report") },
+            text = {
+                Text(
+                    crashTrace,
+                    Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val cm = baseContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashTrace))
+                        java.io.File(baseContext.filesDir, "crash_trace.txt").delete()
+                    }
+                    crashTrace = ""
+                }) { Text("Copy & close") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    runCatching { java.io.File(baseContext.filesDir, "crash_trace.txt").delete() }
+                    crashTrace = ""
+                }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+    var homeScreen by remember { mutableStateOf<String?>(null) }
+    // 0.5.0: the live 3D sky is the first launch screen (unless the app
+    // was opened from a Maps share, which lands straight on the form).
+    var showSky by remember { mutableStateOf(sharedText.isNullOrBlank()) }
+
+    // Android system Back: navigate within the app (tool window -> home,
+    // half-baked input screen is cleared back to the start). Dialogs and
+    // pickers handle their own back first (they register later).
+    BackHandler(enabled = homeScreen != null || result != null) {
+        if (result != null) {
+            result = null
+        } else {
+            homeScreen = null
+        }
+    }
 
     val localizedContext = remember(baseContext, tamil) {
         val locale = if (tamil) Locale("ta") else Locale.ENGLISH
@@ -157,11 +299,20 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
         baseContext.createConfigurationContext(config)
     }
 
-    MaterialTheme(colorScheme = DarkScheme) {
+    val appTypography = remember(tamil) {
+        if (tamil) scaledTypography(androidx.compose.material3.Typography(), 0.85f)
+        else androidx.compose.material3.Typography()
+    }
+    MaterialTheme(
+        colorScheme = if (darkScheme) DarkScheme else LightScheme,
+        typography = appTypography
+    ) {
         CompositionLocalProvider(LocalContext provides localizedContext) {
             Scaffold(
                 topBar = {
-                    TopAppBar(
+                    // The Live Sky is a true full-screen experience: hide
+                    // the app bar there so only its floating HUD shows.
+                    if (!(result == null && showSky)) TopAppBar(
                         title = {
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -173,23 +324,46 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                                 Row {
-                                    TextButton(onClick = {
-                                        tamil = false
-                                        AppPrefs.setTamil(baseContext, false)
-                                    }) {
+                                    TextButton(
+                                        onClick = {
+                                            darkScheme = !darkScheme
+                                            AppPrefs.setDark(baseContext, darkScheme)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
+                                    }
+                                    TextButton(
+                                        onClick = { homeScreen = "settings" },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("\u2699", fontSize = 16.sp)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            tamil = false
+                                            AppPrefs.setTamil(baseContext, false)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
                                         Text(
-                                            stringResource(R.string.english),
-                                            fontWeight = if (!tamil) FontWeight.Bold else FontWeight.Normal,
+                                            "E",
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = if (!tamil) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    TextButton(onClick = {
-                                        tamil = true
-                                        AppPrefs.setTamil(baseContext, true)
-                                    }) {
+                                    TextButton(
+                                        onClick = {
+                                            tamil = true
+                                            AppPrefs.setTamil(baseContext, true)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
                                         Text(
-                                            stringResource(R.string.tamil),
+                                            "த",
+                                            fontSize = 17.sp,
                                             fontWeight = if (tamil) FontWeight.Bold else FontWeight.Normal,
                                             color = if (tamil) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
@@ -206,17 +380,64 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     val current = result
-                    if (current == null) {
-                        BirthInputScreen(
+                    if (current == null && showSky) {
+                        LiveSkyScreen(
                             tamil = tamil,
-                            sharedText = sharedText,
-                            onSharedConsumed = onSharedConsumed,
-                            onCalculated = { result = it }
+                            dark = darkScheme,
+                            onToggleDark = { darkScheme = !darkScheme },
+                            onSetTamil = { tamil = it },
+                            onOpenHoroscope = { showSky = false; homeScreen = null },
+                            onOpenPanchangam = { showSky = false; homeScreen = "panchangam" },
+                            onOpenPorutham = { showSky = false; homeScreen = "porutham" },
+                            onOpenProfiles = { showSky = false; homeScreen = null }
                         )
+                    } else if (current == null) {
+                        when (homeScreen) {
+                            "panchangam" -> PanchangamScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
+                            "porutham" -> PoruthamScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
+                            "hora" -> HoraScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
+                            "settings" -> SettingsScreen(
+                                tamil = tamil,
+                                initialSettings = settings,
+                                onSave = { updated ->
+                                    settings = updated
+                                    AstrologySettings.save(baseContext, updated)
+                                    Toast.makeText(baseContext, baseContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
+                                },
+                                onBack = { homeScreen = null }
+                            )
+                            "muhurtham" -> MuhurthamScreen(
+                                tamil = tamil,
+                                settings = settings,
+                                onBack = { homeScreen = null }
+                            )
+                            else -> BirthInputScreen(
+                                tamil = tamil,
+                                sharedText = sharedText,
+                                onSharedConsumed = onSharedConsumed,
+                                onCalculated = { result = it },
+                                onOpenPanchangam = { homeScreen = "panchangam" },
+                                onOpenPorutham = { homeScreen = "porutham" },
+                                onOpenHora = { homeScreen = "hora" },
+                                onOpenMuhurtham = { homeScreen = "muhurtham" },
+                                onOpenSky = { showSky = true }
+                            )
+                        }
                     } else {
                         ChartResultScreen(
-                            result = current,
+                            initialResult = current,
                             tamil = tamil,
+                            dark = darkScheme,
+                            settings = settings,
                             onBack = { result = null }
                         )
                     }
@@ -239,6 +460,37 @@ private fun appFieldColors() = TextFieldDefaults.colors(
     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
     cursorColor = MaterialTheme.colorScheme.primary
 )
+
+/**
+ * Opens Google Maps (geo: intent) so the user can long-press the exact
+ * birth spot and Share it back into RP Astrology (coords auto-fill).
+ */
+/** On-device OCR of a picked screenshot: reads the image text and
+ * extracts the first coordinate pair (e.g. the "10.720346,77.876457" bar
+ * in a Google Maps screenshot). Returns "lat, lon" text or null.
+ * The ML Kit text-recognition model is bundled, so this works offline. */
+private fun openInMaps(context: Context, query: String): Boolean {
+    if (query.isBlank()) return false
+    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .firstOrNull { it is ComponentActivity } as? ComponentActivity
+    val host = activity ?: context
+    // FLAG_ACTIVITY_NEW_TASK: starting from a wrapped (non-Activity)
+    // context without it throws, which looked like "Maps not found".
+    val flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    val geoUri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
+    val pinned = Intent(Intent.ACTION_VIEW, geoUri).apply {
+        setPackage("com.google.android.apps.maps")
+        addFlags(flags)
+    }
+    if (runCatching { host.startActivity(pinned) }.isSuccess) return true
+    val unpinned = Intent(Intent.ACTION_VIEW, geoUri).apply { addFlags(flags) }
+    if (runCatching { host.startActivity(unpinned) }.isSuccess) return true
+    // No maps app handled the geo: intent: fall back to the Google
+    // Maps web URL in the browser.
+    val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query))
+    val web = Intent(Intent.ACTION_VIEW, webUri).apply { addFlags(flags) }
+    return runCatching { host.startActivity(web) }.isSuccess
+}
 
 private fun shareText(context: Context, subject: String, body: String) {
     // Start the chooser from the Activity itself, not the configuration
@@ -278,7 +530,12 @@ private fun BirthInputScreen(
     tamil: Boolean,
     sharedText: String?,
     onSharedConsumed: () -> Unit,
-    onCalculated: (ChartResult) -> Unit
+    onCalculated: (ChartResult) -> Unit,
+    onOpenPanchangam: () -> Unit = {},
+    onOpenPorutham: () -> Unit = {},
+    onOpenHora: () -> Unit = {},
+    onOpenMuhurtham: () -> Unit = {},
+    onOpenSky: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -312,9 +569,12 @@ private fun BirthInputScreen(
     }
     var selectedPlace by remember { mutableStateOf<Place?>(null) }
     var placeQuery by remember { mutableStateOf("") }
+    var extendedTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context) }
+        extendedTick++
+    }
     var pasteText by remember { mutableStateOf("") }
-    var profiles by remember { mutableStateOf(store.load()) }
-    var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -323,12 +583,14 @@ private fun BirthInputScreen(
     }
     val latVal = latText.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
     val lonVal = lonText.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-    val quickPlaces = remember {
-        listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
-            .mapNotNull { PlaceAtlas.byNameEn(it) }
-    }
+    // Shortcut chips = frequently used places (most recently picked
+    // first); seeded with common Tamil Nadu towns on first run.
+    var freqTick by remember { mutableStateOf(0) }
+    val quickPlaces = remember(freqTick) { AppPrefs.frequentPlaces(context) }
 
     fun applyPlace(place: Place) {
+        AppPrefs.recordFrequent(context, place)
+        freqTick++
         latText = CoordinateParser.format(place.lat)
         lonText = CoordinateParser.format(place.lon)
         zoneIdText = place.zoneId
@@ -336,8 +598,23 @@ private fun BirthInputScreen(
         selectedPlace = place
         placeQuery = ""
         error = null
-        message = null
+        message = "${context.getString(R.string.coords_filled)}: " +
+            "${CoordinateParser.format(place.lat)}, ${CoordinateParser.format(place.lon)} · $placeLabel"
     }
+
+    var profiles by remember { mutableStateOf(store.load()) }
+    // Refresh the saved list whenever we return from the SAF picker.
+    val hostActivity = context as? androidx.activity.ComponentActivity
+    DisposableEffect(hostActivity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                profiles = store.load()
+            }
+        }
+        hostActivity?.lifecycle?.addObserver(observer)
+        onDispose { hostActivity?.lifecycle?.removeObserver(observer) }
+    }
+    var busy by remember { mutableStateOf(false) }
 
     fun applyPasted(raw: String) {
         val trimmed = raw.trim()
@@ -360,9 +637,16 @@ private fun BirthInputScreen(
             error = null
             return
         }
-        val coords = CoordinateParser.parse(trimmed)
+        val refPlace = PlaceAtlas.findByLooseName(trimmed)
+        val coords = CoordinateParser.parse(
+            trimmed,
+            refPlace?.let { LatLon(it.lat, it.lon) }
+        )
         if (coords == null) {
-            error = context.getString(R.string.coords_not_found)
+            val isShortLink = trimmed.contains("maps.app.goo.gl") || trimmed.contains("goo.gl/")
+            error = context.getString(
+                if (isShortLink) R.string.coords_short_link else R.string.coords_not_found
+            )
             message = null
             return
         }
@@ -370,14 +654,15 @@ private fun BirthInputScreen(
         lonText = CoordinateParser.format(coords.lon)
         val near = PlaceAtlas.nearest(coords.lat, coords.lon)
         if (near != null) {
-            placeLabel = near.name(tamil)
             zoneIdText = near.zoneId
             selectedPlace = near
         } else {
-            placeLabel = context.getString(R.string.place_custom_maps)
             zoneIdText = PlaceAtlas.inferZoneId(coords.lat, coords.lon).id
             selectedPlace = null
         }
+        placeLabel = CoordinateParser.placeNameOf(trimmed)
+            ?: near?.name(tamil)
+            ?: context.getString(R.string.place_custom_maps)
         message = "${context.getString(R.string.coords_filled)}: " +
             "${CoordinateParser.formatPair(coords)} · $placeLabel · $zoneIdText"
         error = null
@@ -401,6 +686,43 @@ private fun BirthInputScreen(
     ) {
         // Live Ruling Planets (Now) at the currently entered place.
         LiveRulingCard(tamil = tamil, lat = latVal, lon = lonVal, zone = zone)
+
+        SectionHeader(stringResource(R.string.home_more_title))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(
+                onClick = onOpenPorutham,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.home_porutham), fontSize = 11.sp, maxLines = 2)
+            }
+            OutlinedButton(
+                onClick = onOpenHora,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.home_hora), fontSize = 11.sp, maxLines = 2)
+            }
+            OutlinedButton(
+                onClick = onOpenMuhurtham,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.nav_muhurtham), fontSize = 11.sp, maxLines = 2)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(
+                onClick = onOpenPanchangam,
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(R.string.home_panchangam), fontSize = 11.sp, maxLines = 2)
+            }
+            OutlinedButton(onClick = onOpenSky, modifier = Modifier.weight(1f)) {
+                Text("✦ " + if (tamil) "நேரலை வானம்" else "Live Sky")
+            }
+        }
 
         SectionHeader(stringResource(R.string.birth_details))
 
@@ -448,7 +770,8 @@ private fun BirthInputScreen(
             colors = appFieldColors()
         )
         if (placeQuery.isNotBlank()) {
-            PlaceAtlas.search(placeQuery, limit = 6).forEach { place ->
+            remember(placeQuery, extendedTick) { PlaceAtlas.search(placeQuery, limit = 10) }
+                .forEach { place ->
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -534,16 +857,16 @@ private fun BirthInputScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextField(
+        TextField(
                 value = pasteText,
                 onValueChange = { pasteText = it },
                 label = { Text(stringResource(R.string.place_coords)) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 colors = appFieldColors()
             )
-            FilledTonalButton(onClick = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
                 val clipboard =
                     context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val clip = clipboard?.primaryClip
@@ -561,12 +884,61 @@ private fun BirthInputScreen(
             }) {
                 Text(stringResource(R.string.paste_button))
             }
-            FilledTonalButton(onClick = { applyPasted(pasteText) }) {
+            FilledTonalButton(modifier = Modifier.weight(1f), onClick = { applyPasted(pasteText) }) {
                 Text(stringResource(R.string.apply_button))
             }
         }
+        // Visual guide (owner request): a Google-Maps-style coordinate bar
+        // teaching the user to copy the numbers at the top of Maps and
+        // paste them above. Drawn natively — no bundled screenshot needed.
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF3C4043))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "10.265094,77.9066973",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("✕", color = Color.White)
+                }
+                Text(
+                    stringResource(R.string.maps_coords_guide),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = {
+                val la = latText.toDoubleOrNull()
+                val lo = lonText.toDoubleOrNull()
+                val query = if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
+                    "$latText,$lonText"
+                } else {
+                    placeLabel
+                }
+                if (!openInMaps(context, query)) {
+                    error = context.getString(R.string.maps_not_found)
+                    message = null
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.maps_open_button))
+        }
         Text(
-            stringResource(R.string.maps_share_hint),
+            stringResource(R.string.maps_pick_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
@@ -611,7 +983,10 @@ private fun BirthInputScreen(
                             latitudeDeg = lat,
                             longitudeDeg = lon
                         )
-                        val res = withContext(Dispatchers.IO) { ChartEngine.calculate(context, input) }
+                        val activeSettings = AstrologySettings.load(context)
+                        val res = withContext(Dispatchers.IO) {
+                            ChartEngine.calculate(context, input, activeSettings)
+                        }
                         busy = false
                         onCalculated(res)
                     } catch (e: UnsatisfiedLinkError) {
@@ -678,6 +1053,21 @@ private fun BirthInputScreen(
                 enabled = profiles.isNotEmpty()
             ) {
                 Text(stringResource(R.string.export_backup))
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton(
+                onClick = { context.startActivity(SafBridgeActivity.exportIntent(context)) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.json_export), fontSize = 12.sp, maxLines = 2)
+            }
+            FilledTonalButton(
+                onClick = { context.startActivity(SafBridgeActivity.importIntent(context)) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.json_import), fontSize = 12.sp, maxLines = 2)
             }
         }
 
@@ -779,10 +1169,39 @@ private fun MetaRow(label: String, value: String) {
 }
 
 @Composable
-private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () -> Unit) {
+private fun ChartResultScreen(
+    initialResult: ChartResult,
+    tamil: Boolean,
+    dark: Boolean,
+    settings: AstrologySettings = AstrologySettings.DEFAULT,
+    onBack: () -> Unit
+) {
+    var result by remember(initialResult) { mutableStateOf(initialResult) }
     val context = LocalContext.current
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember {
+        mutableStateOf(
+            // Positions in tabOrder (BTR=14 first): BTR 0, CuspalLinks 4, Aspects 8.
+            when (settings.significatorView) {
+                SignificatorView.KP_AD -> 0
+                SignificatorView.BASKARAN -> 8
+                SignificatorView.DEVARAJ -> 4
+                SignificatorView.WEBJYOTISHI_AE -> 0
+            }
+        )
+    }
+    var showSnapshot by remember { mutableStateOf(false) }
+    var showAskAi by remember { mutableStateOf(false) }
+    var poruthamStar by remember { mutableStateOf(-1) }
+    var poruthamSign by remember { mutableStateOf(-1) }
+    val scope = rememberCoroutineScope()
 
+    // Display order (owner request 2026-12-26): Details first, then the
+    // chart sections, Prediction (பலன்) last. Hora and Porutham are no
+    // longer result tabs — both live on the home page (tiles + their own
+    // windows, where male/female details are entered). Values are
+    // original tab indices.
+    // BTR first (owner 0.7.3): rectify the birth time before reading.
+    val tabOrder = listOf(14, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),
@@ -792,7 +1211,13 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         stringResource(R.string.tab_transit),
         stringResource(R.string.significators),
         stringResource(R.string.aspects),
-        stringResource(R.string.tab_prediction)
+        stringResource(R.string.tab_prediction),
+        stringResource(R.string.tab_tarabalam),
+        stringResource(R.string.tab_hora),
+        stringResource(R.string.tab_ashtakavarga),
+        stringResource(R.string.tab_shadbala),
+        stringResource(R.string.tab_porutham),
+        stringResource(R.string.btr_title)
     )
 
     val input = result.input
@@ -819,31 +1244,113 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
-            TextButton(onClick = onBack) { Text("←") }
-            Column(Modifier.padding(top = 4.dp)) {
-                Text(
-                    input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    formatLocalInput(input.localDateTime, tamil),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    fun shareCurrentPage() {
+        val page = pageForTab(tabOrder[tab])
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                sharePdfFile(
-                    context,
-                    context.getString(R.string.app_name),
-                    createHoroscopePdf(context, input, result, tamil),
-                    bioText
-                )
-            }) {
-                Text(stringResource(R.string.share_chart))
+            sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
+        }
+    }
+
+    fun shareAllPages() {
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+            }
+            sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
+        }
+    }
+
+    fun reportSaved(saved: String?) {
+        Toast.makeText(
+            context,
+            saved?.let { context.getString(R.string.pdf_saved, it) }
+                ?: context.getString(R.string.pdf_save_failed),
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    fun saveCurrentPage() {
+        val page = pageForTab(tabOrder[tab])
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
+            }
+            val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
+            reportSaved(saved)
+        }
+    }
+
+    fun saveAllPages() {
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+            }
+            val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
+            reportSaved(saved)
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("←") }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        formatLocalInput(input.localDateTime, tamil),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { saveAllPages() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.save),
+                        fontSize = 12.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                OutlinedButton(
+                    onClick = { shareAllPages() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.share_all_short),
+                        fontSize = 12.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showAskAi = true },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.ask_ai),
+                        fontSize = 12.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
 
@@ -851,14 +1358,14 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
             selectedTabIndex = tab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            tabLabels.forEachIndexed { i, label ->
+            tabOrder.map { tabLabels[it] }.forEachIndexed { i, label ->
                 Tab(
                     selected = tab == i,
                     onClick = { tab = i }
                 ) {
                     Text(
                         label,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
                         color = if (tab == i) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -869,12 +1376,13 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
 
         Column(
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            when (tab) {
+            when (tabOrder[tab]) {
                 0 -> {
                     SectionHeader(stringResource(R.string.tab_details))
                     Card(Modifier.fillMaxWidth()) {
@@ -909,10 +1417,23 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                     }
                     SectionHeader(stringResource(R.string.panchangam_title))
                     PanchangamSection(result, tamil)
+                    SectionHeader(stringResource(R.string.monthly_good_days))
+                    MonthlyGoodDaysSection(
+                        tamil = tamil,
+                        settings = settings,
+                        place = Place(
+                            nameEn = input.name.ifBlank { "Birth place" },
+                            nameTa = input.name.ifBlank { "பிறப்பிடம்" },
+                            lat = input.latitudeDeg,
+                            lon = input.longitudeDeg,
+                            zoneId = input.zoneId.id
+                        ),
+                        native = result
+                    )
                 }
                 1 -> {
                     SectionHeader(stringResource(R.string.rashi_chart))
-                    SouthIndianChart(result, tamil)
+                    SouthIndianChart(result, tamil, Names.vargaCenter(1, tamil))
                     SectionHeader(stringResource(R.string.vargas_title))
                     VargaSection(result, tamil)
                     SectionHeader(stringResource(R.string.planets))
@@ -930,7 +1451,13 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 }
                 4 -> {
                     SectionHeader(stringResource(R.string.dasha))
-                    DashaSection(result, tamil)
+                    DashaSection(result, tamil, settings)
+                    OutlinedButton(
+                        onClick = { showSnapshot = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.check_any_date))
+                    }
                 }
                 5 -> {
                     SectionHeader(stringResource(R.string.tab_transit))
@@ -944,24 +1471,51 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                     SectionHeader(stringResource(R.string.aspects))
                     AspectsSection(result, tamil)
                 }
-                else -> {
+                8 -> {
                     SectionHeader(stringResource(R.string.tab_prediction))
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.prediction_soon))
-                            Button(onClick = {
-                                sharePdfFile(
-                                    context,
-                                    context.getString(R.string.app_name),
-                                    createHoroscopePdf(context, input, result, tamil),
-                                    bioText
-                                )
-                            }) {
-                                Text(stringResource(R.string.share_chart))
-                            }
-                        }
-                    }
+                    PredictionSection(result, tamil)
                 }
+                9 -> {
+                    SectionHeader(stringResource(R.string.tab_tarabalam))
+                    TarabalamSection(result, tamil)
+                }
+                11 -> {
+                    SectionHeader(stringResource(R.string.tab_ashtakavarga))
+                    AshtakavargaSection(result, tamil)
+                }
+                12 -> {
+                    SectionHeader(stringResource(R.string.tab_shadbala))
+                    ShadbalaSection(result, tamil)
+                }
+                14 -> {
+                    SectionHeader(stringResource(R.string.btr_title))
+                    BtrScreen(
+                        result = result,
+                        tamil = tamil,
+                        settings = settings,
+                        onRecalculate = { newResult -> result = newResult }
+                    )
+                }
+            }
+
+            Button(onClick = { shareAllPages() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.share_all_pages))
+            }
+            OutlinedButton(onClick = { shareCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.share_page))
+            }
+            OutlinedButton(onClick = { saveAllPages() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save_all_pages))
+            }
+            OutlinedButton(onClick = { saveCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save_page))
+            }
+
+            OutlinedButton(
+                onClick = { showAskAi = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.ask_ai))
             }
 
             Text(
@@ -971,6 +1525,23 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
+    }
+
+    if (showSnapshot) {
+        DateSnapshotSheet(
+            result = result,
+            tamil = tamil,
+            settings = settings,
+            onDismiss = { showSnapshot = false }
+        )
+    }
+    if (showAskAi) {
+        AskAiSheet(
+            result = result,
+            tamil = tamil,
+            settings = settings,
+            onDismiss = { showAskAi = false }
+        )
     }
 }
 

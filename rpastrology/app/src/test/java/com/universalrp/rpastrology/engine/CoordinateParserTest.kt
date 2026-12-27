@@ -88,4 +88,33 @@ class CoordinateParserTest {
         assertEquals("0", CoordinateParser.format(-0.00000001))
         assertEquals("-33.8688", CoordinateParser.format(-33.8688))
     }
+
+    @Test
+    fun plusCodeFull() {
+        // Google HQ full Plus Code.
+        assertPair("849VCWC8+R9", 37.4220625, -122.0840625)
+        // Pallapatti (10.7236858, 77.8915704) full code cell centre.
+        assertPair("7J2VPVFR+FJ", 10.7236875, 77.8915625)
+    }
+
+    @Test
+    fun plusCodeShortNeedsReference() {
+        assertNull(CoordinateParser.parse("WQ6Q+84X Jaipur"))
+        val jaipur = LatLon(26.9124, 75.7873)
+        val parsed = CoordinateParser.parse("WQ6Q+84X Jaipur, Rajasthan", jaipur)!!
+        assertEquals(26.9108375, parsed.lat, 1e-4)
+        assertEquals(75.7878625, parsed.lon, 1e-4)
+    }
+
+    @Test
+    fun placeNameFromMapsShare() {
+        assertEquals(
+            "Madramapur, Civil Lines, Jaipur, Rajasthan 302006",
+            CoordinateParser.placeNameOf(
+                "Madramapur, Civil Lines, Jaipur, Rajasthan 302006\nWQ6Q+84X Jaipur, Rajasthan"
+            )
+        )
+        assertEquals("Pallapatti", CoordinateParser.placeNameOf("Pallapatti\n10.7236858, 77.8915704"))
+        assertNull(CoordinateParser.placeNameOf("10.7236858, 77.8915704"))
+    }
 }

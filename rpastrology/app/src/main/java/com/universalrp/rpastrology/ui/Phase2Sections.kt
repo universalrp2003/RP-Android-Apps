@@ -180,11 +180,11 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
     val rows = sig.map { s ->
         listOf(
             s.house.toString(),
-            grahaListShort(s.levelA, tamil),
-            grahaListShort(s.levelB, tamil),
-            grahaListShort(s.levelC, tamil),
-            grahaListShort(s.levelD, tamil),
-            s.levelE.short(tamil)
+            grahaListShort(s.levelA.filter { it in Names.GRAHAS_9 }, tamil),
+            grahaListShort(s.levelB.filter { it in Names.GRAHAS_9 }, tamil),
+            grahaListShort(s.levelC.filter { it in Names.GRAHAS_9 }, tamil),
+            grahaListShort(s.levelD.filter { it in Names.GRAHAS_9 }, tamil),
+            if (s.levelE in Names.GRAHAS_9) s.levelE.short(tamil) else "–"
         )
     }
     ScrollTable(
@@ -193,7 +193,7 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
         rows = rows
     )
     // Planet-wise: Planet | A | B | C | D | Sub-Lord Of
-    val planetRows = result.planets.map { pos ->
+    val planetRows = result.planets.filter { it.graha in Names.GRAHAS_9 }.map { pos ->
         val p = pos.graha
         fun housesWhere(sel: (KpSignificatorEngine.HouseSignificators) -> List<Graha>): String =
             houseListShort(sig.filter { p in sel(it) }.map { it.house })
@@ -216,7 +216,7 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
 @Composable
 private fun DevarajTables(result: ChartResult, tamil: Boolean, active: Set<Graha>) {
     val links = remember(result, active) { KpSignificatorEngine.planetLinks(result, active) }
-    val planetRows = links.mapIndexed { idx, l ->
+    val planetRows = links.filter { it.planet in Names.GRAHAS_9 }.mapIndexed { idx, l ->
         val markers = buildString {
             if (l.untenanted) append("+")
             if (l.inOwnStarOrSub) append("^")
@@ -281,7 +281,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
         rows = cuspRows
     )
     val planets = remember(result) { KpSignificatorEngine.baskaranPlanets(result) }
-    val planetRows = planets.map { p ->
+    val planetRows = planets.filter { it.planet in Names.GRAHAS_9 }.map { p ->
         listOf(
             p.planet.short(tamil),
             houseListShort(p.significatorHouses),
@@ -298,7 +298,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
 @Composable
 private fun NadiTable(result: ChartResult, tamil: Boolean) {
     val rowsData = remember(result) { KpSignificatorEngine.nadi(result) }
-    val rows = rowsData.map { r ->
+    val rows = rowsData.filter { it.planet in Names.GRAHAS_9 }.map { r ->
         listOf(
             r.planet.short(tamil),
             houseListShort(r.ownHouses),
@@ -340,7 +340,7 @@ private fun NodesTable(result: ChartResult, tamil: Boolean) {
             }
             Row {
                 Text(stringResource(R.string.represented_planets) + ": ", fontSize = 13.sp)
-                Text(grahaListShort(rep.planets, tamil), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(grahaListShort(rep.planets.filter { it in Names.GRAHAS_9 }, tamil), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -350,8 +350,12 @@ private fun NodesTable(result: ChartResult, tamil: Boolean) {
 
 @Composable
 fun AspectsSection(result: ChartResult, tamil: Boolean) {
-    val pairs = remember(result) { KpAspectEngine.planetPairs(result) }
-    val cusps = remember(result) { KpAspectEngine.planetCusps(result) }
+    val pairs = remember(result) {
+        KpAspectEngine.planetPairs(result).filter { it.a in Names.GRAHAS_9 && it.b in Names.GRAHAS_9 }
+    }
+    val cusps = remember(result) {
+        KpAspectEngine.planetCusps(result).filter { it.planet in Names.GRAHAS_9 }
+    }
     fun fmt2(v: Double): String = String.format(Locale.US, "%.2f", v)
 
     Text(
@@ -459,20 +463,20 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
 
 // ---------- Panchangam at birth ----------
 
-private data class DaySunTimes(
+internal data class DaySunTimes(
     val prevSunset: Instant?,
     val sunrise: Instant?,
     val sunset: Instant?,
     val nextSunrise: Instant?
 )
 
-private fun jdToInstant(jd: Double): Instant? =
+internal fun jdToInstant(jd: Double): Instant? =
     if (jd > 0.0) Instant.ofEpochMilli(Math.round((jd - 2440587.5) * 86_400_000.0)) else null
 
-private fun instantToJd(instant: Instant): Double = instant.toEpochMilli() / 86_400_000.0 + 2440587.5
+internal fun instantToJd(instant: Instant): Double = instant.toEpochMilli() / 86_400_000.0 + 2440587.5
 
 @Composable
-private fun rememberSunTimes(result: ChartResult): DaySunTimes? {
+internal fun rememberSunTimes(result: ChartResult): DaySunTimes? {
     val context = LocalContext.current
     var times by remember(result) { mutableStateOf<DaySunTimes?>(null) }
     LaunchedEffect(result) {
@@ -513,22 +517,21 @@ private fun weekdayName(day: DayOfWeek, tamil: Boolean): String {
 
 @Composable
 private fun PanchRow(label: String, value: String) {
+    val tamil = LocalContext.current.resources.configuration.locales.get(0)?.language == "ta"
+    val size = if (tamil) 14.5.sp else 13.sp
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
         Text(
             label,
-            Modifier.weight(1f),
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
+            Modifier.weight(0.92f),
+            fontSize = size,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             value,
-            fontSize = 13.sp,
+            Modifier.weight(1.08f),
+            fontSize = size,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -545,7 +548,7 @@ fun PanchangamSection(result: ChartResult, tamil: Boolean) {
     val karana = remember(result) { PanchangamEngine.karanaIndex(sunLon, moon.siderealLon) }
     val localDate = input.localDateTime.toLocalDate()
     val times = rememberSunTimes(result)
-    val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val timeFmt = remember { DateTimeFormatter.ofPattern("hh:mm a") }
 
     fun fmtTime(i: Instant?): String = i?.atZone(zone)?.format(timeFmt) ?: "–"
 
@@ -553,11 +556,30 @@ fun PanchangamSection(result: ChartResult, tamil: Boolean) {
         PanchRow(stringResource(R.string.weekday), weekdayName(localDate.dayOfWeek, tamil))
         val paksha = if (tithi.waxing) stringResource(R.string.paksha_waxing) else stringResource(R.string.paksha_waning)
         PanchRow(stringResource(R.string.tithi), "${PanchangamEngine.tithiName(tithi, tamil)} · $paksha")
-        PanchRow(stringResource(R.string.yoga_s), PanchangamEngine.yogaName(yoga, tamil))
+        PanchRow(stringResource(R.string.tithi_lord), PanchangamEngine.tithiLord(tithi.index).name(tamil))
+        PanchRow(
+            stringResource(R.string.yoga_s),
+            PanchangamEngine.yogaName(yoga, tamil) + " · " + PanchangamEngine.yogaLord(yoga).name(tamil)
+        )
         PanchRow(stringResource(R.string.karana), PanchangamEngine.karanaName(karana, tamil))
         PanchRow(
             stringResource(R.string.star),
             "${Names.star(moon.starIndex, tamil)}-${moon.pada}"
+        )
+        PanchRow(stringResource(R.string.star_lord), moon.starLord.name(tamil))
+        PanchRow(
+            stringResource(R.string.nakshatra_devata),
+            PanchangamEngine.nakshatraDevataName(moon.starIndex, tamil)
+        )
+        PanchRow(
+            stringResource(R.string.tamil_year),
+            PanchangamEngine.tamilYearName(localDate, tamil)
+        )
+        val sunSign = result.planet(Graha.SUN).signIndex
+        PanchRow(
+            stringResource(R.string.tamil_month),
+            PanchangamEngine.tamilMonthName(sunSign, tamil) + " · " +
+                stringResource(R.string.season) + ": " + PanchangamEngine.seasonName(sunSign, tamil)
         )
 
         val sr = times?.sunrise
@@ -566,6 +588,19 @@ fun PanchangamSection(result: ChartResult, tamil: Boolean) {
         if (times != null) {
             PanchRow(stringResource(R.string.sunrise), fmtTime(sr))
             PanchRow(stringResource(R.string.sunset), fmtTime(ss))
+            if (sr != null && ss != null && !birth.isBefore(sr)) {
+                PanchRow(
+                    stringResource(R.string.brahma_muhurtham),
+                    "${fmtTime(sr.minusSeconds(96 * 60))}–${fmtTime(sr.minusSeconds(48 * 60))}"
+                )
+                if (!birth.isAfter(ss)) {
+                    val nazhigai = (birth.toEpochMilli() - sr.toEpochMilli()) / 1_440_000.0
+                    PanchRow(
+                        stringResource(R.string.udhayathi_nazhigai),
+                        "%.2f".format(nazhigai)
+                    )
+                }
+            }
             if (sr != null && ss != null && nsr != null && !birth.isBefore(sr)) {
                 val hora = PanchangamEngine.horaLordAt(sr, ss, nsr, birth, localDate.dayOfWeek)
                 PanchRow(stringResource(R.string.hora_lord), hora.name(tamil))
@@ -636,5 +671,5 @@ fun VargaSection(result: ChartResult, tamil: Boolean) {
             }
         )
     }
-    SouthIndianChart(synthetic, tamil)
+    SouthIndianChart(synthetic, tamil, Names.vargaCenter(varga, tamil))
 }
