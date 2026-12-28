@@ -90,7 +90,9 @@ class TraditionalEngineTest {
             groomStar = 3, groomSign = 1, brideStar = 0, brideSign = 0
         )
         assertEquals(PoruthamEngine.Status.MATCH, row(report, "mahendra").status)
-        assertEquals(PoruthamEngine.Status.MATCH, row(report, "dina").status)
+        // Dina: forward count 4 is fine, but the reverse count 25 is
+        // tara 7 of the third 9-cycle — adverse (owner 0.8.13 modulo).
+        assertEquals(PoruthamEngine.Status.MISMATCH, row(report, "dina").status)
 
         // Rohini – Swati is a classical vedha pair.
         val vedha = PoruthamEngine.match(
