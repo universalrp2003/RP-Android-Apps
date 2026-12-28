@@ -76,14 +76,15 @@ object Vargas {
         }
         return when (varga) {
             6, 12, 60, 108, 144 -> sign
-            7, 8, 40 -> if (odd) sign else sign + 6
+            7, 8 -> if (odd) sign else sign + 6
+            40 -> if (odd) 0 else 6
             9, 27, 81 -> elementSeed
             10 -> if (odd) sign else sign + 8
             11 -> (12 - sign) % 12 // Rudramsa: count the same number back from Aries
             16 -> when (sign % 3) { 0 -> 0; 1 -> 4; else -> 8 }
             20 -> when (sign % 3) { 0 -> 0; 1 -> 8; else -> 4 }
             24 -> if (odd) 4 else 3
-            45 -> sign + when (sign % 3) { 0 -> 0; 1 -> 3; else -> 9 }
+            45 -> when (sign % 3) { 0 -> 0; 1 -> 4; else -> 8 }
             else -> sign
         }
     }

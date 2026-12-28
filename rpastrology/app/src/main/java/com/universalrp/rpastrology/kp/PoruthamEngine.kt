@@ -120,12 +120,13 @@ object PoruthamEngine {
         FACE("Face (Mukha)", "முகம்")
     }
 
+    // Classical ascending-descending wave (owner 0.8.13), star index 0..26.
     fun rajjuOf(starIndex: Int): Rajju = when (starIndex.coerceIn(0, 26)) {
-        in 0..5 -> Rajju.FEET
-        in 6..11 -> Rajju.THIGH
-        in 12..14 -> Rajju.NAVEL
-        in 15..20 -> Rajju.NECK
-        else -> Rajju.FACE
+        0, 8, 9, 17, 18, 26 -> Rajju.FEET // Ashwini, Ashlesha, Magha, Jyeshtha, Mula, Revati
+        1, 7, 10, 16, 19, 25 -> Rajju.THIGH // Bharani, Pushya, P.Phalguni, Anuradha, P.Ashadha, U.Bhadrapada
+        2, 6, 11, 15, 20, 24 -> Rajju.NAVEL // Krittika, Punarvasu, U.Phalguni, Vishakha, U.Ashadha, P.Bhadrapada
+        3, 5, 12, 14, 21, 23 -> Rajju.NECK // Rohini, Ardra, Hasta, Swati, Shravana, Shatabhisha
+        else -> Rajju.FACE // 4, 13, 22: Mrigashira, Chitra, Dhanishta
     }
 
     // ---- Vedha pairs (star indexes) + Mars triangle ----
@@ -141,7 +142,7 @@ object PoruthamEngine {
         9 to 26, // Magha – Revati
         10 to 25, // Purva Phalguni – Uttara Bhadrapada
         11 to 24, // Uttara Phalguni – Purva Bhadrapada
-        12 to 22 // Hasta – Shatabhisha
+        12 to 23 // Hasta – Shatabhisha
     )
     private val VEDHA_TRIANGLE: Set<Int> = setOf(4, 13, 22) // Mrigashira, Chitra, Dhanishta
 
@@ -189,10 +190,14 @@ object PoruthamEngine {
         // 1. Dina (Tara)
         val cBG = count(b, g)
         val cGB = count(g, b)
+        // 9-cycle tara numbers (owner 0.8.13): counts 12/14/16 map to
+        // taras 3/5/7 of the second cycle, 21/23/25 to the third.
+        val taraBG = ((cBG - 1) % 9) + 1
+        val taraGB = ((cGB - 1) % 9) + 1
         val badTaras = setOf(3, 5, 7)
         row(
             "dina", "Dina (Tara)", "தினம் (தாரம்)",
-            if (cBG in badTaras || cGB in badTaras) Status.MISMATCH else Status.MATCH,
+            if (taraBG in badTaras || taraGB in badTaras) Status.MISMATCH else Status.MATCH,
             "Star counts $cBG / $cGB; 3, 5, 7 are adverse taras",
             "நட்சத்திர எண்ணிக்கை $cBG / $cGB; 3, 5, 7 கெடுதலான தாரங்கள்"
         )

@@ -447,24 +447,35 @@ object BtrEngine {
     }
 
     /**
-     * CSL promise 0..2.5 (may go to -1.0): full 2.5 only when the CSL's
-     * Star Lord signifies a PRIMARY house at Level A/B with no strong
-     * (A/B) denial; supporting-only caps at 1.0; denying-only is -1.0.
+     * CSL promise -1.0..2.5 (owner 0.8.13 ladder): full 2.5 only when
+     * the CSL's Star Lord signifies a PRIMARY house at Level A/B with
+     * no strong (A/B) denial. The CSL planet's own significations
+     * ([cslSigAll], plus its Sub Lord's in [cslSubLordSigAll])
+     * also count toward the primary house (2.0 with supporting,
+     * else 1.5), so a denying indication on the Star Lord alone no
+     * longer wipes out a CSL that itself promises the house. The
+     * -1.0 denial is reached only when no primary or supporting
+     * house is signified at all; the floor tier is 0.5.
      */
     fun cslPromisePoints(
         primary: Set<Int>, supporting: Set<Int>, denying: Set<Int>,
-        starLordSigAB: Set<Int>, starLordSigCD: Set<Int>
+        starLordSigAB: Set<Int>, starLordSigCD: Set<Int>,
+        cslSigAll: Set<Int>, cslSubLordSigAll: Set<Int>
     ): Double {
-        val primaryAB = starLordSigAB.any { it in primary }
-        val denialAB = starLordSigAB.any { it in denying }
+        val primarySL = starLordSigAB.any { it in primary }
+        val denialSL = starLordSigAB.any { it in denying }
+        val suppSL = starLordSigAB.any { it in supporting } ||
+            starLordSigCD.any { it in supporting }
+        val primaryCsl = cslSigAll.any { it in primary } ||
+            cslSubLordSigAll.any { it in primary }
         return when {
-            primaryAB && !denialAB -> 2.5
-            primaryAB -> 1.0
-            denialAB -> -1.0
-            starLordSigAB.any { it in supporting } ||
-                starLordSigCD.any { it in primary } -> 1.0
-            starLordSigCD.any { it in supporting } -> 0.5
-            else -> 0.0
+            primarySL && !denialSL -> 2.5
+            primarySL -> 1.75
+            primaryCsl && suppSL -> 2.0
+            primaryCsl || (starLordSigAB.any { it in supporting } && !denialSL) -> 1.5
+            suppSL || starLordSigCD.any { it in primary } -> 1.25
+            denialSL -> -1.0
+            else -> 0.5
         }
     }
 
@@ -489,12 +500,14 @@ object BtrEngine {
 
     /**
      * Level-weighted D-B-A-S 0..3.5 (Dasha 0.5, Bhukti/Antara/Sookshma
-     * 1.0 each): full credit only for PRIMARY at Level A/B; supporting
-     * at A/B earns half; primary at C/D earns a quarter — never full
-     * credit for Level C/D alone. Bhukti/Antara signifying a denying
-     * house (A/B) without the primary house costs -0.75 each; the
-     * component is floored at 0. [lordSigAB]/[lordSigCD] are aligned
-     * with [Dasha, Bhukti, Antara, Sookshma] (missing = empty).
+     * 1.0 each; owner 0.8.13 weights): per level, PRIMARY at A/B earns
+     * the full value, supporting at A/B 0.65x, primary at C/D 0.4x,
+     * supporting at C/D 0.25x — never full credit for Level C/D alone.
+     * Bhukti/Antara earn a -0.5 penalty only when they signify a
+     * denying house at A/B with no primary/supporting credit at A/B
+     * and no primary at C/D; the component is floored at 0.
+     * [lordSigAB]/[lordSigCD] are aligned with
+     * [Dasha, Bhukti, Antara, Sookshma] (missing = empty).
      */
     fun dbasPoints(
         primary: Set<Int>, supporting: Set<Int>, denying: Set<Int>,
@@ -507,14 +520,19 @@ object BtrEngine {
             val cd = lordSigCD.getOrElse(i) { emptySet() }
             val v = values[i]
             val primaryAB = ab.any { it in primary }
+            val supportingAB = ab.any { it in supporting }
+            val primaryCD = cd.any { it in primary }
             sum += when {
                 primaryAB -> v
-                ab.any { it in supporting } -> v * 0.5
-                cd.any { it in primary } -> v * 0.25
+                supportingAB -> v * 0.65
+                primaryCD -> v * 0.4
+                cd.any { it in supporting } -> v * 0.25
                 else -> 0.0
             }
-            if ((i == 1 || i == 2) && !primaryAB && ab.any { it in denying }) {
-                sum -= 0.75
+            if ((i == 1 || i == 2) && !primaryAB && !supportingAB && !primaryCD &&
+                ab.any { it in denying }
+            ) {
+                sum -= 0.5
             }
         }
         return sum.coerceAtLeast(0.0)
@@ -540,10 +558,15 @@ object BtrEngine {
         transitMoonLon: Double?,
         csl: Graha,
         cslStarLord: Graha,
+        cslSubLord: Graha,
         ssl: Graha
     ): EventScoreBreakdown {
         val (primary, supporting, denying) = promiseSetsFor(kindKey)
-        val cslPts = cslPromisePoints(primary, supporting, denying, cslStarLordSigAB, cslStarLordSigCD)
+        val cslPts = cslPromisePoints(
+            primary, supporting, denying, cslStarLordSigAB, cslStarLordSigCD,
+            cslSigAll = lordSigAB[csl].orEmpty() + lordSigCD[csl].orEmpty(),
+            cslSubLordSigAll = lordSigAB[cslSubLord].orEmpty() + lordSigCD[cslSubLord].orEmpty()
+        )
         val sslPts = sslPrecisionPoints(primary, supporting, denying, sslSigAB, sslSigCD)
         val abList = chainLords.map { lordSigAB[it].orEmpty() }
         val cdList = chainLords.map { lordSigCD[it].orEmpty() }
@@ -624,16 +647,32 @@ object BtrEngine {
         siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null }
     ): EventMatchList = run {
         // Level-aware signification maps: A/B (strong) vs C/D (weak).
+        // Owner 0.8.13: a house with no A/B significators (empty house,
+        // no occupants) promotes its C/D significators to strong level;
+        // Rahu/Ketu also carry their natal Star Lord's significations
+        // (node-agent rule).
         val sigAB = HashMap<Graha, MutableSet<Int>>()
         val sigCD = HashMap<Graha, MutableSet<Int>>()
         for (hs in KpSignificatorEngine.houseSignificators(chart)) {
-            for (g in hs.levelA + hs.levelB) {
-                sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
-            }
-            for (g in hs.levelC + hs.levelD) {
-                sigCD.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            if (hs.levelA.isNotEmpty() || hs.levelB.isNotEmpty()) {
+                for (g in hs.levelA + hs.levelB) {
+                    sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
+                }
+                for (g in hs.levelC + hs.levelD) {
+                    sigCD.getOrPut(g) { mutableSetOf() }.add(hs.house)
+                }
+            } else {
+                for (g in hs.levelC + hs.levelD) {
+                    sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
+                }
             }
         }
+        val nodeAgents = listOf(Graha.RAHU, Graha.KETU)
+            .associateWith { chart.planet(it).starLord }
+        val nodeSigAB = nodeAgents.mapValues { (_, agent) -> sigAB[agent].orEmpty().toSet() }
+        val nodeSigCD = nodeAgents.mapValues { (_, agent) -> sigCD[agent].orEmpty().toSet() }
+        for ((node, houses) in nodeSigAB) sigAB.getOrPut(node) { mutableSetOf() }.addAll(houses)
+        for ((node, houses) in nodeSigCD) sigCD.getOrPut(node) { mutableSetOf() }.addAll(houses)
         val birth = chart.input.localDateTime.atZone(chart.input.zoneId).toInstant()
         val matches = events.map { event ->
             val deciding = decidingHouseFor(event.kindKey)
@@ -667,6 +706,7 @@ object BtrEngine {
                 transitMoonLon = siderealLonAt(Graha.MOON, transitInstant),
                 csl = csl,
                 cslStarLord = cslStarLord,
+                cslSubLord = chart.planet(csl).subLord,
                 ssl = ssl
             )
             val triggered = breakdown.total >= MATCH_THRESHOLD && !breakdown.mismatch

@@ -213,19 +213,35 @@ object PanchangamEngine {
      * Hora lord at [at]. Horas are twelfths of the day segment by day and
      * of the night segment by night; the first hora of the day belongs to
      * the weekday lord and the Chaldean cycle Sun, Venus, Mercury, Moon,
-     * Saturn, Jupiter, Mars repeats without break.
+     * Saturn, Jupiter, Mars repeats without break. An [at] before
+     * sunrise belongs to the PREVIOUS Vedic weekday's night segment
+     * (owner 0.8.13).
      */
     fun horaLordAt(sunrise: Instant, sunset: Instant, nextSunrise: Instant, at: Instant, weekdayAtSunrise: DayOfWeek): Graha {
-        val startIdx = HORA_CYCLE.indexOf(weekdayLord(weekdayAtSunrise))
-        val count: Int = if (!at.isBefore(sunset)) {
-            val nightMs = (nextSunrise.toEpochMilli() - sunset.toEpochMilli()).coerceAtLeast(1L)
-            val elapsed = (at.toEpochMilli() - sunset.toEpochMilli()).coerceAtLeast(0L)
-            12 + floor(elapsed.toDouble() / nightMs * 12.0).toInt()
-        } else {
-            val dayMs = (sunset.toEpochMilli() - sunrise.toEpochMilli()).coerceAtLeast(1L)
-            val elapsed = (at.toEpochMilli() - sunrise.toEpochMilli()).coerceAtLeast(0L)
-            floor(elapsed.toDouble() / dayMs * 12.0).toInt()
+        // Pre-sunrise (owner 0.8.13): [at] still belongs to the PREVIOUS
+        // Vedic day's night segment [prevSunset, sunrise), approximated
+        // as today's sunset shifted back 24 h; night horas 13+ are
+        // counted from the previous weekday's lord.
+        val (startWeekday, count) = when {
+            at.isBefore(sunrise) -> {
+                val prevSunset = sunset.minusSeconds(86400L)
+                val nightMs = (sunrise.toEpochMilli() - prevSunset.toEpochMilli()).coerceAtLeast(1L)
+                val elapsed = (at.toEpochMilli() - prevSunset.toEpochMilli()).coerceAtLeast(0L)
+                weekdayAtSunrise.minus(1) to
+                    (12 + floor(elapsed.toDouble() / nightMs * 12.0).toInt().coerceIn(0, 11))
+            }
+            !at.isBefore(sunset) -> {
+                val nightMs = (nextSunrise.toEpochMilli() - sunset.toEpochMilli()).coerceAtLeast(1L)
+                val elapsed = (at.toEpochMilli() - sunset.toEpochMilli()).coerceAtLeast(0L)
+                weekdayAtSunrise to 12 + floor(elapsed.toDouble() / nightMs * 12.0).toInt()
+            }
+            else -> {
+                val dayMs = (sunset.toEpochMilli() - sunrise.toEpochMilli()).coerceAtLeast(1L)
+                val elapsed = (at.toEpochMilli() - sunrise.toEpochMilli()).coerceAtLeast(0L)
+                weekdayAtSunrise to floor(elapsed.toDouble() / dayMs * 12.0).toInt()
+            }
         }
+        val startIdx = HORA_CYCLE.indexOf(weekdayLord(startWeekday))
         return HORA_CYCLE[((startIdx + count) % 7 + 7) % 7]
     }
 
