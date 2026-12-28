@@ -1,9 +1,9 @@
 {
-  "version": "0.32",
-  "apkUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.32/Tamilan-Store-v0.32.apk",
-  "size": 27708397,
-  "sha256": "2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850",
-  "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.32",
-  "whatsNewEn": "Checks free space for the download and verification copy. Clears abandoned transfer files older than seven days.",
-  "whatsNewTa": "பதிவிறக்கும் முன் சேமிப்பிடத்தைச் சரிபார்க்கும். ஏழு நாட்களுக்கு மேற்பட்ட கைவிடப்பட்ட தற்காலிகக் கோப்புகள் நீக்கப்படும்."
+  "version": "0.33",
+  "apkUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.33/Tamilan-Store-v0.33.apk",
+  "size": 1385111,
+  "sha256": "3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b",
+  "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33",
+  "whatsNewEn": "Store 0.33: live catalog adoption with ETag caching, categories and offline badges, what's-new notes, screenshot galleries now load as lightweight WebP from the website, metered-download confirmation over 50 MB, and in-Store self-update to the newest Store.",
+  "whatsNewTa": "Store 0.33: ETag-எதிரொலி நேரலை நூலகம், வகைகள், ஆஃப்லைன் குறியீடுகள், புதிய செய்திகள், இணையதள WebP படக்காட்சிகள், 50 MB-க்கு மேல் மொபைல் டேட்டா உறுதி, மற்றும் Store-உள்ளேயே புதுப்பிப்பு."
 }

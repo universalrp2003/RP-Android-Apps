@@ -58,7 +58,7 @@ jobs:
               # Retention rule: the current APK of every app. Historical releases are
               # byte-checked at GitHub instead of duplicated in the Pages artifact.
               ("live-guard-v3.21", "CleanSweep-v3.21.apk", 14922211, "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf"),
-              ("tamilan-store-v0.32", "Tamilan-Store-v0.32.apk", 27708397, "2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850"),
+              ("tamilan-store-v0.33", "Tamilan-Store-v0.33.apk", 1385111, "3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
               ("phone-to-phone-v1.3.6", "Phone-to-Phone-v1.3.6.apk", 113115827, "0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b"),
               ("sms-guard-v1.1.27", "SMS-Guard-v1.1.27.apk", 12788209, "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac"),
@@ -117,7 +117,7 @@ jobs:
           test -s site/apks/RP-Astrology-v0.8.14.apk
           test -s site/apks/Animal-Sounds-v0.23.apk
           test -s site/apks/Weekly-Money-v1.7.apk
-          test -s site/apks/Tamilan-Store-v0.32.apk
+          test -s site/apks/Tamilan-Store-v0.33.apk
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Phone-to-Phone-v1.3.6.apk
           test -s site/apks/SMS-Guard-v1.1.27.apk
