@@ -62,6 +62,41 @@ class SelfUpdateCheckTest {
         assertEquals(100, SelfUpdateCheck.PAGE_SIZE)
         assertTrue(SelfUpdateCheck.MAX_RELEASE_PAGES in 1..10)
     }
+    private fun latestJson(
+        version: String = "0.33",
+        apkUrl: String = "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v$version/Tamilan-Store-v$version.apk",
+        size: Long = 3_000_000,
+        sha256: String = "a".repeat(64),
+        releaseUrl: String = "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v$version"
+    ) = JSONObject().put("version", version).put("apkUrl", apkUrl).put("size", size)
+        .put("sha256", sha256).put("releaseUrl", releaseUrl)
+        .put("whatsNewEn", "Smaller Store.").put("whatsNewTa", "சிறிய அங்காடி.").toString()
+
+    @Test fun staticLatestJsonParsesWhenEveryPinMatches() {
+        val release = checkNotNull(SelfUpdateCheck.parseLatestJson(latestJson()))
+        assertEquals("0.33", release.version)
+        assertTrue(release.downloadable)
+        assertEquals(3_000_000L, release.size)
+        assertEquals("Smaller Store.", release.whatsNewEn)
+    }
+
+    @Test fun staticLatestJsonRefusesAnythingOffPin() {
+        for (bad in listOf(
+            latestJson(apkUrl = "https://evil.example/Tamilan-Store-v0.33.apk"),
+            latestJson(apkUrl = "http://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.33/Tamilan-Store-v0.33.apk"),
+            latestJson(apkUrl = "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.32/Tamilan-Store-v0.33.apk"),
+            latestJson(releaseUrl = "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.32"),
+            latestJson(sha256 = "A".repeat(64)),
+            latestJson(sha256 = "a".repeat(63)),
+            latestJson(size = 0),
+            latestJson(size = 200_000_001),
+            latestJson(version = "0.33-rc1"),
+            "{not json"
+        )) {
+            assertNull(SelfUpdateCheck.parseLatestJson(bad))
+        }
+    }
+
     @Test fun stableReleaseSupersedesItsRcButNotItselfOrANewerInstall() {
         assertTrue(SelfUpdateCheck.isNewerRelease("0.9-rc1", "0.9"))
         assertTrue(SelfUpdateCheck.isNewerRelease("0.9.0-rc2", "0.9"))

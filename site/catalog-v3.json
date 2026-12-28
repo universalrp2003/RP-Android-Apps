@@ -11,7 +11,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.27/SMS-Guard-v1.1.27.apk",
       "size": 12788209,
       "sha256": "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.27"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.27",
+      "category": "privacy",
+      "offlineOnly": true,
+      "whatsNewEn": "SMS filtering and blocking stay on this phone; no message content leaves the device.",
+      "whatsNewTa": "குறுஞ்செய்தி வடிப்பான் மற்றும் தடுப்பு கைபேசியிலேயே இருக்கும்; செய்தி உள்ளடக்கம் வெளியே செல்லாது."
     },
     {
       "id": "liveguard",
@@ -22,7 +26,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk",
       "size": 14922211,
       "sha256": "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.21"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.21",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "Strong gusts and extreme rainfall now show a severe weather forecast rather than claiming a cyclone. The widget shows a cyclone's reported wind range and movement direction when…",
+      "whatsNewTa": "பலத்த காற்று அல்லது அதி கனமழைக்கு இனி புயல் என்று காட்டாமல் கடும் வானிலை முன்னறிவிப்பைக் காட்டும். உறுதிப்படுத்தப்பட்ட புயல் அறிக்கையில் இருந்தால் காற்றின் வேக வரம்பும் நகரும்…"
     },
     {
       "id": "radio",
@@ -33,7 +41,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.34/Ramesh-Radio-v1.34.apk",
       "size": 15248932,
       "sha256": "1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.34"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.34",
+      "category": "audio",
+      "offlineOnly": false,
+      "whatsNewEn": "Weather alert settings are accessible again under Settings & more. You can turn alerts off or on and manage saved places; the previous settings and places are retained. When…",
+      "whatsNewTa": "அமைப்புகள் மற்றும் மேலும் பகுதியில் வானிலை எச்சரிக்கை அமைப்புகள் மீண்டும் கிடைக்கும். எச்சரிக்கைகளை இயக்கலாம் அல்லது நிறுத்தலாம்; சேமித்த ஊர்களை நிர்வகிக்கலாம். முந்தைய…"
     },
     {
       "id": "pulseeq",
@@ -44,7 +56,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.14/PulseEQ-v1.14.apk",
       "size": 12231329,
       "sha256": "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.14"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.14",
+      "category": "audio",
+      "offlineOnly": true,
+      "whatsNewEn": "LED spectrum removed, your own saved curves, and the strong and weak ranges of a song",
+      "whatsNewTa": "LED ஒளிக் காட்சி நீக்கப்பட்டது: நகரும் ஒளிக் காட்சி, அதை இயக்கும்/நிறுத்தும் பொத்தான், இரண்டு ஒளிர்வு அமைப்புகள் ஆகியவை பட்டைகள், பிளேயர், அமைப்புகள் பக்கங்களிலிருந்து…"
     },
     {
       "id": "vocalremover",
@@ -55,7 +71,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-vocal-remover-studio-v0.1.16/RP-Vocal-Remover-Studio-v0.1.16.apk",
       "size": 65163821,
       "sha256": "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16",
+      "category": "audio",
+      "offlineOnly": true,
+      "whatsNewEn": "Remove vocals from a song on this phone and keep only the music.",
+      "whatsNewTa": "பாடலிலிருந்து குரலை நீக்கி இசையை மட்டும் கைபேசியிலேயே வைத்திருக்கலாம்."
     },
     {
       "id": "oorarivippu",
@@ -66,7 +86,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/oor-arivippu-v1.1.26/Oor-Arivippu-v1.1.26.apk",
       "size": 12941104,
       "sha256": "96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.26"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.26",
+      "category": "audio",
+      "offlineOnly": true,
+      "whatsNewEn": "A ball-style magnetic compass responds to the phone's rotation and tilt, with north and lower-scale markings. The existing destination direction uses the location and magnetic…",
+      "whatsNewTa": "கைபேசியைத் திருப்பும்போதும் சாய்க்கும்போதும் பந்து வடிவத் திசைகாட்டி அசையும். திசையைப் பார்க்க கைபேசியைத் தட்டையாகப் பிடிக்கவும். தேவைப்பட்டால் கைபேசியை எட்டு வடிவில் அசைத்துச்…"
     },
     {
       "id": "secretmessage",
@@ -77,7 +101,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk",
       "size": 78801832,
       "sha256": "5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0",
+      "category": "privacy",
+      "offlineOnly": true,
+      "whatsNewEn": "Secret messages stay on this phone, protected by their own key.",
+      "whatsNewTa": "இரகசிய செய்திகள் இந்தக் கைபேசியிலேயே, அதன் சொந்தத் திறவியால் பாதுகாக்கப்படும்."
     },
     {
       "id": "voicenotes",
@@ -88,7 +116,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.4/Voice-Notes-v1.3.4.apk",
       "size": 13135195,
       "sha256": "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "Long notes no longer use the short-alert 4.2-second synthesis budget split between voices. Notes are split into at most 300-character clips, each with one 45-second total deadline…",
+      "whatsNewTa": "நீண்ட குறிப்புகளுக்கு குறுகிய அறிவிப்பின் 4.2 நொடி கால வரம்பு இனி பயன்படுத்தப்படாது. ஒவ்வொரு அதிகபட்ச 300 எழுத்துத் துண்டுக்கும் மொத்தம் 45 நொடிகள்; அதே மொழியில் தனித்த உயர்தரக்…"
     },
     {
       "id": "vasanthi",
@@ -99,7 +131,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/vasanthi-ai-v1.1.6/Vasanthi-AI-v1.1.6.apk",
       "size": 45794346,
       "sha256": "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6",
+      "category": "daily",
+      "offlineOnly": false,
+      "whatsNewEn": "Sound recognition: more names, clearer at a glance",
+      "whatsNewTa": "ஒலி அடையாளம்: மேலும் பெயர்கள், பார்த்தவுடன் தெளிவாகத் தெரியும்."
     },
     {
       "id": "launcher",
@@ -110,7 +146,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/elderly-launcher-v1.8/Elderly-Launcher-v1.8.apk",
       "size": 11538139,
       "sha256": "6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8",
+      "category": "seniors",
+      "offlineOnly": true,
+      "whatsNewEn": "Favourite contacts use aligned buttons and remove controls, including wrapped names. Large text uses a single column.",
+      "whatsNewTa": "விருப்பத் தொடர்புகளின் பெயர் நீளமாக இருந்தாலும் அழைப்பு மற்றும் நீக்கு பொத்தான்கள் சீராக இருக்கும். பெரிய எழுத்தில் ஒரு நெடுவரிசையாகக் காட்டும்."
     },
     {
       "id": "dailyvault",
@@ -121,7 +161,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.5/DailyVault-v0.5.apk",
       "size": 11712552,
       "sha256": "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "New home screen, clearer expense/note choice, search, monthly spend by category, date/time pickers and a separate backup section.",
+      "whatsNewTa": "புதிய முகப்பு, தெளிவான செலவு/குறிப்பு தேர்வு, தேடல், வகை வாரியான மாதச் செலவு, தேதி/நேரத் தேர்வுகள் மற்றும் தனி காப்புப் பகுதி. தமிழ்/ஆங்கிலம் மற்றும் போனின் ஒளி/இருள் தோற்றம்…"
     },
     {
       "id": "tvguard",
@@ -132,7 +176,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.12/Android-TV-Guard-v1.5.12.apk",
       "size": 12086119,
       "sha256": "929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12",
+      "category": "privacy",
+      "offlineOnly": true,
+      "whatsNewEn": "This is the same APK file that was tested, not a rebuild. It installs over 1.5.10 without uninstalling; favourites, hidden apps and settings are kept.",
+      "whatsNewTa": "சோதிக்கப்பட்ட அதே APK கோப்புதான் இது; மறுபடி உருவாக்கப்படவில்லை. 1.5.10-இன் மேல் நேரடியாக நிறுவலாம்; பிடித்தவை, மறைத்த செயலிகள், அமைப்புகள் அப்படியே இருக்கும்."
     },
     {
       "id": "appdisabler",
@@ -143,7 +191,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.5.6/System-App-Disabler-v0.5.6.apk",
       "size": 9011472,
       "sha256": "7129bd2b7d65f5ac3e625836e69bbcc629a89e133fc4193a6f473cf9540f3910",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "App rows can now show observed running-process state, including package subprocesses. When Android does not expose a reliable suspension state, the app reports it as unknown…",
+      "whatsNewTa": "செயலியின் வரிசையில் Android கண்டறிந்த இயங்கும் செயல்முறை நிலை காட்டப்படலாம். இடைநிறுத்த நிலையை உறுதியாக அறிய முடியாவிட்டால், தவறான எண்ணையோ உறுதியையோ காட்டாமல் தெரியவில்லை என்று…"
     },
     {
       "id": "weeklymoney",
@@ -154,7 +206,11 @@
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.7/Weekly-Money-v1.7.apk",
       "size": 7499595,
       "sha256": "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7"
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "After saving a collection, the book stays on the page you were viewing instead of jumping to the last page.",
+      "whatsNewTa": "ஒரு வசூலைச் சேமித்த பிறகு புத்தகம் தானாகக் கடைசிப் பக்கத்திற்குத் தாவாது; பார்த்துக்கொண்டிருந்த பக்கத்திலேயே இருக்கும்."
     }
   ]
 }

@@ -139,9 +139,12 @@ jobs:
           import os, pathlib
           path = pathlib.Path(os.environ['LOG_PATH'])
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          markers = ('e:', 'Execution failed for task', 'FAILURE: Build failed', ' FAILED', 'error:')
-          selected = [line for line in lines if any(marker in line for marker in markers)]
-          if not selected:
+          markers = ('e: file', 'Execution failed for task', 'FAILURE: Build failed', ' FAILED', 'error:', 'AssertionError', 'expected:', 'but was')
+          hits = [i for i, line in enumerate(lines) if any(marker in line for marker in markers)]
+          if hits:
+              keep = sorted({j for i in hits for j in range(max(0, i - 2), min(len(lines), i + 6))})
+              selected = [lines[i] for i in keep]
+          else:
               selected = lines[-30:]
           for line in selected[-40:]:
               text = line[-800:]

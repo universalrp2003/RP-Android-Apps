@@ -5,17 +5,96 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
-/** Read-only public release discovery, not an automatic APK installer or a remotely trusted catalog. */
+/**
+ * Read-only public release discovery, not an automatic APK installer or a remotely trusted catalog.
+ *
+ * Primary source is the tiny static `store-latest.json` on the official website: one small request
+ * with no rate limit. The GitHub releases API scan is only a fallback — unauthenticated API calls
+ * share a 60/hour budget per IP (a whole carrier NAT can exhaust it), and the scan hard-fails once
+ * a repo passes its bounded pagination. When the static file validates, its pinned size and
+ * SHA-256 let the Store download and verify the update itself; the API fallback carries only the
+ * release-page URL, so the banner opens that page instead.
+ */
 object SelfUpdateCheck {
     const val RELEASES = "https://github.com/universalrp2003/RP-Android-Apps/releases?q=tamilan-store"
+    const val LATEST_JSON = Catalog.WEBSITE + "store-latest.json"
     private const val API = "https://api.github.com/repos/universalrp2003/RP-Android-Apps/releases"
     internal const val PAGE_SIZE = 100
     internal const val MAX_RELEASE_PAGES = 5
 
-    suspend fun latestRelease(): Pair<String, String>? = withContext(Dispatchers.IO) {
+    /** A validated store self-release. [apkUrl] is "" (with size 0 and an empty hash) when only
+     *  the API fallback answered, meaning there is nothing store-verified to download. */
+    data class SelfRelease(val version: String, val apkUrl: String, val size: Long,
+        val sha256: String, val releaseUrl: String,
+        val whatsNewEn: String = "", val whatsNewTa: String = "") {
+        val downloadable: Boolean get() = apkUrl.isNotBlank() && sha256.matches(Regex("[a-f0-9]{64}"))
+    }
+
+    suspend fun latestRelease(): SelfRelease? {
+        fetchLatestJson()?.let { return it }
+        return latestFromApi()
+    }
+
+    private suspend fun fetchLatestJson(): SelfRelease? = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        val connection = URL(LATEST_JSON).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        connection.instanceFollowRedirects = false
+        connection.useCaches = false
+        try {
+            if (connection.responseCode != 200) return@withContext null
+            val bytes = connection.inputStream.use { it.readBytesLimited(64 * 1024) }
+            parseLatestJson(String(bytes, Charsets.UTF_8))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /**
+     * Strict structural validation, mirroring the catalog rules for this one release: the APK URL
+     * must be exactly the official `Tamilan-Store-v<version>.apk` download under the same tag the
+     * release page names, with a bounded size and a lowercase hex SHA-256. Anything else is treated
+     * as "no static answer" and the caller falls back — never partially trusted.
+     */
+    internal fun parseLatestJson(text: String): SelfRelease? = try {
+        val root = JSONObject(text)
+        val version = root.getString("version")
+        require(versionParts(version) != null)
+        val release = SelfRelease(
+            version = version,
+            apkUrl = root.getString("apkUrl"),
+            size = root.getLong("size"),
+            sha256 = root.getString("sha256"),
+            releaseUrl = root.getString("releaseUrl"),
+            whatsNewEn = if (root.has("whatsNewEn")) root.getString("whatsNewEn") else "",
+            whatsNewTa = if (root.has("whatsNewTa")) root.getString("whatsNewTa") else "")
+        val uri = URI(release.apkUrl)
+        require(uri.scheme == "https" && uri.host == "github.com" && uri.port == -1 &&
+            uri.rawUserInfo == null && uri.rawQuery == null && uri.fragment == null)
+        require(uri.path == "/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v$version/Tamilan-Store-v$version.apk")
+        require(release.sha256.matches(Regex("[a-f0-9]{64}")))
+        require(release.size in 1..200_000_000L)
+        val page = URI(release.releaseUrl)
+        require(page.scheme == "https" && page.host == "github.com" && page.port == -1 &&
+            page.rawUserInfo == null && page.rawQuery == null && page.rawFragment == null)
+        require(page.path == "/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v$version")
+        require(release.whatsNewEn.length <= 400 && release.whatsNewTa.length <= 400)
+        release
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun latestFromApi(): SelfRelease? = withContext(Dispatchers.IO) {
         val candidates = mutableListOf<Pair<String, String>>()
         for (page in 1..MAX_RELEASE_PAGES) {
             currentCoroutineContext().ensureActive()
@@ -32,7 +111,11 @@ object SelfUpdateCheck {
                 connection.disconnect()
             }
             candidates += releases.parseStoreCandidates()
-            if (releases.length() < PAGE_SIZE) return@withContext newest(candidates)
+            if (releases.length() < PAGE_SIZE) {
+                return@withContext newest(candidates)?.let { (version, url) ->
+                    SelfRelease(version, "", 0L, "", url)
+                }
+            }
         }
         // Do not silently return a possibly stale version if a future repo exceeds our bounded scan.
         error("Release pagination limit reached")

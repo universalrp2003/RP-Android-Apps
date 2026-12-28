@@ -11,7 +11,7 @@ class LiveCatalogTest {
         val root = JSONObject(raw()); edit(root.getJSONArray("apps").getJSONObject(0)); return root.toString()
     }
     @Test fun acceptsUnchangedSnapshot() {
-        assertEquals(Catalog.EXPECTED_APPS, LiveCatalog.validate(raw(), Catalog.parse(raw())).size)
+        assertEquals(Catalog.BUNDLED_APPS, LiveCatalog.validate(raw(), Catalog.parse(raw())).size)
     }
     /** A feed regenerated before this build shipped still lists 13 apps; it must not be rejected. */
     @Test fun acceptsShorterFeedAndKeepsTheAppsThisBuildShips() {
@@ -22,7 +22,7 @@ class LiveCatalogTest {
         kept.forEach { shortList.put(apps.getJSONObject(it)) }
         root.put("apps", shortList)
         val merged = LiveCatalog.validate(root.toString(), Catalog.parse(raw()))
-        assertEquals(Catalog.EXPECTED_APPS, merged.size)
+        assertEquals(Catalog.BUNDLED_APPS, merged.size)
         assertTrue(merged.any { it.id == "appdisabler" })
     }
     @Test fun notificationCatalogUsesNewerValidatedFeedAndFallsBackOnFailure() {
@@ -47,16 +47,33 @@ class LiveCatalogTest {
         }
     }
 
-    @Test fun rejectsUnknownOrRolledBackFeed() {
+    /** Store 0.33: a brand-new verified app in the feed is adopted without a Store update, but
+     *  adoption never widens the rules — a malformed entry is still refused outright. */
+    @Test fun adoptsNewVerifiedAppFromFeedAndRefusesMalformedOnes() {
         val baseline = Catalog.parse(raw())
-        val unknown = JSONObject(raw())
-        val extra = JSONObject().put("id", "intruder").put("name", "x").put("tamilName", "x")
-            .put("packageName", "com.attacker.intruder").put("version", "1.0")
-            .put("url", "https://github.com/universalrp2003/RP-Android-Apps/releases/download/x-v1.0/x-v1.0.apk")
+        fun feedWith(extra: JSONObject): String {
+            val root = JSONObject(raw())
+            root.getJSONArray("apps").put(extra)
+            return root.toString()
+        }
+        val good = JSONObject().put("id", "brandnewapp").put("name", "Brand New").put("tamilName", "புதியது")
+            .put("packageName", "com.universalrp.brandnewapp").put("version", "1.0")
+            .put("url", "https://github.com/universalrp2003/RP-Android-Apps/releases/download/brand-new-v1.0/Brand-New-v1.0.apk")
             .put("size", 1).put("sha256", "a".repeat(64))
-            .put("releaseUrl", "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/x-v1.0")
-        unknown.getJSONArray("apps").put(extra)
-        try { LiveCatalog.validate(unknown.toString(), baseline); fail("unknown app accepted") }
+            .put("releaseUrl", "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/brand-new-v1.0")
+            .put("category", "daily").put("offlineOnly", true)
+        val merged = LiveCatalog.validate(feedWith(good), baseline)
+        assertEquals(baseline.size + 1, merged.size)
+        assertEquals("brandnewapp", merged.last().id)
+        assertEquals(baseline.map { it.id }, merged.dropLast(1).map { it.id })
+        assertEquals("daily", merged.last().category)
+        // A foreign download host on the new entry refuses the whole feed, exactly as before.
+        val evil = JSONObject(good.toString()).put("url", "https://evil.example/Brand-New-v1.0.apk")
+        try { LiveCatalog.validate(feedWith(evil), baseline); fail("malformed new app accepted") }
+        catch (_: IllegalArgumentException) { }
+        // A new id can never smuggle a package change for a known app.
+        val renamed = JSONObject(good.toString()).put("id", "smsguard")
+        try { LiveCatalog.validate(feedWith(renamed), baseline); fail("package change smuggled as a new app") }
         catch (_: IllegalArgumentException) { }
     }
     @Test fun rejectsIdentityRollbackAndSameVersionMutation() {

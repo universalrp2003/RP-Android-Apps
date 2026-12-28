@@ -33,9 +33,15 @@ assert adb('shell','getprop','ro.kernel.qemu').strip()=='1'
 apk=Path(sys.argv[1]);previous=Path(sys.argv[2]);digest=hashlib.sha256(apk.read_bytes()).hexdigest()
 with zipfile.ZipFile(apk) as z:
     index=json.loads(z.read('assets/screenshots/index.json'))
-    assert len(index)==14 and len(index['dailyvault'])==7 and len(index['smsguard'])==6 and len(index['appdisabler'])==4
-    for files in index.values():
-        for f in files:assert len(z.read('assets/screenshots/'+f))>1000
+    assert len(index)==24 and len(index['dailyvault'])==7 and len(index['smsguard'])==6 and len(index['appdisabler'])==4
+    # Store 0.33+: the APK ships the index only; pictures are hosted WebP the app fetches lazily
+    # (the emulator waits below poll long enough for that first fetch when online).
+    bundled=sorted(n.removeprefix('assets/screenshots/') for n in z.namelist() if n.startswith('assets/screenshots/'))
+    assert bundled==['index.json'], bundled
+for files in index.values():
+    for f in files:
+        hosted=Path('site/screenshots')/f
+        assert f.endswith('.webp') and hosted.is_file() and hosted.stat().st_size>1000, f
 adb('install',str(previous));launch();click('English')
 wait(lambda ns:has(ns,'Search'),'old English UI');adb('shell','am','force-stop',PKG)
 adb('install','-r',str(apk));launch()

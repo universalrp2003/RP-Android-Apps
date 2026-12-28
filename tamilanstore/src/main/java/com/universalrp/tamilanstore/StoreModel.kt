@@ -23,6 +23,11 @@ data class Transfer(val appId: String = "", val bytes: Long = 0, val busy: Boole
     val verified: Boolean = false, val failed: Boolean = false,
     val failure: TransferFailure? = null)
 
+/** Store self-update transfer, kept apart from the catalog transfer so the two can never share
+ *  a DownloadManager request, a file, or a half-applied catalog entry. */
+data class SelfTransfer(val bytes: Long = 0, val busy: Boolean = false,
+    val verified: Boolean = false, val failed: Boolean = false)
+
 class StoreModel(application: Application) : AndroidViewModel(application) {
     private val bundledText = application.assets.open("catalog.json").bufferedReader().use { it.readText() }
     private val bundled = Catalog.parse(bundledText)
@@ -39,8 +44,13 @@ class StoreModel(application: Application) : AndroidViewModel(application) {
         private set
     private var batchApps = emptyList<StoreApp>()
     private var expectedBatchCode: Long? = null
-    var selfUpdate by mutableStateOf<Pair<String, String>?>(null)
+    var selfUpdate by mutableStateOf<SelfUpdateCheck.SelfRelease?>(null)
         private set
+    var selfTransfer by mutableStateOf(SelfTransfer())
+        private set
+    private var selfJob: Job? = null
+    private var selfDownloadId: Long = -1
+    private val selfDir = File(application.cacheDir, "self-update").apply { mkdirs() }
     var selfCheckUnavailable by mutableStateOf(false)
         private set
     var openingNumber by mutableIntStateOf(0)
@@ -62,7 +72,7 @@ class StoreModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch {
                 try {
                     val release = withTimeout(30_000) { SelfUpdateCheck.latestRelease() }
-                    selfUpdate = release?.takeIf { SelfUpdateCheck.isNewerRelease(ownVersion, it.first) }
+                    selfUpdate = release?.takeIf { SelfUpdateCheck.isNewerRelease(ownVersion, it.version) }
                     selfCheckUnavailable = false
                 } catch (e: CancellationException) {
                     if (e !is TimeoutCancellationException) throw e
@@ -144,7 +154,7 @@ class StoreModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val (text, next) = withContext(Dispatchers.IO) {
-                    val text = LiveCatalog.fetch()
+                    val text = LiveCatalog.fetch(getApplication())
                     text to LiveCatalog.validate(text, apps)
                 }
                 withContext(Dispatchers.IO) {
@@ -296,6 +306,126 @@ class StoreModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+    /** The validated static-feed release shaped as the catalog entry [verify] expects, or null
+     *  when only the API fallback answered (nothing store-verified to download). */
+    fun selfUpdateApp(): StoreApp? = selfUpdate?.takeIf { it.downloadable }?.let { rel ->
+        StoreApp(id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன் அங்காடி",
+            packageName = "com.universalrp.tamilanstore", version = rel.version, url = rel.apkUrl,
+            size = rel.size, sha256 = rel.sha256, releaseUrl = rel.releaseUrl,
+            whatsNewEn = rel.whatsNewEn, whatsNewTa = rel.whatsNewTa)
+    }
+
+    /**
+     * Download the Store's own update through the same gates as any catalog app: pinned size,
+     * SHA-256 and signer are re-checked by [verify] on the private copy before Android's installer
+     * is ever offered the file. Never runs alongside a catalog transfer or batch.
+     */
+    fun startSelfUpdate() {
+        val app = selfUpdateApp() ?: return
+        if (selfTransfer.busy || selfTransfer.verified || selfJob?.isActive == true || _transfer.value.busy || batch.active || refreshing) return
+        selfTransfer = SelfTransfer(busy = true)
+        selfJob = viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    selfDir.listFiles()?.forEach { it.delete() }
+                    val context = getApplication<Application>()
+                    val manager = context.getSystemService(DownloadManager::class.java)
+                        ?: throw TransferVerificationException(TransferFailure.DOWNLOAD)
+                    val name = "Tamilan-Store-${app.version}.apk.transfer"
+                    val request = DownloadManager.Request(android.net.Uri.parse(app.url))
+                        .setTitle("Tamilan Store ${app.version}")
+                        .setDescription("Tamilan Store · user-requested self-update")
+                        .setMimeType("application/octet-stream")
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                        .setAllowedOverMetered(true)
+                        .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
+                    selfDownloadId = manager.enqueue(request)
+                    val ready = File(selfDir, "Tamilan-Store-${app.version}.apk")
+                    val part = File(selfDir, "part.apk")
+                    try {
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val progress = manager.query(DownloadManager.Query().setFilterById(selfDownloadId)).use { cursor ->
+                                check(cursor != null && cursor.moveToFirst()) { "System download no longer exists" }
+                                cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) to
+                                    cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                            }
+                            selfTransfer = SelfTransfer(bytes = progress.second, busy = true)
+                            verifyGate(progress.second <= app.size, TransferFailure.SIZE)
+                            if (progress.first == DownloadManager.STATUS_SUCCESSFUL) break
+                            check(progress.first != DownloadManager.STATUS_FAILED) { "System download failed" }
+                            delay(500)
+                        }
+                        val source = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name)
+                        verifyGate(source.length() == app.size, TransferFailure.SIZE)
+                        val input = runCatching {
+                            android.os.ParcelFileDescriptor.AutoCloseInputStream(manager.openDownloadedFile(selfDownloadId))
+                        }.getOrElse { source.inputStream() }
+                        input.use { stream -> part.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val count = stream.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                verifyGate(total <= app.size, TransferFailure.SIZE)
+                                output.write(buffer, 0, count)
+                            }
+                            verifyGate(total == app.size, TransferFailure.SIZE)
+                        } }
+                        verify(app, part)
+                        currentCoroutineContext().ensureActive()
+                        verifyGate(part.renameTo(ready), TransferFailure.STORAGE)
+                    } finally {
+                        part.delete()
+                        manager.remove(selfDownloadId)
+                        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name).delete()
+                        selfDownloadId = -1
+                    }
+                }
+                // Keep selfUpdate: verifiedSelfUpdateFile() rebuilds the entry from it, and the
+                // banner switches to its Install button. It clears itself on the next launch,
+                // when the installed version is no longer older than the published one.
+                selfTransfer = SelfTransfer(bytes = app.size, verified = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                selfTransfer = SelfTransfer(failed = true)
+            }
+        }
+    }
+
+    fun cancelSelfUpdate() {
+        val previous = selfJob
+        selfJob = viewModelScope.launch {
+            withContext(NonCancellable) {
+                previous?.cancelAndJoin()
+                withContext(Dispatchers.IO) {
+                    val context = getApplication<Application>()
+                    val manager = context.getSystemService(DownloadManager::class.java)
+                    if (selfDownloadId >= 0) manager?.remove(selfDownloadId)
+                    selfDownloadId = -1
+                    selfDir.listFiles()?.forEach { it.delete() }
+                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                        ?.listFiles { f -> f.name.startsWith("Tamilan-Store-") && f.name.endsWith(".transfer") }
+                        ?.forEach { it.delete() }
+                }
+                selfTransfer = SelfTransfer()
+            }
+        }
+    }
+
+    /** Reverify immediately before handing the self-update to Android's installer. */
+    suspend fun verifiedSelfUpdateFile(): File {
+        val app = selfUpdateApp() ?: error("No downloadable self-update")
+        return withContext(Dispatchers.IO) {
+            val file = File(selfDir, "Tamilan-Store-${app.version}.apk")
+            verify(app, file)
+            file
+        }
+    }
+
     // Reverify immediately before passing a read-only URI to Android's installer.
     suspend fun verifiedFile(app: StoreApp): File {
         val (file, code) = withContext(Dispatchers.IO) {

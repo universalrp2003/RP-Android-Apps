@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -112,10 +114,12 @@ class MainActivity : ComponentActivity() {
             var query by rememberSaveable { mutableStateOf("") }
             var showSearch by rememberSaveable { mutableStateOf(false) }
             var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
+            var category by rememberSaveable { mutableStateOf("all") }
             LaunchedEffect(requestedApp) {
                 model.apps.firstOrNull { it.id == requestedApp }?.let { app ->
                     query = app.name
                     selectedFilter = 0
+                    category = "all"
                 }
             }
             var message by remember { mutableStateOf("") }
@@ -146,11 +150,25 @@ class MainActivity : ComponentActivity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                 catch (_: Exception) { message = bi("இணைப்பைத் திறக்க முடியவில்லை", "Cannot open link") }
             }
+            // Large downloads on a metered (mobile-data) connection ask first, with the exact size,
+            // instead of silently spending the user's data. Wi-Fi and small downloads never prompt.
+            var pendingMetered by remember { mutableStateOf<Pair<Long, () -> Unit>?>(null) }
+            fun onMeteredConnection(): Boolean {
+                val manager = getSystemService(ConnectivityManager::class.java) ?: return false
+                val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+                // The public SDK exposes only NET_CAPABILITY_NOT_METERED; a network that is not
+                // explicitly unmetered (mobile data) counts as metered for the warning.
+                return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            }
+            fun guardedDownload(bytes: Long, action: () -> Unit) {
+                if (bytes > 50_000_000L && onMeteredConnection()) pendingMetered = bytes to action else action()
+            }
             LaunchedEffect(model.checkRevision, foreground) {
                 if (!foreground || model.checkRevision == 0 || model.batch.active) return@LaunchedEffect
                 val notice = listOfNotNull(
                     if (updateCount > 0) bi("$updateCount செயலிப் புதுப்பிப்புகள்", "$updateCount app updates") else null,
-                    model.selfUpdate?.let { bi("அங்காடி ${it.first}", "Store ${it.first}") }
+                    model.selfUpdate?.let { bi("அங்காடி ${it.version}", "Store ${it.version}") }
                 ).joinToString(" · ")
                 val key = "${model.openingNumber}:$notice"
                 if (notice.isNotBlank() && key != noticed) {
@@ -189,10 +207,23 @@ class MainActivity : ComponentActivity() {
                         text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(bi("${"%.1f".format(plan.sumOf { it.size } / 1_000_000.0)} MB பதிவிறக்கம்; மொபைல் டேட்டாவும் பயன்படுத்தப்படலாம். ஒவ்வொன்றாகப் பதிவிறக்கி சரிபார்த்து Android ஒப்புதல் கேட்கும். ரத்து / தோல்வியில் நிறுத்தப்படும். அங்காடிப் புதுப்பிப்பு இதில் இல்லை.",
                                 "${"%.1f".format(plan.sumOf { it.size } / 1_000_000.0)} MB; mobile data may be used. Downloads and verifies one app at a time, then asks for Android confirmation. Cancellation or failure pauses the queue. Store self-update is separate."))
-                            plan.forEach { Text("${if (tamil) it.tamilName else it.name} → ${it.version}", style = MaterialTheme.typography.bodySmall) }
+                            plan.forEach { app ->
+                                Column {
+                                    Text("${if (tamil) app.tamilName else app.name} → ${app.version}", style = MaterialTheme.typography.bodySmall)
+                                    val noted = if (tamil) app.whatsNewTa else app.whatsNewEn
+                                    if (noted.isNotBlank()) Text(bi("புதியது: ", "What's new: ") + noted, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                         } },
-                        confirmButton = { TextButton(onClick = { updatePlan = null; message = ""; model.startBatch(plan) }) { Text(bi("தொடங்கு", "Start updates")) } },
+                        confirmButton = { TextButton(onClick = { val chosen = plan; updatePlan = null; message = ""; guardedDownload(chosen.sumOf { it.size }) { model.startBatch(chosen) } }) { Text(bi("தொடங்கு", "Start updates")) } },
                         dismissButton = { TextButton(onClick = { updatePlan = null }) { Text(bi("வேண்டாம்", "Not now")) } })
+                }
+                pendingMetered?.let { (bytes, action) ->
+                    AlertDialog(onDismissRequest = { pendingMetered = null },
+                        title = { Text(bi("மொபைல் டேட்டாவில் பதிவிறக்கவா?", "Download over mobile data?")) },
+                        text = { Text(bi("இந்தப் பதிவிறக்கம் ${"%.1f".format(bytes / 1_000_000.0)} MB. இணைப்பு மொபைல் டேட்டாவாகத் தெரிகிறது; Wi-Fi-யில் செய்தால் டேட்டா செலவாகாது.", "This download is ${"%.1f".format(bytes / 1_000_000.0)} MB and the connection looks like mobile data. On Wi-Fi it would cost no data.")) },
+                        confirmButton = { TextButton(onClick = { pendingMetered = null; action() }) { Text(bi("மொபைல் டேட்டாவில் பதிவிறக்கு", "Download on mobile data")) } },
+                        dismissButton = { TextButton(onClick = { pendingMetered = null }) { Text(bi("வேண்டாம்", "Not now")) } })
                 }
                 if (showSearch) {
                     AlertDialog(
@@ -262,7 +293,47 @@ class MainActivity : ComponentActivity() {
                             Text(bi("இணையச் சரிபார்ப்பு முழுமையில்லை · சேமித்த பட்டியல் கிடைக்கிறது", "Online check incomplete · showing saved versions, not a confirmed current catalog"), style = MaterialTheme.typography.labelSmall)
                         }
                         model.selfUpdate?.let { release -> item {
-                            TextButton(onClick = { open(release.second) }) { Text(bi("அங்காடி ${release.first} உள்ளது · வெளியீட்டைப் பார்", "Store ${release.first} available · View release")) }
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(bi("அங்காடி ${release.version} உள்ளது", "Store ${release.version} available"), style = MaterialTheme.typography.titleSmall)
+                                    val noted = if (tamil) release.whatsNewTa else release.whatsNewEn
+                                    if (noted.isNotBlank()) Text(noted, style = MaterialTheme.typography.bodySmall)
+                                    if (model.selfUpdateApp() != null) {
+                                        val st = model.selfTransfer
+                                        if (st.busy) {
+                                            LinearProgressIndicator(progress = { (st.bytes.toFloat() / release.size).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                                            Text("${st.bytes / 1024} / ${release.size / 1024} KB", style = MaterialTheme.typography.labelSmall)
+                                            TextButton(onClick = { model.cancelSelfUpdate() }) { Text(bi("ரத்து செய்", "Cancel")) }
+                                        } else if (st.verified) {
+                                            Text(bi("புதிய அங்காடி சரிபார்க்கப்பட்டது. Android உறுதிப்படுத்தலைத் திறக்க நிறுவு அழுத்தவும்.", "New Store verified. Tap Install to open Android's confirmation."), style = MaterialTheme.typography.bodySmall)
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    try {
+                                                        val file = model.verifiedSelfUpdateFile()
+                                                        if (!foreground) return@launch
+                                                        if (!packageManager.canRequestPackageInstalls()) {
+                                                            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                                                            message = bi("அனுமதித்தால் திரும்பி வந்து நிறுவு அழுத்தவும். பாதுகாப்புச் சோதனையை அணைக்க வேண்டாம்.", "If you allow this source, return and tap Install. Never disable Play Protect.")
+                                                        } else {
+                                                            startActivity(InstallerHandoff.intent(this@MainActivity, file))
+                                                        }
+                                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                                    catch (_: Exception) { message = bi("நிறுவலைத் திறக்க முடியவில்லை. மீண்டும் பதிவிறக்கி முயலவும்.", "Cannot start installation. Download again and retry.") }
+                                                }
+                                            }) { Text(bi("நிறுவு", "Install")) }
+                                        } else {
+                                            if (st.failed) Text(bi("பதிவிறக்கம் முடியவில்லை. மீண்டும் முயலவும்.", "Download did not finish. Try again."), style = MaterialTheme.typography.bodySmall)
+                                            Text("${"%.1f".format(release.size / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall)
+                                            Button(onClick = { guardedDownload(release.size) { model.startSelfUpdate() } }) {
+                                                Text(bi(if (st.failed) "மீண்டும் பதிவிறக்கு" else "அங்காடியைப் புதுப்பி", if (st.failed) "Retry download" else "Update Store"))
+                                            }
+                                        }
+                                        TextButton(onClick = { open(release.releaseUrl) }) { Text(bi("வெளியீட்டைப் பார்", "View release")) }
+                                    } else {
+                                        TextButton(onClick = { open(release.releaseUrl) }) { Text(bi("வெளியீட்டைப் பார்", "View release")) }
+                                    }
+                                }
+                            }
                         } }
                         if (model.batch.stage != BatchStage.IDLE) item {
                             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173C40))) {
@@ -321,8 +392,22 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        item {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    "all" to bi("அனைத்தும்", "All"),
+                                    "daily" to bi("தினசரி", "Daily"),
+                                    "tamil" to bi("ஜோதிடம் & தமிழ்", "Tamil & Culture"),
+                                    "privacy" to bi("தனியுரிமை", "Privacy"),
+                                    "audio" to bi("ஆடியோ / ஊடகம்", "Audio/Media"),
+                                    "seniors" to bi("முதியவர்", "Seniors")
+                                ).forEach { (key, label) ->
+                                    FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) })
+                                }
+                            }
+                        }
                         val visible = model.apps.filter { app ->
-                            when (selectedFilter) {
+                            (category == "all" || app.category == category) && when (selectedFilter) {
                                 1 -> installedApps[app.id] != null
                                 2 -> InstalledStatus.resolve(installedApps[app.id], app.version) == AppStatus.UPDATE_AVAILABLE
                                 else -> true
@@ -338,6 +423,11 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(if (tamil) app.tamilName else app.name, style = MaterialTheme.typography.titleMedium)
                                     Text("${app.version} · ${"%.1f".format(app.size / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall)
+                                    if (app.offlineOnly) Text(bi("100% ஆஃப்லைன் · விளம்பரம் இல்லை", "100% Offline · Zero Ads"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                    if (status == AppStatus.UPDATE_AVAILABLE) {
+                                        val noted = if (tamil) app.whatsNewTa else app.whatsNewEn
+                                        if (noted.isNotBlank()) Text(bi("புதியது: ", "What's new: ") + noted, style = MaterialTheme.typography.bodySmall)
+                                    }
                                     Text(bi("தேவை: Android ${Catalog.androidVersion(Catalog.minSdkFor(app.id))}+ · இந்த போன்: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", "Requires Android ${Catalog.androidVersion(Catalog.minSdkFor(app.id))}+ · This phone: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"), style = MaterialTheme.typography.labelSmall)
                                     Text(when (status) {
                                         AppStatus.NOT_INSTALLED -> bi("நிறுவப்படவில்லை", "Not installed")
@@ -385,7 +475,7 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }) { Text(bi("நிறுவு", "Install")) }
                                             } else if (status == AppStatus.NOT_INSTALLED || status == AppStatus.UPDATE_AVAILABLE) {
-                                                Button(onClick = { message = ""; model.download(app) }, enabled = !transfer.busy && !model.batch.active) { Text(if (status == AppStatus.UPDATE_AVAILABLE) bi("புதுப்பி", "Update") else bi("பதிவிறக்கு", "Download")) }
+                                                Button(onClick = { message = ""; guardedDownload(app.size) { model.download(app) } }, enabled = !transfer.busy && !model.batch.active) { Text(if (status == AppStatus.UPDATE_AVAILABLE) bi("புதுப்பி", "Update") else bi("பதிவிறக்கு", "Download")) }
                                             }
                                             TextButton(onClick = { showScreenshots = !showScreenshots }) {
                                                 Text(if (showScreenshots) bi("படங்களை மறை", "Hide screenshots") else bi("திரைப் படங்கள்", "Screenshots"))
