@@ -69,7 +69,7 @@ object SelfUpdateCheck {
     internal fun parseLatestJson(text: String): SelfRelease? = try {
         val root = JSONObject(text)
         val version = root.getString("version")
-        if (versionParts(version) == null) return null
+        require(versionParts(version) != null)
         val release = SelfRelease(
             version = version,
             apkUrl = root.getString("apkUrl"),

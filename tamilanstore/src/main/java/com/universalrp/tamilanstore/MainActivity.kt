@@ -156,8 +156,10 @@ class MainActivity : ComponentActivity() {
             fun onMeteredConnection(): Boolean {
                 val manager = getSystemService(ConnectivityManager::class.java) ?: return false
                 val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+                // The public SDK exposes only NET_CAPABILITY_NOT_METERED; a network that is not
+                // explicitly unmetered (mobile data) counts as metered for the warning.
                 return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_METERED)
+                    !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
             }
             fun guardedDownload(bytes: Long, action: () -> Unit) {
                 if (bytes > 50_000_000L && onMeteredConnection()) pendingMetered = bytes to action else action()
@@ -166,7 +168,7 @@ class MainActivity : ComponentActivity() {
                 if (!foreground || model.checkRevision == 0 || model.batch.active) return@LaunchedEffect
                 val notice = listOfNotNull(
                     if (updateCount > 0) bi("$updateCount செயலிப் புதுப்பிப்புகள்", "$updateCount app updates") else null,
-                    model.selfUpdate?.let { bi("அங்காடி ${it.first}", "Store ${it.first}") }
+                    model.selfUpdate?.let { bi("அங்காடி ${it.version}", "Store ${it.version}") }
                 ).joinToString(" · ")
                 val key = "${model.openingNumber}:$notice"
                 if (notice.isNotBlank() && key != noticed) {

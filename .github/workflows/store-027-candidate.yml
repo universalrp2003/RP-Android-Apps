@@ -66,7 +66,10 @@ jobs:
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
 
       - name: Test, lint and build Store 0.33 release APK
-        run: ./gradlew :tamilanstore:testDebugUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/store-candidate.log"
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :tamilanstore:testDebugUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/store-candidate.log"
 
       # Sandbox log access is limited to the annotations API, so echo the decisive failure
       # lines as workflow errors whenever the build step above failed.
