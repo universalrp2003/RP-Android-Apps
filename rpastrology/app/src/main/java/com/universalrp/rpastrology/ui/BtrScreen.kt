@@ -580,9 +580,18 @@ fun BtrScreen(
     }
 }
 
-private fun windowTitle(start: Instant, end: Instant, zone: ZoneId, tamil: Boolean): String =
-    if (start == end) formatDateTime(start, zone, tamil)
-    else "${formatDateTime(start, zone, tamil)} – ${formatTimeOnly(end, zone, tamil)}"
+private fun windowTitle(start: Instant, end: Instant, zone: ZoneId, tamil: Boolean): String {
+    // Single compact line for an instant window; the merged span
+    // (with the end date too when it crosses midnight) otherwise.
+    // The card adds the midpoint line only for widened windows.
+    if (start == end) return formatDateTime(start, zone, tamil)
+    val sameDay = start.atZone(zone).toLocalDate() == end.atZone(zone).toLocalDate()
+    return if (sameDay) {
+        "${formatDateTime(start, zone, tamil)} – ${formatTimeOnly(end, zone, tamil)}"
+    } else {
+        "${formatDateTime(start, zone, tamil)} – ${formatDateTime(end, zone, tamil)}"
+    }
+}
 
 private fun snapshotPlace(result: ChartResult): Place =
     Place(

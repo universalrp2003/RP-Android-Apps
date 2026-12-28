@@ -1,5 +1,12 @@
 package com.universalrp.rpastrology.ui
 
+import android.Manifest
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +21,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.universalrp.rpastrology.engine.AppPrefs
 import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.ChartProfile
@@ -39,9 +47,11 @@ import kotlinx.coroutines.withContext
 /**
  * Home "Today's Forecast" card (owner 0.8.8): the Default Person's
  * (★) offline KP Brain day verdict, plain summary, best/avoid
- * windows and active Dasha–Bhukti–Antara. With no default marked it
- * nudges once (single-chart case) or links to Settings. Tap opens
- * the full KP Brain prediction for the Default Person.
+ * windows and active Dasha–Bhukti–Antara. Until the user picks
+ * their own Default Person, the first available profile is
+ * auto-selected so the prediction shows from the first launch
+ * (owner 0.8.14), and the notification permission is asked once,
+ * automatically. Tap opens the full KP Brain prediction.
  */
 @Composable
 fun TodayForecastCard(
@@ -59,65 +69,56 @@ fun TodayForecastCard(
     val defaultId = remember(defaultTick, profiles) {
         AppPrefs.defaultChartId(context)
     }
-    val defaultProfile = profiles.firstOrNull { it.id == defaultId }
-
-    if (defaultProfile == null) {
-        // No ★ Default Person yet.
-        var dismissed by remember { mutableStateOf(false) }
-        if (profiles.size == 1 && !AppPrefs.defaultPromptSeen(context) && !dismissed) {
-            val only = profiles.single()
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        if (tamil) "★ இன்றைய பலன்" else "★ Today's Forecast",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        if (tamil) {
-                            "இந்த ஒரு ஜாதகத்தை உங்கள் முதன்மை (Default) ஜாதகமாக அமைத்தால், " +
-                                "தினசரி KP பலன் இங்கும் அறிவிப்பிலும் வரும்."
-                        } else {
-                            "Set this chart as your Default Person to get a daily KP forecast here and by notification."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            AppPrefs.setDefaultPromptSeen(context)
-                            onSetDefault(only)
-                        }) {
-                            Text(if (tamil) "★ முதன்மையாக்கு" else "★ Set as Default")
-                        }
-                        TextButton(onClick = {
-                            AppPrefs.setDefaultPromptSeen(context)
-                            dismissed = true
-                        }) {
-                            Text(if (tamil) "பிறகு பார்க்கலாம்" else "Later")
-                        }
-                    }
-                }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    if (tamil) "★ முதன்மை ஜாதகத்தைத் தேர்ந்தெடுக்கவும் — தினசரி பலனுக்கு"
-                    else "★ Choose a Default Person for the daily forecast",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(onClick = onOpenSettings) {
-                    Text(if (tamil) "தேர்ந்தெடு" else "Choose")
-                }
-            }
+    val storedDefault = profiles.firstOrNull { it.id == defaultId }
+    // Owner 0.8.14: auto-select the first available profile until the
+    // user picks their own Default (★) — the daily prediction shows
+    // from the first launch instead of a "choose first" prompt.
+    val defaultProfile = storedDefault ?: profiles.first()
+    LaunchedEffect(defaultTick, profiles) {
+        if (profiles.firstOrNull { it.id == AppPrefs.defaultChartId(context) } == null) {
+            profiles.firstOrNull()?.let(onSetDefault)
         }
-        return
+    }
+
+    // Owner 0.8.14: ask the notification permission automatically the
+    // first time the daily forecast is shown (once per install);
+    // granting it quietly enables the daily forecast notification.
+    // Manual registry registration, mirroring SettingsScreen: the
+    // composition-local launcher crashes in this build (see there).
+    val hostActivity = remember(context) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<ComponentActivity>()
+            .firstOrNull()
+    }
+    val autoPermLauncher = remember(hostActivity) {
+        hostActivity?.activityResultRegistry?.register(
+            "today-forecast-notification-permission",
+            ActivityResultContracts.RequestPermission(),
+            ActivityResultCallback<Boolean> { granted ->
+                if (granted && !AppPrefs.dailyNotificationEnabled(context)) {
+                    AppPrefs.setDailyNotificationEnabled(context, true)
+                    DailyForecastScheduler.ensureChannel(context)
+                    val (h, m) = AppPrefs.dailyNotificationTime(context)
+                    DailyForecastScheduler.schedule(context, h, m)
+                }
+            }
+        )
+    }
+    DisposableEffect(autoPermLauncher) {
+        onDispose { autoPermLauncher?.unregister() }
+    }
+    LaunchedEffect(autoPermLauncher) {
+        val launcher = autoPermLauncher
+        if (launcher != null &&
+            Build.VERSION.SDK_INT >= 33 &&
+            !AppPrefs.notificationAutoAskSeen(context) &&
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            AppPrefs.setNotificationAutoAskSeen(context)
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     var forecast by remember(defaultProfile.id, defaultTick) {
