@@ -132,6 +132,7 @@ data class UiState(
     val report: ScanReport? = null,
     val settings: ScanSettings = ScanSettings(),
     val soundsEnabled: Boolean = true,
+    val simpleMode: Boolean = false,
     val assistantVerbose: Boolean = true,
     val cleaning: Boolean = false,
     val cleanDone: Int = 0,
@@ -448,6 +449,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             settingsRepo.assistantVerbose.collect { on ->
                 mutate { it.copy(assistantVerbose = on) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepo.simpleMode.collect { on ->
+                mutate { it.copy(simpleMode = on) }
             }
         }
         viewModelScope.launch {
@@ -3236,6 +3242,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSoundsEnabled(v: Boolean) =
         viewModelScope.launch { settingsRepo.setSoundsEnabled(v) }
+
+    fun setSimpleMode(v: Boolean) =
+        viewModelScope.launch { settingsRepo.setSimpleMode(v) }
 
     fun setIncludeHidden(v: Boolean) =
         viewModelScope.launch { settingsRepo.setIncludeHidden(v) }

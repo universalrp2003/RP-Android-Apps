@@ -122,6 +122,12 @@ fun PermissionHubScreen(state: UiState, vm: MainViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
+                Text(
+                    tr("Zero Ads · Open Source · No Hidden Tracking"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GoodGreen,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
 
@@ -174,6 +180,17 @@ fun PermissionHubScreen(state: UiState, vm: MainViewModel) {
             },
             onSettings = { openNotificationSettings(context) },
         )
+        PermissionSectionTitle(tr("Keep alerts working"))
+        PanelCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    tr("Some phone brands (Xiaomi, Realme, Oppo, Vivo) stop background apps to save battery. Open the setting that keeps Live Guard alerts working."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+                KeepAlertsWorkingButton()
+            }
+        }
         PermissionSectionTitle(tr("Network and device details"))
         PermissionToggleRow(
             title = if (Build.VERSION.SDK_INT >= 33) tr("Nearby Wi-Fi devices") else tr("Wi-Fi location access"),

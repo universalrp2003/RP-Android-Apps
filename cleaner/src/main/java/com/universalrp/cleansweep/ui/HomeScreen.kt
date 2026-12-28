@@ -214,6 +214,7 @@ fun HomeScreen(
     var cleaningOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var phoneOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var helpOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var moreToolsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var showVolume by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -271,7 +272,7 @@ fun HomeScreen(
             color = OutlineC,
         )
 
-        if (state.tamilInfoVisible) {
+        if (state.tamilInfoVisible && !state.simpleMode) {
             TamilInfoStrip(
                 items = state.tamilInfoItems,
                 shown = state.newsShown,
@@ -370,6 +371,12 @@ fun HomeScreen(
                 }
             }
 
+            if (state.simpleMode) {
+                state.health?.let { health ->
+                    item(key = "health_simple") { HealthSummaryCard(health) }
+                }
+            }
+
             item(key = "mobile_data_window") { HomeMobileDataCard(state, vm) }
 
             item(key = "weather_alert") { HomeWeatherAlertCard(state, vm) }
@@ -390,6 +397,7 @@ fun HomeScreen(
                 item(key = "tiles") { QuickCleaningTiles(vm) }
             }
 
+            if (!state.simpleMode) {
             item(key = "group_phone") {
                 HomeSectionHeader(
                     icon = Icons.Outlined.BatteryFull,
@@ -407,7 +415,9 @@ fun HomeScreen(
                 item(key = "history_tools") { InsightsShortcut(vm) }
                 item(key = "quick") { HomeQuickGrid(state, vm) }
             }
+            }
 
+            if (!state.simpleMode) {
             item(key = "group_help") {
                 HomeSectionHeader(
                     icon = Icons.Outlined.SmartToy,
@@ -420,6 +430,53 @@ fun HomeScreen(
             if (helpOpen) {
                 item(key = "assistant") { AssistantCard(state, vm) }
                 item(key = "reviewed_feature_setup") { FeatureSetupHomeCard(state, vm) }
+            }
+            }
+
+            if (state.simpleMode) {
+                item(key = "group_more_tools") {
+                    HomeSectionHeader(
+                        icon = Icons.Outlined.Apps,
+                        title = tr("More Tools"),
+                        summary = tr("News, assistant, security check and advanced tools"),
+                        expanded = moreToolsOpen,
+                        onToggle = { moreToolsOpen = !moreToolsOpen },
+                    )
+                }
+                if (moreToolsOpen) {
+                    if (state.tamilInfoVisible) {
+                        item(key = "more_news") {
+                            TamilInfoStrip(
+                                items = state.tamilInfoItems,
+                                shown = state.newsShown,
+                                loading = state.newsLoading,
+                                outcome = state.newsOutcome,
+                                onShown = { vm.markNewsShown(it) },
+                                isPaused = state.tamilInfoPaused,
+                                onTogglePause = { vm.toggleTamilInfoPause() },
+                                onHide = { vm.toggleTamilInfoVisibility() },
+                                onRefresh = { vm.loadTamilInfoStrip(force = true) },
+                                startupPending = state.newsStartupPending,
+                                onSpeak = { text -> vm.speakTamilText(text) },
+                                onReadTopNews = { vm.readTodaysNewsNow() },
+                                onStopSpeaking = { vm.stopSpeakingNow() },
+                                newsVoiceBusy = state.newsVoiceBusy,
+                                voiceSpeaking = state.voiceSpeaking,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = HomeLayoutPolicy.SCREEN_HORIZONTAL_DP.dp,
+                                        vertical = HomeLayoutPolicy.HEADER_VERTICAL_DP.dp,
+                                    ),
+                            )
+                        }
+                    }
+                    item(key = "more_status_pill_controls") { StatusPillHomeControls(state, vm) }
+                    item(key = "more_history_tools") { InsightsShortcut(vm) }
+                    item(key = "more_quick") { HomeQuickGrid(state, vm) }
+                    item(key = "more_assistant") { AssistantCard(state, vm) }
+                    item(key = "more_reviewed_feature_setup") { FeatureSetupHomeCard(state, vm) }
+                }
             }
         }
     }

@@ -89,7 +89,7 @@ def main():
             'libs.plugins.rp.application' in gradle
             and re.search(rf'{key} = {value}\b', plugin_source)),
             f'Release candidate version/API differs: {key} = {value}')
-    for rule in ('versionCode = 126', 'versionName = "3.21"'):
+    for rule in ('versionCode = 127', 'versionName = "3.22"'):
         require(rule in gradle, 'Release candidate version/API differs: ' + rule)
     for removed in ('com.google.mlkit:translate', 'com.google.mlkit:language-id'):
         require(removed not in gradle, 'Removed reader dependency is still declared: ' + removed)

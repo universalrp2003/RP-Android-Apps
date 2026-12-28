@@ -2,6 +2,10 @@ package com.universalrp.cleansweep.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -59,4 +63,55 @@ fun VirusTotalKeyHelp() {
         Text(tr("VirusTotal key help"))
     }
     SetupGuideButton(SetupGuides.VIRUSTOTAL)
+}
+
+/**
+ * Settings screens that keep background alerts alive on phones whose maker
+ * stops background apps to save battery (Xiaomi/MIUI/HyperOS, Realme, Oppo, Vivo).
+ * The first intent that opens wins; Android's battery-optimisation list and this
+ * app's own details page are the fallbacks, so the button never dead-ends.
+ */
+object OemBatteryGuide {
+    private fun componentIntent(packageName: String, className: String): Intent =
+        Intent()
+            .setComponent(ComponentName(packageName, className))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun candidates(context: Context): List<Intent> {
+        val maker = Build.MANUFACTURER.lowercase()
+        val intents = mutableListOf<Intent>()
+        when {
+            listOf("xiaomi", "redmi", "poco").any { maker.contains(it) } ->
+                intents += componentIntent(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                )
+            maker.contains("realme") || maker.contains("oppo") ->
+                intents += componentIntent(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                )
+            maker.contains("vivo") ->
+                intents += componentIntent(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                )
+        }
+        intents += Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        intents += Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:" + context.packageName),
+        )
+        return intents
+    }
+}
+
+@Composable
+fun KeepAlertsWorkingButton() {
+    val context = LocalContext.current
+    TextButton(onClick = {
+        for (intent in OemBatteryGuide.candidates(context)) {
+            if (runCatching { context.startActivity(intent) }.isSuccess) break
+        }
+    }) { Text(tr("Open battery / autostart setting")) }
 }
