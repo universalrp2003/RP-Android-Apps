@@ -1271,7 +1271,14 @@ private fun BirthInputScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Scrollable so long Tamil labels keep their
+                        // intrinsic width instead of being squeezed
+                        // (0.8.10: நீக்குக wrapped grapheme-by-grapheme
+                        // into a vertical stack on narrow screens).
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             FilledTonalButton(onClick = {
                                 name = p.name
                                 runCatching { date = LocalDate.parse(p.dateIso) }
@@ -1284,7 +1291,7 @@ private fun BirthInputScreen(
                                 error = null
                                 message = null
                             }) {
-                                Text(stringResource(R.string.load_profile))
+                                Text(stringResource(R.string.load_profile), maxLines = 1, softWrap = false)
                             }
                             FilledTonalButton(onClick = {
                                 sharePdfFile(
@@ -1294,7 +1301,7 @@ private fun BirthInputScreen(
                                     profileShareText(p)
                                 )
                             }) {
-                                Text(stringResource(R.string.share_profile))
+                                Text(stringResource(R.string.share_profile), maxLines = 1, softWrap = false)
                             }
                             // ★ Default Person toggle (owner 0.8.8).
                             val isDefaultNow = remember(p.id, defaultTick) {
@@ -1318,7 +1325,9 @@ private fun BirthInputScreen(
                                         MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             TextButton(onClick = {
@@ -1331,7 +1340,9 @@ private fun BirthInputScreen(
                             }) {
                                 Text(
                                     stringResource(R.string.delete_profile),
-                                    color = MaterialTheme.colorScheme.error
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
