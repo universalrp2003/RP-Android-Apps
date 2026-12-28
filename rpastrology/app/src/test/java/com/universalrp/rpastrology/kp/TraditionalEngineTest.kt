@@ -101,6 +101,69 @@ class TraditionalEngineTest {
     }
 
     @Test
+    fun rajjuWaveVedhaPairAndDinaCycles() {
+        // Owner 0.8.13 classical Rajju ascending-descending wave.
+        val expected = mapOf(
+            PoruthamEngine.Rajju.FEET to setOf(0, 8, 9, 17, 18, 26),
+            PoruthamEngine.Rajju.THIGH to setOf(1, 7, 10, 16, 19, 25),
+            PoruthamEngine.Rajju.NAVEL to setOf(2, 6, 11, 15, 20, 24),
+            PoruthamEngine.Rajju.NECK to setOf(3, 5, 12, 14, 21, 23),
+            PoruthamEngine.Rajju.FACE to setOf(4, 13, 22)
+        )
+        for ((band, stars) in expected) {
+            for (star in stars) {
+                assertEquals("star $star", band, PoruthamEngine.rajjuOf(star))
+            }
+        }
+        // Vedha: Hasta (12) pairs Shatabhisha (23), NOT Dhanishta (22).
+        assertTrue(PoruthamEngine.isVedha(12, 23))
+        assertTrue(PoruthamEngine.isVedha(23, 12))
+        assertTrue(!PoruthamEngine.isVedha(12, 22))
+        // Mrigashira / Chitra / Dhanishta form a mutual triangle.
+        assertTrue(PoruthamEngine.isVedha(4, 13))
+        assertTrue(PoruthamEngine.isVedha(13, 22))
+        assertTrue(PoruthamEngine.isVedha(4, 22))
+        assertTrue(!PoruthamEngine.isVedha(4, 4))
+        // Dina 9-cycle (owner 0.8.13): counts 12 (tara 3), 14 (tara 5)
+        // and 25 (tara 7) are adverse in later cycles too.
+        fun dina(groomStar: Int, brideStar: Int) =
+            row(PoruthamEngine.match(groomStar, 0, brideStar, 0), "dina").status
+        assertEquals(PoruthamEngine.Status.MISMATCH, dina(11, 0)) // count 12
+        assertEquals(PoruthamEngine.Status.MISMATCH, dina(13, 0)) // count 14
+        assertEquals(PoruthamEngine.Status.MISMATCH, dina(24, 0)) // count 25
+        assertEquals(PoruthamEngine.Status.MISMATCH, dina(0, 11)) // reverse count 12
+        assertEquals(PoruthamEngine.Status.MATCH, dina(8, 0)) // count 9 -> tara 9
+        assertEquals(PoruthamEngine.Status.MATCH, dina(0, 0)) // count 1
+    }
+
+    @Test
+    fun horaPreSunriseUsesPreviousVedicWeekday() {
+        // Owner 0.8.13: a 02:30 birth falls in the PREVIOUS Vedic
+        // day's night segment (Friday night into Saturday sunrise),
+        // not Saturday's first daytime hora (Saturn).
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        fun at(day: java.time.LocalDate, h: Int, m: Int) =
+            java.time.LocalDateTime.of(day, java.time.LocalTime.of(h, m))
+                .atZone(zone).toInstant()
+        val sat = java.time.LocalDate.of(1985, 9, 28) // Saturday
+        val sunrise = at(sat, 6, 6)
+        val sunset = at(sat, 18, 10)
+        val nextSunrise = at(sat.plusDays(1), 6, 6)
+        fun lord(atInstant: Instant) = PanchangamEngine.horaLordAt(
+            sunrise, sunset, nextSunrise, atInstant, DayOfWeek.SATURDAY
+        )
+        // 02:30 = 8h20m into the 11h56m night: count 12 + 8 = 20 from
+        // Friday (Venus, Chaldean index 1): (1 + 20) % 7 = 0 -> Sun.
+        assertEquals(Graha.SUN, lord(at(sat, 2, 30)))
+        // 05:00 = 10h50m into the night: count 22 -> Mercury.
+        assertEquals(Graha.MERCURY, lord(at(sat, 5, 0)))
+        // Previous sunset itself opens Friday's night segment: Mars.
+        assertEquals(Graha.MARS, lord(at(sat.minusDays(1), 18, 10)))
+        // At sunrise the Vedic Saturday begins: Saturn (day hora 1).
+        assertEquals(Graha.SATURN, lord(sunrise))
+    }
+
+    @Test
     fun shadbalaComponents() {
         // Sun at deep exaltation (10° Aries) / debilitation (10° Libra).
         assertEquals(60.0, ShadbalaEngine.uchchaBala(Graha.SUN, 10.0), 1e-9)

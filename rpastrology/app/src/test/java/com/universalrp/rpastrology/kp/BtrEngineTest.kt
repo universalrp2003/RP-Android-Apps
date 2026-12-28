@@ -421,17 +421,30 @@ class BtrEngineTest {
     @Test
     fun cslPromiseGateRequiresPrimaryHouse() {
         val (primary, supporting, denying) = BtrEngine.promiseSetsFor("marriage")
-        // Supporting only (11 at A/B): capped at 1.0 — never full 2.5.
-        assertEquals(1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(11), emptySet()), 0.001)
+        fun pts(
+            slAB: Set<Int>, slCD: Set<Int>,
+            cslAll: Set<Int> = emptySet(), subAll: Set<Int> = emptySet()
+        ) = BtrEngine.cslPromisePoints(primary, supporting, denying, slAB, slCD, cslAll, subAll)
+        // Supporting only (11 at A/B), no denial: 1.5 — never full 2.5.
+        assertEquals(1.5, pts(setOf(11), emptySet()), 0.001)
         // Primary at A/B with no denial: full 2.5.
-        assertEquals(2.5, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(7), emptySet()), 0.001)
-        // Primary with strong denial present: capped at 1.0.
-        assertEquals(1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(7, 1), emptySet()), 0.001)
-        // Denying only: -1.0 penalty.
-        assertEquals(-1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(6), emptySet()), 0.001)
-        // Primary only at Level C/D: supporting tier 1.0.
-        assertEquals(1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, emptySet(), setOf(7)), 0.001)
-        assertEquals(0.0, BtrEngine.cslPromisePoints(primary, supporting, denying, emptySet(), emptySet()), 0.001)
+        assertEquals(2.5, pts(setOf(7), emptySet()), 0.001)
+        // Primary with strong denial present: 1.75 (owner 0.8.13).
+        assertEquals(1.75, pts(setOf(7, 1), emptySet()), 0.001)
+        // Denying only (zero primary/supporting anywhere): -1.0 penalty.
+        assertEquals(-1.0, pts(setOf(6), emptySet()), 0.001)
+        // Denial WITH supporting present is not -1.0: supporting tier 1.25.
+        assertEquals(1.25, pts(setOf(1, 11), emptySet()), 0.001)
+        // Primary only at Level C/D (Star Lord): 1.25 tier.
+        assertEquals(1.25, pts(emptySet(), setOf(7)), 0.001)
+        // No significations at all: floor tier 0.5.
+        assertEquals(0.5, pts(emptySet(), emptySet()), 0.001)
+        // Owner 0.8.13: the CSL planet itself promises the primary
+        // house. With supporting on the Star Lord -> 2.0; without -> 1.5.
+        assertEquals(2.0, pts(setOf(11), emptySet(), cslAll = setOf(7)), 0.001)
+        assertEquals(1.5, pts(emptySet(), emptySet(), cslAll = setOf(7)), 0.001)
+        // The CSL's Sub Lord promising the primary house counts too.
+        assertEquals(2.0, pts(setOf(11), emptySet(), subAll = setOf(7)), 0.001)
     }
 
     @Test
@@ -450,16 +463,23 @@ class BtrEngineTest {
         // All lords primary at A/B: full 3.5.
         assertEquals(3.5, BtrEngine.dbasPoints(primary, supporting, denying,
             listOf(setOf(7), setOf(7), setOf(7), setOf(7)), none), 0.001)
-        // Supporting (11) only at A/B — the old Level-D bug: half credit.
-        assertEquals(1.75, BtrEngine.dbasPoints(primary, supporting, denying,
+        // Supporting (11) only at A/B: 0.65x credit (owner 0.8.13).
+        assertEquals(2.275, BtrEngine.dbasPoints(primary, supporting, denying,
             listOf(setOf(11), setOf(11), setOf(11), setOf(11)), none), 0.001)
-        // Primary only at Level C/D: quarter credit.
-        assertEquals(0.875, BtrEngine.dbasPoints(primary, supporting, denying,
+        // Primary only at Level C/D: 0.4x credit.
+        assertEquals(1.4, BtrEngine.dbasPoints(primary, supporting, denying,
             none, listOf(setOf(7), setOf(7), setOf(7), setOf(7))), 0.001)
-        // Bhukti denying (1) without primary: -0.75 penalty.
-        // D .5 + B (0 - .75) + A 1.0 + S 1.0 = 1.75 after the floor.
-        assertEquals(1.75, BtrEngine.dbasPoints(primary, supporting, denying,
+        // Supporting only at Level C/D: 0.25x credit.
+        assertEquals(0.875, BtrEngine.dbasPoints(primary, supporting, denying,
+            none, listOf(setOf(11), setOf(11), setOf(11), setOf(11))), 0.001)
+        // Bhukti denying (1) alone: -0.5 penalty (owner 0.8.13).
+        // D .5 + B (0 - .5) + A 1.0 + S 1.0 = 2.0.
+        assertEquals(2.0, BtrEngine.dbasPoints(primary, supporting, denying,
             listOf(setOf(7), setOf(1), setOf(7), setOf(7)), none), 0.001)
+        // Denying WITH a supporting A/B signification: no penalty.
+        // D .5 + B .65 + A 1.0 + S 1.0 = 3.15.
+        assertEquals(3.15, BtrEngine.dbasPoints(primary, supporting, denying,
+            listOf(setOf(7), setOf(1, 11), setOf(7), setOf(7)), none), 0.001)
     }
 
     @Test
@@ -473,12 +493,14 @@ class BtrEngineTest {
             chainLords = chain,
             lordSigAB = sigAB, lordSigCD = emptyMap(),
             transitSunLon = null, transitMoonLon = null,
-            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, cslSubLord = Graha.SATURN, ssl = Graha.VENUS
         )
         assertTrue(bd.mismatch)
-        assertEquals(1.0, bd.cslPoints, 0.001)
+        // Owner 0.8.13: supporting-only CSL now earns the 1.5 tier and
+        // supporting A/B DBAS earns 0.65x (2.275); still a mismatch.
+        assertEquals(1.5, bd.cslPoints, 0.001)
         assertEquals(0.5, bd.sslPoints, 0.001)
-        assertEquals(1.75, bd.dbasPoints, 0.001)
+        assertEquals(2.275, bd.dbasPoints, 0.001)
         assertTrue("total=${bd.total}", bd.total < 6.5)
         assertTrue(bd.reasonEn.contains("Bhukti/Antara"))
         assertTrue(bd.reasonTa.isNotBlank())
@@ -497,7 +519,7 @@ class BtrEngineTest {
             lordSigAB = sigAB, lordSigCD = emptyMap(),
             transitSunLon = 20.0,
             transitMoonLon = null,
-            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, cslSubLord = Graha.SATURN, ssl = Graha.VENUS
         )
         assertEquals(2.5, bd.cslPoints, 0.001)
         assertEquals(2.0, bd.sslPoints, 0.001)
@@ -578,7 +600,7 @@ class BtrEngineTest {
                 Graha.MERCURY to emptySet()
             ),
             transitSunLon = null, transitMoonLon = null,
-            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, cslSubLord = Graha.SATURN, ssl = Graha.VENUS
         )
         assertTrue(!bd.mismatch)
     }
@@ -599,40 +621,53 @@ class BtrEngineTest {
                 Graha.MARS to setOf(5)
             ),
             transitSunLon = null, transitMoonLon = null,
-            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, cslSubLord = Graha.SATURN, ssl = Graha.VENUS
         )
         assertTrue(bd.mismatch)
     }
 
     @Test
     fun cslPromiseUsesCslPlanetsStarLordNotCuspStarLord() {
-        // Owner 0.8.12 regression: marriage deciding cusp 7 (28.9288°)
-        // has cusp Star Lord SUN and CSL MARS; Mars' own natal Star
-        // Lord is JUPITER. Strict CSL promise must evaluate JUPITER's
-        // significations (+1.0 here), not the cusp Star Lord's (-1.0).
+        // Owner 0.8.12/0.8.13 regression: marriage deciding cusp 7
+        // (28.9288°) has cusp Star Lord SUN and CSL MARS; Mars' own
+        // natal Star Lord is JUPITER. The strict CSL promise must
+        // evaluate JUPITER's significations (plus the CSL planet's
+        // own under the 0.8.13 ladder): Jupiter AB {3, 11} gives
+        // supporting, and Mars itself signifies 7 -> 2.0.
         val chart = fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30))
         val cuspLevels = RulingPlanets.levelsOf(chart.cuspsSidereal[6])
         assertEquals(Graha.MARS, cuspLevels.subLord)
         assertEquals(Graha.SUN, cuspLevels.starLord)
         assertEquals(Graha.JUPITER, chart.planet(Graha.MARS).starLord)
 
+        // Mirror evaluateEventCandidate's owner-0.8.13 sig rules:
+        // empty-house C/D promotion + Rahu/Ketu node-agent rule.
         val sigAB = HashMap<Graha, MutableSet<Int>>()
         val sigCD = HashMap<Graha, MutableSet<Int>>()
         for (hs in KpSignificatorEngine.houseSignificators(chart)) {
-            for (g in hs.levelA + hs.levelB) sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
-            for (g in hs.levelC + hs.levelD) sigCD.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            if (hs.levelA.isNotEmpty() || hs.levelB.isNotEmpty()) {
+                for (g in hs.levelA + hs.levelB) sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
+                for (g in hs.levelC + hs.levelD) sigCD.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            } else {
+                for (g in hs.levelC + hs.levelD) sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            }
         }
+        val nodeAgents = listOf(Graha.RAHU, Graha.KETU)
+            .associateWith { chart.planet(it).starLord }
+        val nodeAB = nodeAgents.mapValues { (_, a) -> sigAB[a].orEmpty().toSet() }
+        val nodeCD = nodeAgents.mapValues { (_, a) -> sigCD[a].orEmpty().toSet() }
+        for ((node, houses) in nodeAB) sigAB.getOrPut(node) { mutableSetOf() }.addAll(houses)
+        for ((node, houses) in nodeCD) sigCD.getOrPut(node) { mutableSetOf() }.addAll(houses)
+
         val (primary, supporting, denying) = BtrEngine.promiseSetsFor("marriage")
         val expected = BtrEngine.cslPromisePoints(
             primary, supporting, denying,
-            sigAB[Graha.JUPITER].orEmpty(), sigCD[Graha.JUPITER].orEmpty()
+            sigAB[Graha.JUPITER].orEmpty(), sigCD[Graha.JUPITER].orEmpty(),
+            cslSigAll = sigAB[Graha.MARS].orEmpty() + sigCD[Graha.MARS].orEmpty(),
+            cslSubLordSigAll = sigAB[chart.planet(Graha.MARS).subLord].orEmpty() +
+                sigCD[chart.planet(Graha.MARS).subLord].orEmpty()
         )
-        val cuspBased = BtrEngine.cslPromisePoints(
-            primary, supporting, denying,
-            sigAB[Graha.SUN].orEmpty(), sigCD[Graha.SUN].orEmpty()
-        )
-        assertEquals(1.0, expected, 0.001)
-        assertEquals(-1.0, cuspBased, 0.001)
+        assertEquals(2.0, expected, 0.001)
 
         val eval = BtrEngine.evaluateEventCandidate(
             chart,
@@ -700,5 +735,56 @@ class BtrEngineTest {
                         a.totalScore >= b.totalScore)
             )
         }
+    }
+
+    @Test
+    fun rameshRealEventsPassNearRecordedTimeFakeMarriageFails() {
+        // Owner 0.8.13 regression (spec 2d): Ramesh Prathap, born
+        // 13-Aug-1981 12:26:30 (empty 5th & 7th houses). With the
+        // empty-house promotion, Rahu/Ketu node-agent rule, CSL
+        // ladder and DBAS weights, the real life events pass at the
+        // recorded birth time (>= 3 of 4) while a swapped fake
+        // marriage date (03/07/2018) fails. Transit longitudes use
+        // the fixture bodies extrapolated at their fixture speeds
+        // (test stub mirroring device-supplied transit positions).
+        val zone = ZoneId.of("Asia/Kolkata")
+        val chart = fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30))
+        val fixtureBirth = LocalDateTime.of(1981, 8, 13, 12, 26, 30)
+            .atZone(zone).toInstant()
+        fun transitLonAt(g: Graha, instant: Instant): Double? {
+            val (base, speed) = when (g) {
+                Graha.SUN -> 116.93049141 to 0.95992032
+                Graha.MOON -> 268.00334273 to 12.63839015
+                else -> return null
+            }
+            val days = java.time.Duration.between(fixtureBirth, instant)
+                .toMillis() / 86400000.0
+            return (((base + speed * days) % 360.0) + 360.0) % 360.0
+        }
+        fun ev(kind: String, date: LocalDate, en: String, ta: String) =
+            BtrEngine.LifeEvent(kind, date, en, ta, BtrEngine.housesFor(kind))
+        val events = listOf(
+            ev("marriage", LocalDate.of(2008, 9, 14), "Marriage", "திருமணம்"),
+            ev("child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு"),
+            ev("child", LocalDate.of(2015, 12, 28), "Child Birth", "குழந்தை பிறப்பு"),
+            ev("business", LocalDate.of(2002, 12, 15), "Business", "வணிகம்"),
+            ev("marriage", LocalDate.of(2018, 7, 3), "Marriage", "திருமணம்")
+        )
+        val eval = BtrEngine.evaluateEventCandidate(
+            chart, events, AstrologySettings.DEFAULT, ::transitLonAt
+        )
+        val real = eval.matches.take(4)
+        val realPasses = real.count { it.matches }
+        assertTrue(
+            "real passes=$realPasses: " + real.joinToString { m ->
+                "${m.event.kindKey}@${m.event.date} score=${m.score} match=${m.matches} mismatch=${m.mismatch}"
+            },
+            realPasses >= 3
+        )
+        val fake = eval.matches[4]
+        assertTrue(
+            "fake marriage must fail: score=${fake.score} mismatch=${fake.mismatch}",
+            !fake.matches
+        )
     }
 }

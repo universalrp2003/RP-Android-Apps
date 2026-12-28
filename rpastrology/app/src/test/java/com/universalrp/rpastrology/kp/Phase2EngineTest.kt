@@ -341,6 +341,16 @@ class Phase2EngineTest {
         assertEquals(0, Vargas.signOf(3.0, 5))
         assertEquals(4, Vargas.signOf(27.0, 5))
         assertEquals(10, Vargas.signOf(9.0, 5))
+        // Owner 0.8.13 D40 seed: odd sign -> 0, even sign -> 6 (absolute).
+        assertEquals(0, Vargas.signOf(0.0, 40))
+        assertEquals(6, Vargas.signOf(30.0, 40))
+        assertEquals(5, Vargas.signOf(3.75, 40))
+        assertEquals(11, Vargas.signOf(33.75, 40))
+        // Owner 0.8.13 D45 seed: sign % 3 -> 0 / 4 / 8 (absolute).
+        assertEquals(0, Vargas.signOf(0.0, 45))
+        assertEquals(4, Vargas.signOf(30.0, 45))
+        assertEquals(8, Vargas.signOf(60.0, 45))
+        assertEquals(0, Vargas.signOf(90.0, 45))
     }
 
     @Test
