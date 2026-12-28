@@ -352,20 +352,6 @@ fun BtrScreen(
                                 tamil = tamil,
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    pickerCallback = { picked ->
-                                        eventRows = eventRows.map {
-                                            if (it.key == row.key) {
-                                                it.copy(dateText = SlashDate.format(picked))
-                                            } else it
-                                        }
-                                    }
-                                    pickerRequest = SlashDate.parse(row.dateText)
-                                        ?: LocalDate.now(zone)
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                            ) { Text("📅", fontSize = 14.sp) }
                             if (eventRows.size > 1) {
                                 TextButton(
                                     onClick = { eventRows = eventRows.filter { it.key != row.key } },
@@ -433,7 +419,10 @@ fun BtrScreen(
                                             )
                                         }.getOrNull()
                                     },
-                                    windowMinutes
+                                    windowMinutes,
+                                    siderealLonAt = { graha, instant ->
+                                        transitLonAt(context, graha, instant, settings)
+                                    }
                                 )
                             }
                             eventCandidates = found
@@ -459,8 +448,10 @@ fun BtrScreen(
                 Text(stringResource(R.string.btr_no_result))
             }
             eventCandidates.forEach { cand ->
-                val maxScore = BtrEngine.maxScoreFor(cand.perEvent.map { it.event })
-                val confidence = if (maxScore > 0) cand.totalScore * 100 / maxScore else 0
+                val maxScore = BtrEngine.maxScoreFor(cand.perEvent.map { it.event }).toDouble()
+                val confidence = if (maxScore > 0.0) {
+                    kotlin.math.round(cand.totalScore * 100.0 / maxScore).toInt()
+                } else 0
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -470,7 +461,7 @@ fun BtrScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                "${cand.totalScore}/$maxScore · $confidence%",
+                                "${BtrEngine.ptsText(cand.totalScore)}/${BtrEngine.ptsText(maxScore)} · $confidence%",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -483,12 +474,26 @@ fun BtrScreen(
                             )
                         }
                         cand.perEvent.forEach { m ->
+                            val eventMax = if (m.event.negative) 5.0 else 10.0
+                            val reason = if (tamil) m.reasonTa else m.reasonEn
                             Text(
-                                "${if (m.matches) "✓" else "✗"} " +
-                                    "${if (tamil) m.event.titleTa else m.event.titleEn} (${m.event.date})" +
-                                    if (m.event.negative) if (tamil) " [இல்லை - எதிர்மறை]" else " [No - negative]" else "" +
-                                    ": " + (if (tamil) m.noteTa else m.noteEn),
-                                style = MaterialTheme.typography.bodySmall
+                                buildString {
+                                    append(if (m.matches) "✓ " else "✗ ")
+                                    append(if (tamil) m.event.titleTa else m.event.titleEn)
+                                    append(" (${m.event.date})")
+                                    if (m.event.negative) {
+                                        append(if (tamil) " [இல்லை - எதிர்மறை]" else " [No - negative]")
+                                    }
+                                    append(": ${BtrEngine.ptsText(m.score)}/${BtrEngine.ptsText(eventMax)} · ")
+                                    append(if (tamil) m.noteTa else m.noteEn)
+                                    if (!m.matches && reason.isNotBlank()) append(" · $reason")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (m.matches) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
                             )
                         }
                         Button(onClick = { confirmApply = cand.midpoint }) {
