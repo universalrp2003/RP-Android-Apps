@@ -81,11 +81,12 @@ class CatalogTest {
         try { Catalog.catalogDay("2026-02-32"); fail("day 32 must be refused") } catch (e: IllegalArgumentException) { }
     }
     @Test fun aShorterSavedSnapshotRestoresTheSameAppWithoutLooseningEntryValidation() {
-        // The live feed may carry fewer entries than the bundled contract for a while; parseLive accepts that,
-        // but every entry is still validated exactly as strictly as the bundled one.
+        // The live feed may carry fewer (or, for a newly released app, more) entries than this build
+        // bundles; parseLive accepts both, but every entry is still validated exactly as strictly.
         val text = catalog()
         val full = Catalog.parse(text)
-        assertEquals(Catalog.EXPECTED_APPS, full.size)
+        assertEquals(Catalog.BUNDLED_APPS, full.size)
+        assertEquals(25, full.size)
         val root = org.json.JSONObject(text)
         val apps = root.getJSONArray("apps")
         for (keep in listOf(1, 8, full.size - 1)) {
@@ -93,13 +94,52 @@ class CatalogTest {
             val parsed = Catalog.parseLive(shorter.toString())
             assertEquals(keep, parsed.size)
             assertEquals(full.take(keep).map { it.id }, parsed.map { it.id })
-            try { Catalog.parse(shorter.toString()); fail("strict parse must still demand every bundled entry") } catch (e: IllegalArgumentException) { }
+            assertEquals(keep, Catalog.parse(shorter.toString()).size)
         }
         val broken = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out -> for (i in 0 until 5) out.put(apps.getJSONObject(i)) })
         broken.getJSONArray("apps").getJSONObject(2).put("url", "https://example.com/evil.apk")
         try { Catalog.parseLive(broken.toString()); fail("a foreign download host must still be refused") } catch (e: IllegalArgumentException) { }
-        val tooMany = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out -> for (i in 0..full.size) out.put(apps.getJSONObject(i % apps.length())) })
-        try { Catalog.parseLive(tooMany.toString()); fail("more entries than the contract must still be refused") } catch (e: IllegalArgumentException) { }
+        // More than this build bundles is fine when every entry is a distinct, valid app: that is
+        // exactly how a newly released app joins the Store without a Store update.
+        val grown = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out ->
+            for (i in 0 until apps.length()) out.put(apps.getJSONObject(i))
+            out.put(org.json.JSONObject(apps.getJSONObject(0).toString())
+                .put("id", "brandnewapp").put("name", "Brand New").put("tamilName", "புதியது")
+                .put("packageName", "com.universalrp.brandnewapp").put("version", "2.0")
+                .put("url", "https://github.com/universalrp2003/RP-Android-Apps/releases/download/brand-new-v2.0/Brand-New-v2.0.apk")
+                .put("releaseUrl", "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/brand-new-v2.0"))
+        })
+        val parsed = Catalog.parseLive(grown.toString())
+        assertEquals(full.size + 1, parsed.size)
+        assertEquals("brandnewapp", parsed.last().id)
+        // Past the sanity ceiling even a well-formed feed is refused.
+        val huge = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out ->
+            for (i in 0..Catalog.MAX_APPS) {
+                out.put(org.json.JSONObject(apps.getJSONObject(i % apps.length()).toString())
+                    .put("id", "app$i").put("packageName", "com.universalrp.app$i"))
+            }
+        })
+        try { Catalog.parseLive(huge.toString()); fail("feed beyond the sanity ceiling must still be refused") } catch (e: IllegalArgumentException) { }
+    }
+    @Test fun optionalMetadataParsesAndIsValidated() {
+        val root = org.json.JSONObject(catalog())
+        val first = root.getJSONArray("apps").getJSONObject(0)
+        first.put("category", "privacy").put("offlineOnly", true)
+            .put("whatsNewEn", "Faster filtering.").put("whatsNewTa", "வேகமான வடிப்பான்.")
+        val parsed = Catalog.parseLive(root.toString())
+        assertEquals("privacy", parsed[0].category)
+        assertTrue(parsed[0].offlineOnly)
+        assertEquals("Faster filtering.", parsed[0].whatsNewEn)
+        assertEquals("வேகமான வடிப்பான்.", parsed[0].whatsNewTa)
+        for (bad in listOf<(org.json.JSONObject) -> Unit>(
+            { it.getJSONArray("apps").getJSONObject(0).put("category", "Bad Category") },
+            { it.getJSONArray("apps").getJSONObject(0).put("category", "privacy").put("whatsNewEn", "x".repeat(401)) },
+            { it.getJSONArray("apps").getJSONObject(0).put("offlineOnly", "yes") }
+        )) {
+            val copy = org.json.JSONObject(catalog())
+            bad(copy)
+            try { Catalog.parseLive(copy.toString()); fail("invalid optional metadata accepted") } catch (e: Exception) { assertTrue(e is IllegalArgumentException || e is org.json.JSONException) }
+        }
     }
     @Test fun completedCopiesMustExistAndPassVerificationAgain() {
         val ready = File.createTempFile("retained", ".apk")

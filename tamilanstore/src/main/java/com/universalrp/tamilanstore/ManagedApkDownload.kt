@@ -19,8 +19,8 @@ internal class ManagedApkDownload(private val context: Context) {
     fun restore(): Saved? = runCatching {
         val text = prefs.getString("catalog", null) ?: return null
         // The snapshot is whatever catalog the user was browsing when the download began, and the
-        // live feed may legitimately carry fewer entries than this build's bundled contract
-        // (Catalog.parseLive accepts 1..EXPECTED_APPS). The strict parse rejected exactly that, so a download
+        // live feed may legitimately carry a different number of entries than this build bundles
+        // (Catalog.parseLive accepts 1..MAX_APPS). The old strict parse rejected exactly that, so a download
         // started from a shorter feed was never restored after a relaunch. The saved app must
         // still be inside the snapshot, and every entry is still validated field by field.
         val app = Catalog.parseLive(text).single { it.id == prefs.getString("app", null) }
@@ -35,7 +35,9 @@ internal class ManagedApkDownload(private val context: Context) {
         val entries = JSONArray()
         catalog.forEach { a -> entries.put(JSONObject().put("id", a.id).put("name", a.name)
             .put("tamilName", a.tamilName).put("packageName", a.packageName).put("version", a.version)
-            .put("url", a.url).put("size", a.size).put("sha256", a.sha256).put("releaseUrl", a.releaseUrl)) }
+            .put("url", a.url).put("size", a.size).put("sha256", a.sha256).put("releaseUrl", a.releaseUrl)
+            .put("category", a.category).put("offlineOnly", a.offlineOnly)
+            .put("whatsNewEn", a.whatsNewEn).put("whatsNewTa", a.whatsNewTa)) }
         val snapshot = JSONObject().put("schema", 1).put("apps", entries).toString()
         require(Catalog.parse(snapshot).contains(app))
         val destination = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)

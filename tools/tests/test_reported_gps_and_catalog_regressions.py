@@ -13,11 +13,16 @@ class ReportedPhoneRegressions(unittest.TestCase):
         probe=(ROOT/'oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/GpsDiagnosticProbe.kt').read_text()
         self.assertIn('DURATION_MS = 30_000L',probe)
         self.assertIn('setDurationMillis(DURATION_MS)',probe)
-    def test_refresh_bypasses_stale_http_cache_without_relaxing_validation(self):
+    def test_refresh_uses_conditional_requests_without_relaxing_validation(self):
+        # Store 0.33 replaced the '?refresh=' cache-busting nonce (a full re-download per refresh,
+        # and a nonce CDNs happily serve around) with per-endpoint ETag/If-None-Match: an unchanged
+        # catalog costs one 304. The validation pins below are unchanged by that transport change.
         base=ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore'
         s=(base/'LiveCatalog.kt').read_text()
-        for text in ('?refresh=', 'connection.useCaches = false', 'no-cache, no-store, max-age=0',
-                     'connection.instanceFollowRedirects = false', 'readBytesLimited(256 * 1024)',
+        self.assertNotIn('?refresh=',s)
+        for text in ('If-None-Match', 'getHeaderField("ETag")', 'live_catalog_cache_v1',
+                     'connection.useCaches = false',
+                     'connection.instanceFollowRedirects = false', 'readBytesLimited(512 * 1024)',
                      'app.sha256 == previous.sha256', 'app.packageName == previous.packageName'):
             self.assertIn(text,s)
         ui=(base/'MainActivity.kt').read_text();model=(base/'StoreModel.kt').read_text()

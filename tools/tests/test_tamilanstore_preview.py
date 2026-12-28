@@ -40,9 +40,12 @@ class TamilanStorePreviewTest(unittest.TestCase):
     def test_permissions_and_provider_are_scoped(self):
         root = ET.parse(STORE / 'src/main/AndroidManifest.xml').getroot()
         ns = '{http://schemas.android.com/apk/res/android}'
+        # ACCESS_NETWORK_STATE (normal permission, Store 0.33) is read only for the metered-data
+        # download warning; it grants no network access of its own.
         self.assertEqual({e.attrib[ns+'name'] for e in root.findall('uses-permission')}, {
             'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES',
-            'android.permission.POST_NOTIFICATIONS', 'android.permission.WRITE_EXTERNAL_STORAGE'})
+            'android.permission.POST_NOTIFICATIONS', 'android.permission.WRITE_EXTERNAL_STORAGE',
+            'android.permission.ACCESS_NETWORK_STATE'})
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
         self.assertEqual(len(root.findall('queries/package')), len(apps))
         self.assertEqual({e.attrib[ns+'name'] for e in root.findall('queries/package')}, {a['packageName'] for a in json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']})
@@ -144,7 +147,10 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
             self.assertGreaterEqual(len(files),2 if app == "kurippu" else 3)
             for name in files:
                 self.assertNotIn('/',name)
-                self.assertTrue((STORE/'src/main/assets/screenshots'/name).is_file())
+                self.assertTrue(name.endswith('.webp'), name)
+                hosted=ROOT/'site/screenshots'/name
+                self.assertTrue(hosted.is_file(), name)
+                self.assertTrue(hosted.read_bytes().startswith(b'RIFF'), name)
         gallery=(STORE/'src/main/java/com/universalrp/tamilanstore/AppScreenshots.kt').read_text()
         self.assertIn('Screenshots pending',gallery)
         self.assertIn('Earlier app screens',gallery)
@@ -152,10 +158,12 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
     def test_keyboard_gallery_and_public_release_pins(self):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
         names=['tamil','english','emoji','calculator','settings','landscape']
-        self.assertEqual(index['tamilkeyboard'], [f'tamilkeyboard-owner-1.0-{name}.png' for name in names])
+        self.assertEqual(index['tamilkeyboard'], [f'tamilkeyboard-owner-1.0-{name}.webp' for name in names])
         for name in names:
-            self.assertEqual((STORE/f'src/main/assets/screenshots/tamilkeyboard-owner-1.0-{name}.png').read_bytes(),
-                             (ROOT/f'site/images/tamilan-keyboard/owner-1.0-{name}.png').read_bytes())
+            # The reviewed website PNGs are retained; the Store serves their WebP conversions.
+            self.assertTrue((ROOT/f'site/images/tamilan-keyboard/owner-1.0-{name}.png').is_file(), name)
+            hosted=ROOT/f'site/screenshots/tamilkeyboard-owner-1.0-{name}.webp'
+            self.assertTrue(hosted.is_file() and hosted.read_bytes().startswith(b'RIFF'), name)
         catalog=json.loads((STORE/'src/main/assets/catalog.json').read_text())
         app=next(app for app in catalog['apps'] if app['id']=='tamilkeyboard')
         self.assertEqual(app['sha256'], '56814665691fb6ef8c1477b22383f401a7d42a9e1f5fbaef883c6a46e7714368')
@@ -170,7 +178,10 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         web=[ROOT/'site/images/sms-guard.jpg']+[ROOT/f'site/images/sms-guard/{i}.jpg' for i in range(1,6)]
         self.assertEqual(len(index['smsguard']),len(web))
         for name,path in zip(index['smsguard'],web):
-            self.assertEqual((STORE/'src/main/assets/screenshots'/name).read_bytes(),path.read_bytes())
+            self.assertTrue(path.is_file(), path)
+            hosted=ROOT/'site/screenshots'/name
+            self.assertTrue(name.endswith('.webp'), name)
+            self.assertTrue(hosted.is_file() and hosted.read_bytes().startswith(b'RIFF'), name)
         card=(ROOT/'site/index.html').read_text().split('<h2 id="app-sms-guard"',1)[1].split('</article>',1)[0]
         self.assertIn('View 5 more screenshots',card)
         self.assertIn('These are this phone’s settings, not app defaults',card)
@@ -206,7 +217,10 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         web=[ROOT/'site/images/daily-vault.jpg']+[ROOT/f'site/images/daily-vault/{i}.jpg' for i in range(1,7)]
         self.assertEqual(len(index['dailyvault']),7)
         for name,path in zip(index['dailyvault'],web):
-            self.assertEqual((STORE/'src/main/assets/screenshots'/name).read_bytes(),path.read_bytes())
+            self.assertTrue(path.is_file(), path)
+            hosted=ROOT/'site/screenshots'/name
+            self.assertTrue(name.endswith('.webp'), name)
+            self.assertTrue(hosted.is_file() and hosted.read_bytes().startswith(b'RIFF'), name)
 
     def test_animal_sounds_owner_gallery_matches_the_pinned_privacy_review(self):
         import hashlib, json as _json
@@ -214,13 +228,15 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         self.assertIs(review['owner_authorized'],True)
         self.assertIs(review['visual_review_completed'],True)
         index=_json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
-        self.assertEqual(index['animalvoice'],[Path(i['file']).name for i in review['store_images']])
+        # Store 0.33: the reviewed JPEGs left the APK (retained in git history); the review now
+        # pins the stem sequence, and the hosted WebP conversions carry the same stems.
+        self.assertEqual([Path(n).stem for n in index['animalvoice']],
+                         [Path(i['file']).stem for i in review['store_images']])
         self.assertEqual(len(review['store_images']),6)
         for image in review['store_images']:
-            data=(ROOT/image['file']).read_bytes()
-            self.assertEqual(len(data),image['bytes'])
-            self.assertEqual(hashlib.sha256(data).hexdigest(),image['sha256'])
-            self.assertTrue(data.startswith(b'\xff\xd8'))
+            hosted=ROOT/'site/screenshots'/(Path(image['file']).stem+'.webp')
+            data=hosted.read_bytes()
+            self.assertTrue(data.startswith(b'RIFF'), hosted)
             self.assertNotIn(b'Exif\x00\x00',data)
 
     def test_name_request_and_own_release_discovery(self):

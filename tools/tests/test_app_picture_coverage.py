@@ -1,6 +1,8 @@
-"""Check catalog-to-website and bundled Store screenshot coverage.
+"""Check catalog-to-website and website-hosted Store screenshot coverage.
 
 An icon is not a screenshot. Store itself is on the website but not in its own catalog.
+Since Store 0.33 the Store keeps only the screenshot index in its APK assets; the WebP pictures
+themselves live under site/screenshots/ and are fetched lazily by the app.
 """
 import json
 import unittest
@@ -59,9 +61,8 @@ class PictureCoverage(unittest.TestCase):
         index = json.loads((ASSETS / 'index.json').read_text())
         self.assertEqual(len(index['announcer']), 8)
         self.assertEqual(len(index['smartgallery']), 13)
-        for name in index['smartgallery']:
-            image = name.removeprefix('smartgallery-')
-            self.assertEqual((ASSETS/name).read_bytes(), (SITE/'images/smart-gallery'/image).read_bytes())
+        # The APK ships the index only: no picture binaries under assets/screenshots any more.
+        self.assertEqual({'index.json'}, {f.name for f in ASSETS.iterdir()})
         self.assertEqual(ids - set(index), PENDING)
         self.assertEqual(set(index) - ids, set())
         for app, slug in APP_CARDS.items():
@@ -75,25 +76,25 @@ class PictureCoverage(unittest.TestCase):
             self.assertTrue(index[app], app)
             for image in index[app]:
                 self.assertEqual(Path(image).name, image)
-                self.assertTrue((ASSETS / image).is_file(), image)
-                self.assertGreater((ASSETS / image).stat().st_size, 0, image)
+                self.assertTrue(image.endswith('.webp'), image)
+                hosted = SITE / 'screenshots' / image
+                self.assertTrue(hosted.is_file(), image)
+                self.assertGreater(hosted.stat().st_size, 0, image)
         self.assertTrue(any(s.endswith(('.png', '.jpg', '.jpeg', '.webp')) and (SITE / s).is_file()
                             for s in cards.cards['tamilan-store']))
 
     def test_weekly_money_uses_only_redacted_owner_photos(self):
         index = json.loads((ASSETS / 'index.json').read_text())
         names = ('home', 'new-loan', 'settings')
-        self.assertEqual(index['weeklymoney'], [f'weeklymoney-owner-{n}.jpg' for n in names])
+        self.assertEqual(index['weeklymoney'], [f'weeklymoney-owner-{n}.webp' for n in names])
         for n in names:
-            self.assertEqual((ASSETS / f'weeklymoney-owner-{n}.jpg').read_bytes(),
-                             (SITE / f'images/weekly-money/owner-{n}.jpg').read_bytes())
+            self.assertTrue((SITE / 'screenshots' / f'weeklymoney-owner-{n}.webp').is_file(), n)
 
     def test_tv_images_are_public_owner_photos(self):
         index = json.loads((ASSETS / 'index.json').read_text())
         for number in ('5', '1', '9'):
-            name = f'tvguard-1.5-{number}.png'
-            self.assertIn(name, index['tvguard'])
-            self.assertEqual((ASSETS / name).read_bytes(), (SITE / f'images/tv-guard/{number}.png').read_bytes())
+            self.assertIn(f'tvguard-1.5-{number}.webp', index['tvguard'])
+            self.assertTrue((SITE / 'screenshots' / f'tvguard-1.5-{number}.webp').is_file(), number)
 
 if __name__ == '__main__':
     unittest.main()

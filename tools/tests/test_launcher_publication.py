@@ -46,14 +46,15 @@ class LauncherPublicationTests(unittest.TestCase):
         self.assertIs(review['owner_authorized'], True)
         self.assertIs(review['store_current_apk_unchanged'], True)
         index = json.loads((ROOT/'tamilanstore/src/main/assets/screenshots/index.json').read_text())
-        self.assertEqual(index['launcher'], [x['store'] for x in review['images']])
+        self.assertEqual(index['launcher'], [Path(x['store']).stem + '.webp' for x in review['images']])
         self.assertEqual(len(review['images']), 3)
         card = (ROOT/'site/index.html').read_text().split('<!-- Elderly Launcher -->')[1].split('</article>')[0]
         for image in review['images']:
             data = (ROOT/'site'/image['website']).read_bytes()
             self.assertEqual(len(data), image['bytes'])
             self.assertEqual(hashlib.sha256(data).hexdigest(), image['sha256'])
-            self.assertEqual(data, (ROOT/'tamilanstore/src/main/assets/screenshots'/image['store']).read_bytes())
+            hosted = ROOT/'site/screenshots'/(Path(image['store']).stem + '.webp')
+            self.assertTrue(hosted.is_file() and hosted.read_bytes().startswith(b'RIFF'), image['store'])
             self.assertTrue(data.startswith(b'\xff\xd8'))
             self.assertNotIn(b'Exif\x00\x00', data)
             self.assertIn(image['website'], card)

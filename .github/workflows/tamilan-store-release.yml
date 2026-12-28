@@ -1,0 +1,218 @@
+name: Tamilan Store stable release
+
+# Signed public release for Tamilan Store.
+# Dispatch manually with publish=true; candidate-only runs (publish
+# off) verify tests/lint/signing, the packaged screenshot index and
+# the exact 0.32-to-current same-key upgrade on Android 15 without
+# creating a release. Routine pushes run store-027-candidate.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the verified Store APK as a GitHub release (off = candidate-only)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tamilan-store-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Test, sign, verify, upgrade-check, and publish Tamilan Store
+    runs-on: ubuntu-latest
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          fetch-depth: 0
+
+      - name: Prepare private release signing identity
+        uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with:
+          distribution: temurin
+          java-version: "17"
+          problem-matcher: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with:
+          gradle-version: "9.3.1"
+
+      # The previous published Store for the same-key upgrade fixture; bump together
+      # with versionName/versionCode (0.32 = code 34 for the 0.33 release).
+      - name: Resolve immutable release coordinates from build file
+        id: target
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          gradle_file="tamilanstore/build.gradle.kts"
+          code="$(grep -Eo 'versionCode = [0-9]+' "$gradle_file" | grep -Eo '[0-9]+' | head -1)"
+          version="$(grep -Eo 'versionName = "[^"]+"' "$gradle_file" | sed -E 's/.*"([^"]+)".*/\1/' | head -1)"
+          test -n "$code" && test -n "$version"
+          tag="tamilan-store-v$version"
+          asset="Tamilan-Store-v$version.apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists; bump versionName/versionCode before publishing again."
+            exit 1
+          fi
+          test -s "releases/$tag.md" || { echo "::error::Missing release notes: releases/$tag.md"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "Release coordinates: tag=$tag asset=$asset code=$code"
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon --stacktrace :tamilanstore:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Run release lint
+        id: lint
+        run: ./gradlew --no-daemon --stacktrace :tamilanstore:lintRelease 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
+
+      - name: Assemble signed release APK
+        run: ./gradlew --no-daemon --stacktrace :tamilanstore:assembleRelease 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
+
+      # Sandbox log access is limited to the annotations API, so echo
+      # the decisive failure lines as workflow errors (they surface
+      # as check annotations) whenever any build step above failed.
+      - name: Surface build failure details
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          log="$RUNNER_TEMP/gradle.log"
+          if [ -f "$log" ]; then
+            grep -A 25 "What went wrong" "$log" | head -40 | while IFS= read -r line; do echo "::error title=Gradle::$line"; done
+            grep -E "^e: |error:" "$log" | head -20 | while IFS= read -r line; do echo "::error title=Compile::$line"; done
+          fi
+          report="tamilanstore/build/reports/lint-results-release.txt"
+          if [ -f "$report" ]; then
+            grep -B 2 -A 4 ": Error:" "$report" | head -80 | while IFS= read -r line; do echo "::error title=Lint::$line"; done
+          fi
+          exit 0
+
+      - name: Verify signed APK, packaged catalog and screenshot index
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          CODE: ${{ steps.target.outputs.code }}
+          ASSET: ${{ steps.target.outputs.asset }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="tamilanstore/build/outputs/apk/release"
+          mapfile -t apks < <(find "$outdir" -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          mkdir -p release-assets
+          apk="release-assets/$ASSET"
+          cp "${apks[0]}" "$apk"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          head -3 "$RUNNER_TEMP/badging.txt"
+          grep -qF "package: name='com.universalrp.tamilanstore' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging.txt" || { echo "::error title=Verify::badging mismatch (want code=$CODE version=$VERSION): $(head -1 "$RUNNER_TEMP/badging.txt")"; exit 1; }
+          if grep -q "application-debuggable" "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::Signed APK must not be debuggable."
+            exit 1
+          fi
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/sig.txt"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/sig.txt" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          echo "Signer SHA-256: $signer"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+          python3 tools/verify_release_signing_policy.py --fresh-install
+          python3 - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          apk = next(Path('release-assets').glob('Tamilan-Store-v*.apk'))
+          with zipfile.ZipFile(apk) as z:
+              data = json.loads(z.read('assets/catalog.json'))
+          assert len(data['apps']) == 25, len(data['apps'])
+          for app in data['apps']:
+              assert app.get('category') and 'whatsNewEn' in app and 'whatsNewTa' in app, app['id']
+          Path(str(apk) + '.sha256').write_text(
+              hashlib.sha256(apk.read_bytes()).hexdigest() + '  ' + apk.name + '\n')
+          print('::notice:: bundled catalog metadata verified;', apk.name, apk.stat().st_size)
+          PY
+          python3 tamilanstore/tools/verify-gallery-apk.py "$apk"
+          sha256="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+          size="$(stat -c %s "$apk")"
+          echo "CANDIDATE VERIFIED: $ASSET ($size bytes, sha256:$sha256)"
+
+      - name: Download and pin public Store 0.32 upgrade fixture
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.32/Tamilan-Store-v0.32.apk' -o "$RUNNER_TEMP/Tamilan-Store-v0.32.apk"
+          echo '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850  '"$RUNNER_TEMP"'/Tamilan-Store-v0.32.apk' | sha256sum --check
+
+      - name: Enable Android 15 emulator
+        run: sudo chmod a+rw /dev/kvm
+
+      - name: Exercise exact Store 0.32-to-current same-key update on Android 15
+        env:
+          ASSET: ${{ steps.target.outputs.asset }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
+          script: python3 tamilanstore/tools/signed-upgrade-027-smoke.py "release-assets/$ASSET" "$RUNNER_TEMP/Tamilan-Store-v0.32.apk"
+
+      - name: Upload Android 15 upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: tamilan-store-release-android15-evidence
+          path: store-027-upgrade-results/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Recheck exact APK digest after emulator
+        env:
+          ASSET: ${{ steps.target.outputs.asset }}
+        run: cd release-assets && sha256sum --check "$ASSET.sha256"
+
+      - name: Publish verified Store release only when explicitly requested
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token }}
+          TAG: ${{ steps.target.outputs.tag }}
+          ASSET: ${{ steps.target.outputs.asset }}
+          VERSION: ${{ steps.target.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Release/tag already exists; refusing to replace it: $TAG"
+            exit 1
+          fi
+          python3 tools/verify_release_signing_policy.py --fresh-install
+          expected_sha="$(sha256sum "release-assets/$ASSET" | cut -d ' ' -f 1)"
+          gh release create "$TAG" "release-assets/$ASSET" "release-assets/$ASSET.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "Tamilan Store $VERSION" \
+            --notes-file "releases/$TAG.md" \
+            --latest=false
+          published_digest="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$ASSET\") | .digest")"
+          if [[ "$published_digest" != "sha256:$expected_sha" ]]; then
+            echo "::error::Published $TAG digest $published_digest differs from verified sha256:$expected_sha"
+            exit 1
+          fi
+          echo "PUBLISHED: $TAG asset=$ASSET sha256:$expected_sha"
