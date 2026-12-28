@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import android.Manifest
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,9 +90,21 @@ fun SettingsScreen(
         dailyEnabled = true
     }
 
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
+    // Register the permission launcher directly on the host Activity's
+    // ActivityResultRegistry. rememberLauncherForActivityResult
+    // (activity-compose 1.10.1) reads LocalActivityResultRegistryOwner
+    // from the composition, which ComponentActivity.setContent does not
+    // provide in this build — opening Settings crashed with
+    // "No ActivityResultRegistryOwner was provided via
+    // LocalActivityResultRegistryOwner". Manual registration (same
+    // pattern as SafBridgeActivity) works regardless of composition
+    // locals and survives configuration changes via the registry key.
+    val hostActivity = remember(context) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<ComponentActivity>()
+            .firstOrNull()
+    }
+    val permissionCallback = rememberUpdatedState { granted: Boolean ->
         if (granted) {
             enableDailyForecast()
         } else {
@@ -100,6 +116,16 @@ fun SettingsScreen(
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+    val notificationPermissionLauncher = remember(hostActivity) {
+        hostActivity?.activityResultRegistry?.register(
+            "settings-notification-permission",
+            ActivityResultContracts.RequestPermission(),
+            ActivityResultCallback<Boolean> { granted -> permissionCallback.value(granted) }
+        )
+    }
+    DisposableEffect(notificationPermissionLauncher) {
+        onDispose { notificationPermissionLauncher?.unregister() }
     }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
 
@@ -338,9 +364,18 @@ fun SettingsScreen(
                                 if (granted) {
                                     enableDailyForecast()
                                 } else {
-                                    notificationPermissionLauncher.launch(
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    )
+                                    val launcher = notificationPermissionLauncher
+                                    if (launcher != null) {
+                                        launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        dailyEnabled = false
+                                        Toast.makeText(
+                                            context,
+                                            if (tamil) "அறிவிப்பு அனுமதி தேவை — அமைப்புகளில் அனுமதிக்கவும்."
+                                            else "Notification permission needed — allow it in system settings.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
                             } else {
                                 AppPrefs.setDailyNotificationEnabled(context, false)
