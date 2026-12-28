@@ -118,7 +118,7 @@ fun BtrScreen(
 
     fun addAnchor(kindKey: String, date: LocalDate, negative: Boolean) {
         eventRows = eventRows + EventRowState(
-            "e${System.nanoTime()}", kindKey, date.toString(), negative
+            "e${System.nanoTime()}", kindKey, SlashDate.format(date), negative
         )
     }
 
@@ -182,7 +182,7 @@ fun BtrScreen(
     @Composable
     fun MaterialDatePickerDialog(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = initial.atStartOfDay(zone).toInstant().toEpochMilli()
+            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(zone).toInstant().toEpochMilli()
         )
         DatePickerDialog(
             onDismissRequest = { pickerRequest = null; pickerCallback = null },

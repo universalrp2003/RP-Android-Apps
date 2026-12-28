@@ -73,7 +73,7 @@ private fun SlashDateFieldCore(
     val okText = if (tamil) "சரி" else "OK"
     val cancelText = if (tamil) "ரத்து" else "Cancel"
     var showPicker by remember { mutableStateOf(false) }
-    val digits = SlashDate.digitsOf(text)
+    val digits = SlashDate.digitsOf(SlashDate.toDisplayText(text))
     val parsed = if (digits.length == 8) SlashDate.parseDigits(digits) else null
     val invalid = digits.length == 8 && parsed == null
 
@@ -108,7 +108,7 @@ private fun SlashDateFieldCore(
         // Bidirectional sync: a fully typed date pre-selects here.
         val initial = parsed ?: SlashDate.parse(text) ?: LocalDate.now()
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
