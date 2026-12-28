@@ -266,7 +266,7 @@ class BtrEngineTest {
             events, AstrologySettings.DEFAULT
         )
         assertEquals(2, eval.matches.size)
-        assertTrue(eval.matches.all { it.event.kindKey == "child" && it.score in 0..10 })
+        assertTrue(eval.matches.all { it.event.kindKey == "child" && it.score in 0.0..10.0 })
 
         val candidates = BtrEngine.scanModeB(
             AstrologySettings.DEFAULT, recorded, zone,
@@ -274,7 +274,7 @@ class BtrEngineTest {
             events
         ) { instant -> fixtureChart(LocalDateTime.ofInstant(instant, zone)) }
         for (c in candidates) {
-            assertTrue(c.totalScore in 0..(c.perEvent.size * 10))
+            assertTrue(c.totalScore in 0.0..(c.perEvent.size * 10.0))
             assertTrue(!c.windowEnd.isBefore(c.windowStart))
             // Both same-type events evaluated individually on every card.
             assertEquals(
@@ -342,11 +342,11 @@ class BtrEngineTest {
             events, AstrologySettings.DEFAULT
         )
         val neg = eval.matches.first()
-        assertTrue(neg.score in 0..5)
+        assertTrue(neg.score in 0.0..5.0)
         // Negative: satisfied (+5) exactly when the event does not trigger.
-        assertEquals(neg.score == 5, neg.matches)
+        assertEquals(neg.score == 5.0, neg.matches)
         val pos = eval.matches[1]
-        assertTrue(pos.score in 0..10)
+        assertTrue(pos.score in 0.0..10.0)
     }
 
     @Test
@@ -386,6 +386,127 @@ class BtrEngineTest {
         }
     }
 
+
+    // --- Owner 0.8.9 strict scoring: primary-house gate, level tiers,
+    // DBAS penalties, transit confirmation, mismatch reasons. ---
+
+    @Test
+    fun cslPromiseGateRequiresPrimaryHouse() {
+        val (primary, supporting, denying) = BtrEngine.promiseSetsFor("marriage")
+        // Supporting only (11 at A/B): capped at 1.0 — never full 2.5.
+        assertEquals(1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(11), emptySet()), 0.001)
+        // Primary at A/B with no denial: full 2.5.
+        assertEquals(2.5, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(7), emptySet()), 0.001)
+        // Primary with strong denial present: capped at 1.0.
+        assertEquals(1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(7, 1), emptySet()), 0.001)
+        // Denying only: -1.0 penalty.
+        assertEquals(-1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, setOf(6), emptySet()), 0.001)
+        // Primary only at Level C/D: supporting tier 1.0.
+        assertEquals(1.0, BtrEngine.cslPromisePoints(primary, supporting, denying, emptySet(), setOf(7)), 0.001)
+        assertEquals(0.0, BtrEngine.cslPromisePoints(primary, supporting, denying, emptySet(), emptySet()), 0.001)
+    }
+
+    @Test
+    fun sslPrecisionNeedsPrimaryAtAB() {
+        val (primary, supporting, denying) = BtrEngine.promiseSetsFor("marriage")
+        assertEquals(2.0, BtrEngine.sslPrecisionPoints(primary, supporting, denying, setOf(7), emptySet()), 0.001)
+        assertEquals(0.5, BtrEngine.sslPrecisionPoints(primary, supporting, denying, setOf(11), emptySet()), 0.001)
+        assertEquals(0.5, BtrEngine.sslPrecisionPoints(primary, supporting, denying, emptySet(), setOf(7)), 0.001)
+        assertEquals(0.0, BtrEngine.sslPrecisionPoints(primary, supporting, denying, setOf(1), emptySet()), 0.001)
+    }
+
+    @Test
+    fun dbasPointsPrimaryGateAndPenalties() {
+        val (primary, supporting, denying) = BtrEngine.promiseSetsFor("marriage")
+        val none: List<Set<Int>> = List(4) { emptySet() }
+        // All lords primary at A/B: full 3.5.
+        assertEquals(3.5, BtrEngine.dbasPoints(primary, supporting, denying,
+            listOf(setOf(7), setOf(7), setOf(7), setOf(7)), none), 0.001)
+        // Supporting (11) only at A/B — the old Level-D bug: half credit.
+        assertEquals(1.75, BtrEngine.dbasPoints(primary, supporting, denying,
+            listOf(setOf(11), setOf(11), setOf(11), setOf(11)), none), 0.001)
+        // Primary only at Level C/D: quarter credit.
+        assertEquals(0.875, BtrEngine.dbasPoints(primary, supporting, denying,
+            none, listOf(setOf(7), setOf(7), setOf(7), setOf(7))), 0.001)
+        // Bhukti denying (1) without primary: -0.75 penalty.
+        // D .5 + B (0 - .75) + A 1.0 + S 1.0 = 1.75 after the floor.
+        assertEquals(1.75, BtrEngine.dbasPoints(primary, supporting, denying,
+            listOf(setOf(7), setOf(1), setOf(7), setOf(7)), none), 0.001)
+    }
+
+    @Test
+    fun strictScoreSupportingOnlyMarriageFailsWithMismatch() {
+        val chain = listOf(Graha.RAHU, Graha.JUPITER, Graha.MARS, Graha.VENUS)
+        val sigAB = chain.associateWith { setOf(11) } // 11 only: old bug scored this up to 10
+        val bd = BtrEngine.strictEventScore(
+            kindKey = "marriage",
+            cslStarLordSigAB = setOf(11), cslStarLordSigCD = emptySet(),
+            sslSigAB = setOf(11), sslSigCD = emptySet(),
+            chainLords = chain,
+            lordSigAB = sigAB, lordSigCD = emptyMap(),
+            transitSunLon = null, transitMoonLon = null,
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+        )
+        assertTrue(bd.mismatch)
+        assertEquals(1.0, bd.cslPoints, 0.001)
+        assertEquals(0.5, bd.sslPoints, 0.001)
+        assertEquals(1.75, bd.dbasPoints, 0.001)
+        assertTrue("total=${bd.total}", bd.total < 6.5)
+        assertTrue(bd.reasonEn.contains("Bhukti/Antara"))
+        assertTrue(bd.reasonTa.isNotBlank())
+    }
+
+    @Test
+    fun strictScorePrimaryEverywhereWithTransitHit() {
+        // Bhukti = VENUS; transit Sun at 20° sits in Bharani (star lord Venus).
+        val chain = listOf(Graha.SATURN, Graha.VENUS, Graha.MARS, Graha.MERCURY)
+        val sigAB = chain.associateWith { setOf(7) }
+        val bd = BtrEngine.strictEventScore(
+            kindKey = "marriage",
+            cslStarLordSigAB = setOf(7), cslStarLordSigCD = emptySet(),
+            sslSigAB = setOf(7), sslSigCD = emptySet(),
+            chainLords = chain,
+            lordSigAB = sigAB, lordSigCD = emptyMap(),
+            transitSunLon = 20.0,
+            transitMoonLon = null,
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+        )
+        assertEquals(2.5, bd.cslPoints, 0.001)
+        assertEquals(2.0, bd.sslPoints, 0.001)
+        assertEquals(3.5, bd.dbasPoints, 0.001)
+        assertEquals(1.0, bd.transitPoints, 0.001)
+        assertEquals(9.0, bd.total, 0.001)
+        assertTrue(!bd.mismatch)
+    }
+
+    @Test
+    fun evaluateStrictComponentsAreConsistentAcrossSwappedDates() {
+        val chart = fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30))
+        val events = listOf(
+            BtrEngine.LifeEvent(
+                "marriage", LocalDate.of(2008, 9, 14), "Marriage", "திருமணம்",
+                BtrEngine.housesFor("marriage")
+            ),
+            BtrEngine.LifeEvent(
+                "marriage", LocalDate.of(2015, 3, 3), "Marriage", "திருமணம்",
+                BtrEngine.housesFor("marriage")
+            )
+        )
+        val eval = BtrEngine.evaluateEventCandidate(chart, events, AstrologySettings.DEFAULT)
+        assertEquals(2, eval.matches.size)
+        for (m in eval.matches) {
+            assertTrue(m.score in 0.0..10.0)
+            val expect = (m.cslPoints + m.sslPoints + m.dbasPoints + m.transitPoints)
+                .coerceIn(0.0, 10.0)
+            assertEquals(expect, m.score, 0.001)
+            assertEquals(m.score >= 6.5 && !m.mismatch, m.matches)
+            if (!m.matches) assertTrue(m.reasonEn.isNotBlank() && m.reasonTa.isNotBlank())
+        }
+        // A swapped/fake date cannot reach a clean 10 via supporting houses:
+        // at least one date must be a mismatch or score below full marks.
+        assertTrue(eval.matches.any { it.mismatch || it.score < 10.0 })
+    }
+
     @Test
     fun twoStageScanReturnsTopWindows() {
         val zone = ZoneId.of("Asia/Kolkata")
@@ -404,7 +525,7 @@ class BtrEngineTest {
         assertTrue("candidates=$candidates", candidates.isNotEmpty())
         assertTrue(candidates.size <= 5)
         for (c in candidates) {
-            assertTrue(c.totalScore in 0..10)
+            assertTrue(c.totalScore in 0.0..10.0)
             assertTrue(!c.windowEnd.isBefore(c.windowStart))
             assertEquals(1, c.perEvent.size)
         }

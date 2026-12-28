@@ -25,10 +25,13 @@ import java.time.ZoneId
  *
  * Life-event verification (owner 0.8.0 redesign — the Mode A UI tab
  * is removed; the Mode A engine core above stays for regression
- * tests): 14 event kinds, positive anchors scored CSL +3 / SSL +2 /
- * DBAS +5, negative ("did-not-happen") anchors +5 when the event
- * does not trigger, a past-event auto-predictor over the DBAS
- * history, and a two-stage (15s coarse / 2s fine) solver.
+ * tests): 14 event kinds, strict owner-0.8.9 scoring (CSL promise
+ * via Star Lord 2.5 + SSL precision 2.0 + level-weighted D-B-A-S 3.5
+ * + event-date transit confirmation 2.0 = 10/event; ✓ only at
+ * >= 6.5 with Bhukti/Antara on the primary house), negative
+ * ("did-not-happen") anchors +5 when the event does not trigger, a
+ * past-event auto-predictor over the DBAS history, and a two-stage
+ * (15s coarse / 2s fine) solver.
  */
 object BtrEngine {
 
@@ -71,7 +74,18 @@ object BtrEngine {
         val cslSignifies: Set<Int>,
         val csl: Graha? = null,
         val ssl: Graha? = null,
-        val score: Int = 0,
+        /** Strict 0..10 score (owner 0.8.9); negatives score 0 or 5. */
+        val score: Double = 0.0,
+        /** Component breakdown: CSL 2.5 + SSL 2.0 + DBAS 3.5 + Transit 2.0. */
+        val cslPoints: Double = 0.0,
+        val sslPoints: Double = 0.0,
+        val dbasPoints: Double = 0.0,
+        val transitPoints: Double = 0.0,
+        /** Neither Bhukti nor Antara signifies the primary house (A/B). */
+        val mismatch: Boolean = false,
+        /** Exact failure reason for ✗ events (empty when matched). */
+        val reasonEn: String = "",
+        val reasonTa: String = "",
         val noteEn: String,
         val noteTa: String
     )
@@ -81,7 +95,7 @@ object BtrEngine {
         val lagnaLevels: FiveLevels,
         val matches: Int,
         val perEvent: List<EventMatch>,
-        val totalScore: Int = 0,
+        val totalScore: Double = 0.0,
         /** Identical-evaluation window this candidate was grouped from. */
         val windowStart: Instant = birthInstant,
         val windowEnd: Instant = birthInstant,
@@ -325,10 +339,12 @@ object BtrEngine {
         "child" -> 5
         "firstjob", "job", "promotion" -> 10
         "business" -> 7
-        "house", "vehicle", "degree", "loss" -> 4
+        "house", "vehicle", "degree" -> 4
+        "loss" -> 8
         "foreign" -> 9
         "travel" -> 12
-        "surgery", "legal" -> 6
+        "surgery" -> 8
+        "legal" -> 6
         "accident" -> 8
         "gain" -> 11
         else -> 11
@@ -339,21 +355,22 @@ object BtrEngine {
      * supporting houses, and negating houses (12th from primary etc.).
      */
     fun promiseSetsFor(kindKey: String): Triple<Set<Int>, Set<Int>, Set<Int>> = when (kindKey) {
+        // Owner 0.8.9 strict definitions: primary / supporting / denying.
         "marriage" -> Triple(setOf(7), setOf(2, 11), setOf(1, 6, 10))
         "child" -> Triple(setOf(5), setOf(2, 11), setOf(1, 4, 10))
-        "firstjob", "job" -> Triple(setOf(10), setOf(2, 6, 11), setOf(9, 12))
-        "promotion" -> Triple(setOf(10), setOf(2, 6, 11, 3, 9), setOf(12))
-        "business" -> Triple(setOf(7, 10), setOf(2, 11), setOf(6, 12))
-        "house" -> Triple(setOf(4), setOf(11, 12), setOf(8))
-        "vehicle" -> Triple(setOf(4), setOf(11), setOf(8, 12))
-        "degree" -> Triple(setOf(4, 9), setOf(11), setOf(8, 12))
-        "foreign" -> Triple(setOf(9, 12), setOf(3), setOf(8))
-        "travel" -> Triple(setOf(9, 12), setOf(3), setOf(8, 11))
-        "surgery" -> Triple(setOf(6, 8), setOf(12), setOf(5, 7, 11))
-        "accident" -> Triple(setOf(8), setOf(6, 12), setOf(5, 7, 11))
+        "firstjob", "job" -> Triple(setOf(6, 10), setOf(2, 11), setOf(5, 9, 12))
+        "promotion" -> Triple(setOf(6, 10), setOf(2, 11), setOf(5, 9, 12))
+        "business" -> Triple(setOf(7, 10), setOf(2, 11), setOf(5, 8, 12))
+        "house" -> Triple(setOf(4), setOf(11, 12), setOf(3, 8))
+        "vehicle" -> Triple(setOf(4), setOf(11), setOf(3, 8, 12))
+        "degree" -> Triple(setOf(4, 9), setOf(11), setOf(3, 8))
+        "foreign" -> Triple(setOf(9, 12), setOf(3), setOf(2, 4, 11))
+        "travel" -> Triple(setOf(9, 12), setOf(3), setOf(2, 4, 11))
+        "surgery" -> Triple(setOf(8, 12), setOf(6), setOf(1, 11))
+        "accident" -> Triple(setOf(8, 12), setOf(6), setOf(1, 11))
         "gain" -> Triple(setOf(2, 11), setOf(6), setOf(8, 12))
-        "legal" -> Triple(setOf(6), setOf(8, 12), setOf(5, 7, 11))
-        "loss" -> Triple(setOf(2, 7, 8, 12), emptySet(), setOf(1, 6, 10))
+        "legal" -> Triple(setOf(6), setOf(8, 11, 12), emptySet())
+        "loss" -> Triple(setOf(8, 12), setOf(2, 7), emptySet())
         else -> Triple(setOf(11), emptySet(), setOf(10))
     }
 
@@ -384,87 +401,308 @@ object BtrEngine {
     fun maxScoreFor(events: List<LifeEvent>): Int =
         events.sumOf { if (it.negative) 5 else 10 }
 
+    // ------------------------------------------------------------------
+    // Strict verification scoring (owner 0.8.9). Replaces the loose
+    // 0.8.0 any-level/any-focus check (where a Level-D 11th-house
+    // significator alone could score a fake date 10/10): per positive
+    // event, CSL promise via its Star Lord (2.5) + SSL precision (2.0)
+    // + level-weighted D-B-A-S (3.5) + transit confirmation (2.0), all
+    // gated on the PRIMARY house. ✓ requires >= 6.5 AND Bhukti or
+    // Antara signifying the primary house at Level A/B. The loose
+    // eventScore above remains only for the past-event predictor.
+    // ------------------------------------------------------------------
+
+    /** Minimum strict score for a ✓ (of 10). */
+    const val MATCH_THRESHOLD = 6.5
+
+    data class EventScoreBreakdown(
+        val cslPoints: Double,
+        val sslPoints: Double,
+        val dbasPoints: Double,
+        val transitPoints: Double,
+        val total: Double,
+        val mismatch: Boolean,
+        val reasonEn: String,
+        val reasonTa: String
+    )
+
+    /** Points display: integral values without decimals ("8", "2.5"). */
+    fun ptsText(v: Double): String =
+        if (v == kotlin.math.floor(v)) v.toInt().toString()
+        else String.format(java.util.Locale.US, "%.1f", v)
+
+    private fun ordinalEn(n: Int): String = when (n % 100) {
+        11, 12, 13 -> "${n}th"
+        else -> when (n % 10) {
+            1 -> "${n}st"; 2 -> "${n}nd"; 3 -> "${n}rd"; else -> "${n}th"
+        }
+    }
+
     /**
-     * Scores one candidate birth instant for Mode B. [chartAt] builds
-     * the natal chart for the candidate; [significatorsOf] returns
-     * per-planet signified houses.
+     * CSL promise 0..2.5 (may go to -1.0): full 2.5 only when the CSL's
+     * Star Lord signifies a PRIMARY house at Level A/B with no strong
+     * (A/B) denial; supporting-only caps at 1.0; denying-only is -1.0.
+     */
+    fun cslPromisePoints(
+        primary: Set<Int>, supporting: Set<Int>, denying: Set<Int>,
+        starLordSigAB: Set<Int>, starLordSigCD: Set<Int>
+    ): Double {
+        val primaryAB = starLordSigAB.any { it in primary }
+        val denialAB = starLordSigAB.any { it in denying }
+        return when {
+            primaryAB && !denialAB -> 2.5
+            primaryAB -> 1.0
+            denialAB -> -1.0
+            starLordSigAB.any { it in supporting } ||
+                starLordSigCD.any { it in primary } -> 1.0
+            starLordSigCD.any { it in supporting } -> 0.5
+            else -> 0.0
+        }
+    }
+
+    /**
+     * SSL precision 0..2.0: full 2.0 only when the SSL signifies a
+     * PRIMARY house at Level A/B; supporting (A/B) or primary/supporting
+     * at C/D earns 0.5; denying at A/B earns 0.0. This is what makes
+     * candidate seconds (SSL changes every ~15–45 s) score differently.
+     */
+    fun sslPrecisionPoints(
+        primary: Set<Int>, supporting: Set<Int>, denying: Set<Int>,
+        sslSigAB: Set<Int>, sslSigCD: Set<Int>
+    ): Double {
+        if (sslSigAB.any { it in primary }) return 2.0
+        if (sslSigAB.any { it in denying }) return 0.0
+        if (sslSigAB.any { it in supporting } ||
+            sslSigCD.any { it in primary } ||
+            sslSigCD.any { it in supporting }
+        ) return 0.5
+        return 0.0
+    }
+
+    /**
+     * Level-weighted D-B-A-S 0..3.5 (Dasha 0.5, Bhukti/Antara/Sookshma
+     * 1.0 each): full credit only for PRIMARY at Level A/B; supporting
+     * at A/B earns half; primary at C/D earns a quarter — never full
+     * credit for Level C/D alone. Bhukti/Antara signifying a denying
+     * house (A/B) without the primary house costs -0.75 each; the
+     * component is floored at 0. [lordSigAB]/[lordSigCD] are aligned
+     * with [Dasha, Bhukti, Antara, Sookshma] (missing = empty).
+     */
+    fun dbasPoints(
+        primary: Set<Int>, supporting: Set<Int>, denying: Set<Int>,
+        lordSigAB: List<Set<Int>>, lordSigCD: List<Set<Int>>
+    ): Double {
+        val values = doubleArrayOf(0.5, 1.0, 1.0, 1.0)
+        var sum = 0.0
+        for (i in 0..3) {
+            val ab = lordSigAB.getOrElse(i) { emptySet() }
+            val cd = lordSigCD.getOrElse(i) { emptySet() }
+            val v = values[i]
+            val primaryAB = ab.any { it in primary }
+            sum += when {
+                primaryAB -> v
+                ab.any { it in supporting } -> v * 0.5
+                cd.any { it in primary } -> v * 0.25
+                else -> 0.0
+            }
+            if ((i == 1 || i == 2) && !primaryAB && ab.any { it in denying }) {
+                sum -= 0.75
+            }
+        }
+        return sum.coerceAtLeast(0.0)
+    }
+
+    /**
+     * Full strict score for one positive event. Transit Sun/Moon are
+     * the sidereal longitudes on the exact event date (noon, chart
+     * zone); either body earns +1.0 when its Star Lord or Sub Lord
+     * equals the candidate's primary CSL / CSL Star Lord / SSL, or the
+     * running Bhukti-Antara (Sun) / Antara-Sookshma (Moon) lords.
+     */
+    fun strictEventScore(
+        kindKey: String,
+        cslStarLordSigAB: Set<Int>,
+        cslStarLordSigCD: Set<Int>,
+        sslSigAB: Set<Int>,
+        sslSigCD: Set<Int>,
+        chainLords: List<Graha>,
+        lordSigAB: Map<Graha, Set<Int>>,
+        lordSigCD: Map<Graha, Set<Int>>,
+        transitSunLon: Double?,
+        transitMoonLon: Double?,
+        csl: Graha,
+        cslStarLord: Graha,
+        ssl: Graha
+    ): EventScoreBreakdown {
+        val (primary, supporting, denying) = promiseSetsFor(kindKey)
+        val cslPts = cslPromisePoints(primary, supporting, denying, cslStarLordSigAB, cslStarLordSigCD)
+        val sslPts = sslPrecisionPoints(primary, supporting, denying, sslSigAB, sslSigCD)
+        val abList = chainLords.map { lordSigAB[it].orEmpty() }
+        val cdList = chainLords.map { lordSigCD[it].orEmpty() }
+        val dbasPts = dbasPoints(primary, supporting, denying, abList, cdList)
+        val mismatch =
+            abList.getOrElse(1) { emptySet() }.none { it in primary } &&
+                abList.getOrElse(2) { emptySet() }.none { it in primary }
+
+        var transitPts = 0.0
+        val sunTargets = HashSet<Graha>().apply {
+            add(csl); add(cslStarLord); add(ssl)
+            chainLords.getOrNull(1)?.let { add(it) }
+            chainLords.getOrNull(2)?.let { add(it) }
+        }
+        val moonTargets = HashSet<Graha>().apply {
+            add(csl); add(cslStarLord); add(ssl)
+            chainLords.getOrNull(2)?.let { add(it) }
+            chainLords.getOrNull(3)?.let { add(it) }
+        }
+        if (transitSunLon != null) {
+            val starLord = Nakshatra.lordOfStar(Nakshatra.starIndexOf(transitSunLon))
+            val subLord = SubLordTable.subLordOf(transitSunLon).lord
+            if (starLord in sunTargets || subLord in sunTargets) transitPts += 1.0
+        }
+        if (transitMoonLon != null) {
+            val starLord = Nakshatra.lordOfStar(Nakshatra.starIndexOf(transitMoonLon))
+            val subLord = SubLordTable.subLordOf(transitMoonLon).lord
+            if (starLord in moonTargets || subLord in moonTargets) transitPts += 1.0
+        }
+
+        val total = (cslPts + sslPts + dbasPts + transitPts).coerceIn(0.0, 10.0)
+        val deciding = decidingHouseFor(kindKey)
+        val ord = ordinalEn(deciding)
+        val reasonEn: String
+        val reasonTa: String
+        when {
+            mismatch -> {
+                reasonEn = "Bhukti/Antara do not signify the $ord house"
+                reasonTa = "புக்தி/அந்தரம் ${deciding}ஆம் பாவத்தைக் குறிக்கவில்லை"
+            }
+            cslPts < 2.5 -> {
+                reasonEn = "CSL star lord does not promise the $ord house"
+                reasonTa = "CSL நட்சத்திர நாதன் ${deciding}ஆம் பாவத்தை உறுதி செய்யவில்லை"
+            }
+            sslPts < 2.0 -> {
+                reasonEn = "SSL does not signify the $ord house at this exact second"
+                reasonTa = "சரியான வினாடியில் SSL ${deciding}ஆம் பாவத்தைக் குறிக்கவில்லை"
+            }
+            transitPts < 2.0 -> {
+                reasonEn = "Weak transit confirmation on the event date"
+                reasonTa = "நிகழ்வு தேதியில் கோச்சார உறுதி பலவீனம்"
+            }
+            else -> {
+                reasonEn = ""
+                reasonTa = ""
+            }
+        }
+        return EventScoreBreakdown(cslPts, sslPts, dbasPts, transitPts, total, mismatch, reasonEn, reasonTa)
+    }
+
+    /**
+     * Scores one candidate birth instant for Mode B with the strict
+     * owner-0.8.9 components (see [strictEventScore]). [siderealLonAt]
+     * supplies event-date transit longitudes (Swiss Ephemeris on
+     * device; synthetic in tests; null = no transit points).
      */
     fun evaluateEventCandidate(
         chart: ChartResult,
         events: List<LifeEvent>,
-        settings: AstrologySettings
+        settings: AstrologySettings,
+        siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null }
     ): EventMatchList = run {
-        val sigByPlanet = HashMap<Graha, MutableSet<Int>>()
+        // Level-aware signification maps: A/B (strong) vs C/D (weak).
+        val sigAB = HashMap<Graha, MutableSet<Int>>()
+        val sigCD = HashMap<Graha, MutableSet<Int>>()
         for (hs in KpSignificatorEngine.houseSignificators(chart)) {
-            for (g in hs.levelA + hs.levelB + hs.levelC + hs.levelD) {
-                sigByPlanet.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            for (g in hs.levelA + hs.levelB) {
+                sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            }
+            for (g in hs.levelC + hs.levelD) {
+                sigCD.getOrPut(g) { mutableSetOf() }.add(hs.house)
             }
         }
         val birth = chart.input.localDateTime.atZone(chart.input.zoneId).toInstant()
         val matches = events.map { event ->
+            val deciding = decidingHouseFor(event.kindKey)
             val cuspLevels = RulingPlanets.levelsOf(
-                chart.cuspsSidereal[decidingHouseFor(event.kindKey) - 1]
+                chart.cuspsSidereal[deciding - 1]
             )
             val csl = cuspLevels.subLord
+            val cslStarLord = cuspLevels.starLord
             val ssl = cuspLevels.subSubLord
-            val cslSig = sigByPlanet[csl].orEmpty()
-            val sslSig = sigByPlanet[ssl].orEmpty()
-            val (primaryHouses, supportingHouses, _) = promiseSetsFor(event.kindKey)
-            val focusHouses = primaryHouses + supportingHouses
-            val cslHit = cslSig.intersect(focusHouses).isNotEmpty()
-            val sslHit = sslSig.intersect(focusHouses).isNotEmpty()
-            val promise = cslHit || sslHit
             val eventInstant = event.date.atStartOfDay(chart.input.zoneId).toInstant()
-            // 4 levels: Dasha-Bhukti-Antara-Sookshma (owner 0.7.6).
+            // 4 levels: Dasha-Bhukti-Antara-Sookshma.
             val chain = Vimshottari.runningChain(
                 birth, chart.moon.siderealLon, eventInstant,
                 levels = 4, yearDays = settings.yearDays
             )
             val chainLords = chain.map { it.lord }
-            val dbasSig = chainLords.flatMap { sigByPlanet[it].orEmpty() }.toSet()
-            val aligned = dbasSig.intersect(focusHouses).isNotEmpty()
-            val triggered = promise && aligned
-            val scored = if (event.negative) {
-                if (triggered) 0 else 5
+            // Transit confirmation at noon of the exact event date.
+            val transitInstant = event.date.atTime(12, 0).atZone(chart.input.zoneId).toInstant()
+            val breakdown = strictEventScore(
+                kindKey = event.kindKey,
+                cslStarLordSigAB = sigAB[cslStarLord].orEmpty(),
+                cslStarLordSigCD = sigCD[cslStarLord].orEmpty(),
+                sslSigAB = sigAB[ssl].orEmpty(),
+                sslSigCD = sigCD[ssl].orEmpty(),
+                chainLords = chainLords,
+                lordSigAB = sigAB,
+                lordSigCD = sigCD,
+                transitSunLon = siderealLonAt(Graha.SUN, transitInstant),
+                transitMoonLon = siderealLonAt(Graha.MOON, transitInstant),
+                csl = csl,
+                cslStarLord = cslStarLord,
+                ssl = ssl
+            )
+            val triggered = breakdown.total >= MATCH_THRESHOLD && !breakdown.mismatch
+            val scored: Double
+            val matched: Boolean
+            if (event.negative) {
+                scored = if (triggered) 0.0 else 5.0
+                matched = !triggered
             } else {
-                eventScore(event.kindKey, cslSig, sslSig, dbasSig, ssl, chainLords)
+                scored = breakdown.total
+                matched = triggered
             }
+            val chainTextEn = chain.joinToString("-") { it.lord.name(false) }
+            val chainTextTa = chain.joinToString("-") { it.lord.name(true) }
             EventMatch(
                 event = event,
-                matches = if (event.negative) !triggered else triggered,
+                matches = matched,
                 dbasLords = chainLords,
-                cslSignifies = cslSig,
+                cslSignifies = (sigAB[csl].orEmpty() + sigCD[csl].orEmpty()),
                 csl = csl,
                 ssl = ssl,
                 score = scored,
-                noteEn = buildString {
-                    append("Cusp ${decidingHouseFor(event.kindKey)} Sub Lord ${csl.name(false)} / Sub-Sub ${ssl.name(false)} ")
-                    append(if (promise) "signifies ${focusHouses.sorted().joinToString(", ")}" else "does not signify these houses")
-                    append("; DBAS ")
-                    append(chain.joinToString("-") { it.lord.name(false) })
-                    append(
-                        when {
-                            event.negative && triggered -> " triggers this event (negative anchor fails)"
-                            event.negative -> " does not trigger this event (negative anchor holds)"
-                            aligned -> " aligns"
-                            else -> " does not align"
-                        }
-                    )
-                },
-                noteTa = buildString {
-                    append(decidingHouseFor(event.kindKey)).append("ஆம் பாவ உபநாதன் ${csl.name(true)} / உப-உபநாதன் ${ssl.name(true)} ")
-                    append(if (promise) "${focusHouses.sorted().joinToString(", ")}ஐக் குறிக்கிறது" else "இந்தப் பாவங்களைக் குறிக்கவில்லை")
-                    append("; DBAS ")
-                    append(chain.joinToString("-") { it.lord.name(true) })
-                    append(
-                        when {
-                            event.negative && triggered -> " இந்த நிகழ்வைத் தூண்டுகிறது (எதிர்மறை நிபந்தனை தோல்வி)"
-                            event.negative -> " இந்த நிகழ்வைத் தூண்டவில்லை (எதிர்மறை நிபந்தனை நிறைவு)"
-                            aligned -> " பொருந்துகிறது"
-                            else -> " பொருந்தவில்லை"
-                        }
-                    )
-                }
+                cslPoints = breakdown.cslPoints,
+                sslPoints = breakdown.sslPoints,
+                dbasPoints = breakdown.dbasPoints,
+                transitPoints = breakdown.transitPoints,
+                mismatch = breakdown.mismatch,
+                reasonEn = breakdown.reasonEn,
+                reasonTa = breakdown.reasonTa,
+                noteEn = "Cusp $deciding CSL ${csl.name(false)} via ${cslStarLord.name(false)} " +
+                    "${ptsText(breakdown.cslPoints)}/2.5 · SSL ${ssl.name(false)} " +
+                    "${ptsText(breakdown.sslPoints)}/2 · DBAS $chainTextEn " +
+                    "${ptsText(breakdown.dbasPoints)}/3.5 · Transit " +
+                    "${ptsText(breakdown.transitPoints)}/2 = ${ptsText(breakdown.total)}/10" +
+                    if (event.negative) {
+                        if (triggered) " — triggers (negative anchor fails)" else " — absent (negative anchor holds)"
+                    } else if (matched) {
+                        " — ✓"
+                    } else {
+                        " — ✗"
+                    },
+                noteTa = "பாவம் $deciding CSL ${csl.name(true)} (நட்சத்திர நாதன் ${cslStarLord.name(true)}) " +
+                    "${ptsText(breakdown.cslPoints)}/2.5 · SSL ${ssl.name(true)} " +
+                    "${ptsText(breakdown.sslPoints)}/2 · DBAS $chainTextTa " +
+                    "${ptsText(breakdown.dbasPoints)}/3.5 · கோச்சாரம் " +
+                    "${ptsText(breakdown.transitPoints)}/2 = ${ptsText(breakdown.total)}/10" +
+                    if (event.negative) {
+                        if (triggered) " — தூண்டுகிறது (எதிர்மறை தோல்வி)" else " — இல்லை (எதிர்மறை நிறைவு)"
+                    } else if (matched) {
+                        " — ✓"
+                    } else {
+                        " — ✗"
+                    }
             )
         }
         EventMatchList(matches)
@@ -485,6 +723,7 @@ object BtrEngine {
         zone: ZoneId,
         place: Place,
         events: List<LifeEvent>,
+        siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null },
         chartAt: (Instant) -> ChartResult?
     ): List<EventCandidate> {
         val scanned = ArrayList<EventCandidate>()
@@ -493,7 +732,7 @@ object BtrEngine {
         while (!t.isAfter(end)) {
             val chart = chartAt(t)
             if (chart != null) {
-                val eval = evaluateEventCandidate(chart, events, settings)
+                val eval = evaluateEventCandidate(chart, events, settings, siderealLonAt)
                 scanned += EventCandidate(
                     birthInstant = t,
                     lagnaLevels = RulingPlanets.lagnaLevels(chart),
@@ -538,7 +777,7 @@ object BtrEngine {
             prev = cand
         }
         flushGroup()
-        return windows.filter { it.matches > 0 }.sortedWith(
+        return windows.filter { it.totalScore > 0.0 }.sortedWith(
             compareByDescending<EventCandidate> { it.totalScore }
                 .thenByDescending { it.matches }
                 .thenBy { absDurationSeconds(it.midpoint, recorded) }
@@ -796,11 +1035,12 @@ object BtrEngine {
         place: Place,
         events: List<LifeEvent>,
         chartAt: (Instant) -> ChartResult?,
-        windowMinutes: Int
+        windowMinutes: Int,
+        siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null }
     ): List<EventCandidate> {
         fun evaluateAt(t: Instant): EventCandidate? {
             val chart = chartAt(t) ?: return null
-            val eval = evaluateEventCandidate(chart, events, settings)
+            val eval = evaluateEventCandidate(chart, events, settings, siderealLonAt)
             return EventCandidate(
                 birthInstant = t,
                 lagnaLevels = RulingPlanets.lagnaLevels(chart),
@@ -870,7 +1110,7 @@ object BtrEngine {
         }
         val merged = (refined + windows1)
             .distinctBy { Triple(it.windowStart, it.windowEnd, it.totalScore) }
-            .filter { it.matches > 0 || it.totalScore > 0 }
+            .filter { it.totalScore > 0.0 }
         return merged.sortedWith(
             compareByDescending<EventCandidate> { it.totalScore }
                 .thenByDescending { it.matches }
