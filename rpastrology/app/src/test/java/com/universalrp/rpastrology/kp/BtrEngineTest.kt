@@ -284,22 +284,30 @@ class BtrEngineTest {
         }
         // 361 samples at 5 s steps group into far fewer windows.
         assertTrue("windows=${candidates.size}", candidates.size in 1..250)
-        // Ranking: totalScore desc, then matches desc, then closest.
+        // Ranking (owner 0.8.12): positive matches desc, positive
+        // score desc, capped total desc, then closest. (All events
+        // here are positive, so positive score == total score.)
+        fun posMatches(c: BtrEngine.EventCandidate) =
+            c.perEvent.count { !it.event.negative && it.matches }
+        fun posScore(c: BtrEngine.EventCandidate) =
+            c.perEvent.filter { !it.event.negative }.sumOf { it.score }
         for (i in 0 until candidates.size - 1) {
             val a = candidates[i]
             val b = candidates[i + 1]
             assertTrue(
-                a.totalScore > b.totalScore ||
-                    (a.totalScore == b.totalScore && a.matches >= b.matches)
+                posMatches(a) > posMatches(b) ||
+                    (posMatches(a) == posMatches(b) && posScore(a) > posScore(b)) ||
+                    (posMatches(a) == posMatches(b) && posScore(a) == posScore(b) &&
+                        a.totalScore >= b.totalScore)
             )
         }
     }
 
-    // --- Owner 0.8.0: 14 kinds, negative anchors, predictor, solver ---
+    // --- Owner 0.8.0/0.8.12: 16 kinds, negative anchors (2.0, capped), predictor, solver ---
 
     @Test
-    fun fourteenEventKindsWithSpecHouses() {
-        assertEquals(14, BtrEngine.EVENT_KINDS.size)
+    fun sixteenEventKindsWithSpecHouses() {
+        assertEquals(16, BtrEngine.EVENT_KINDS.size)
         assertEquals(setOf(4, 11, 12), BtrEngine.housesFor("house"))
         assertEquals(setOf(4, 11), BtrEngine.housesFor("vehicle"))
         assertEquals(setOf(4, 9, 11), BtrEngine.housesFor("degree"))
@@ -311,10 +319,30 @@ class BtrEngineTest {
         assertEquals(8, BtrEngine.decidingHouseFor("accident"))
         assertEquals(11, BtrEngine.decidingHouseFor("gain"))
         assertEquals(setOf(2, 7, 10, 11), BtrEngine.housesFor("business"))
+        // Owner 0.8.12 additions.
+        assertEquals(3, BtrEngine.decidingHouseFor("place_change"))
+        assertEquals(4, BtrEngine.decidingHouseFor("family_home"))
+        assertEquals(
+            Triple(setOf(3, 12), setOf(4, 9), setOf(2, 11)),
+            BtrEngine.promiseSetsFor("place_change")
+        )
+        assertEquals(
+            Triple(setOf(4, 12), setOf(9, 11), setOf(3, 5, 8)),
+            BtrEngine.promiseSetsFor("family_home")
+        )
+        assertTrue(BtrEngine.EVENT_KINDS.any {
+            it.first == "place_change" &&
+                it.second.first == "Residence / Place Change" && it.second.second == "இடமாற்றம்"
+        })
+        assertTrue(BtrEngine.EVENT_KINDS.any {
+            it.first == "family_home" &&
+                it.second.first == "Family Home / Father's Property" &&
+                it.second.second == "குடும்ப வீடு / தந்தை சொத்து"
+        })
     }
 
     @Test
-    fun negativeAnchorsScoreFiveWhenEventAbsent() {
+    fun negativeAnchorsScoreTwoWhenEventAbsent() {
         val events = listOf(
             BtrEngine.LifeEvent(
                 "child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு",
@@ -335,16 +363,16 @@ class BtrEngineTest {
         assertEquals(2, rows.size)
         assertTrue(rows[0].negative)
         assertTrue(!rows[1].negative)
-        assertEquals(5 + 10, BtrEngine.maxScoreFor(rows))
+        assertEquals(2 + 10, BtrEngine.maxScoreFor(rows))
 
         val eval = BtrEngine.evaluateEventCandidate(
             fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30)),
             events, AstrologySettings.DEFAULT
         )
         val neg = eval.matches.first()
-        assertTrue(neg.score in 0.0..5.0)
-        // Negative: satisfied (+5) exactly when the event does not trigger.
-        assertEquals(neg.score == 5.0, neg.matches)
+        assertTrue(neg.score in 0.0..2.0)
+        // Negative: satisfied (+2) exactly when the event does not trigger.
+        assertEquals(neg.score == 2.0, neg.matches)
         val pos = eval.matches[1]
         assertTrue(pos.score in 0.0..10.0)
     }
@@ -528,6 +556,149 @@ class BtrEngineTest {
             assertTrue(c.totalScore in 0.0..10.0)
             assertTrue(!c.windowEnd.isBefore(c.windowStart))
             assertEquals(1, c.perEvent.size)
+        }
+    }
+
+    @Test
+    fun strictMismatchRelaxedToAnyLevelPrimaryPlusSupporting() {
+        val chain = listOf(Graha.SATURN, Graha.VENUS, Graha.MARS, Graha.MERCURY)
+        // Primary (7) only at Level C/D (Dasha+Bhukti), supporting (2)
+        // at C/D in Antara: the old A/B-only gate failed this; the
+        // relaxed any-level gate (owner 0.8.12) must pass it.
+        val bd = BtrEngine.strictEventScore(
+            kindKey = "marriage",
+            cslStarLordSigAB = setOf(7), cslStarLordSigCD = emptySet(),
+            sslSigAB = setOf(7), sslSigCD = emptySet(),
+            chainLords = chain,
+            lordSigAB = emptyMap(),
+            lordSigCD = mapOf(
+                Graha.SATURN to setOf(7),
+                Graha.VENUS to setOf(7),
+                Graha.MARS to setOf(2),
+                Graha.MERCURY to emptySet()
+            ),
+            transitSunLon = null, transitMoonLon = null,
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+        )
+        assertTrue(!bd.mismatch)
+    }
+
+    @Test
+    fun strictMismatchWhenBhuktiAntaraMissPrimaryAndSupporting() {
+        val chain = listOf(Graha.SATURN, Graha.VENUS, Graha.MARS, Graha.MERCURY)
+        // Dasha signifies primary (7) at A/B, but Bhukti/Antara signify
+        // neither primary nor supporting (2/11) at any level -> mismatch.
+        val bd = BtrEngine.strictEventScore(
+            kindKey = "marriage",
+            cslStarLordSigAB = setOf(7), cslStarLordSigCD = emptySet(),
+            sslSigAB = setOf(7), sslSigCD = emptySet(),
+            chainLords = chain,
+            lordSigAB = mapOf(Graha.SATURN to setOf(7)),
+            lordSigCD = mapOf(
+                Graha.VENUS to setOf(4),
+                Graha.MARS to setOf(5)
+            ),
+            transitSunLon = null, transitMoonLon = null,
+            csl = Graha.JUPITER, cslStarLord = Graha.MARS, ssl = Graha.VENUS
+        )
+        assertTrue(bd.mismatch)
+    }
+
+    @Test
+    fun cslPromiseUsesCslPlanetsStarLordNotCuspStarLord() {
+        // Owner 0.8.12 regression: marriage deciding cusp 7 (28.9288°)
+        // has cusp Star Lord SUN and CSL MARS; Mars' own natal Star
+        // Lord is JUPITER. Strict CSL promise must evaluate JUPITER's
+        // significations (+1.0 here), not the cusp Star Lord's (-1.0).
+        val chart = fixtureChart(LocalDateTime.of(1981, 8, 13, 12, 26, 30))
+        val cuspLevels = RulingPlanets.levelsOf(chart.cuspsSidereal[6])
+        assertEquals(Graha.MARS, cuspLevels.subLord)
+        assertEquals(Graha.SUN, cuspLevels.starLord)
+        assertEquals(Graha.JUPITER, chart.planet(Graha.MARS).starLord)
+
+        val sigAB = HashMap<Graha, MutableSet<Int>>()
+        val sigCD = HashMap<Graha, MutableSet<Int>>()
+        for (hs in KpSignificatorEngine.houseSignificators(chart)) {
+            for (g in hs.levelA + hs.levelB) sigAB.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            for (g in hs.levelC + hs.levelD) sigCD.getOrPut(g) { mutableSetOf() }.add(hs.house)
+        }
+        val (primary, supporting, denying) = BtrEngine.promiseSetsFor("marriage")
+        val expected = BtrEngine.cslPromisePoints(
+            primary, supporting, denying,
+            sigAB[Graha.JUPITER].orEmpty(), sigCD[Graha.JUPITER].orEmpty()
+        )
+        val cuspBased = BtrEngine.cslPromisePoints(
+            primary, supporting, denying,
+            sigAB[Graha.SUN].orEmpty(), sigCD[Graha.SUN].orEmpty()
+        )
+        assertEquals(1.0, expected, 0.001)
+        assertEquals(-1.0, cuspBased, 0.001)
+
+        val eval = BtrEngine.evaluateEventCandidate(
+            chart,
+            listOf(
+                BtrEngine.LifeEvent(
+                    "marriage", LocalDate.of(2008, 9, 14), "Marriage", "திருமணம்",
+                    BtrEngine.housesFor("marriage")
+                )
+            ),
+            AstrologySettings.DEFAULT
+        )
+        assertEquals(Graha.MARS, eval.matches[0].csl)
+        assertEquals(expected, eval.matches[0].cslPoints, 0.001)
+    }
+
+    @Test
+    fun scanModeBNegativesCappedAndPositiveMatchesRankFirst() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val recorded = Instant.parse("1981-08-13T06:56:30Z")
+        val events = listOf(
+            BtrEngine.LifeEvent(
+                "child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு",
+                BtrEngine.housesFor("child")
+            ),
+            BtrEngine.LifeEvent(
+                "child", LocalDate.of(2015, 12, 15), "Child Birth", "குழந்தை பிறப்பு",
+                BtrEngine.housesFor("child"), negative = true
+            ),
+            BtrEngine.LifeEvent(
+                "marriage", LocalDate.of(2008, 9, 14), "Marriage", "திருமணம்",
+                BtrEngine.housesFor("marriage"), negative = true
+            )
+        )
+        val candidates = BtrEngine.scanModeB(
+            AstrologySettings.DEFAULT, recorded, zone,
+            Place("Oddanchatram", "ஒட்டன்சத்திரம்", 10.5535, 77.8213, "Asia/Kolkata"),
+            events
+        ) { instant -> fixtureChart(LocalDateTime.ofInstant(instant, zone)) }
+        assertTrue(candidates.isNotEmpty())
+
+        fun posMatches(c: BtrEngine.EventCandidate) =
+            c.perEvent.count { !it.event.negative && it.matches }
+        fun posScore(c: BtrEngine.EventCandidate) =
+            c.perEvent.filter { !it.event.negative }.sumOf { it.score }
+
+        for (c in candidates) {
+            // Each negative scores 0.0 or 2.0; combined negatives are
+            // capped at 25% of the single positive maximum (2.5).
+            for (m in c.perEvent.filter { it.event.negative }) {
+                assertTrue(m.score == 0.0 || m.score == 2.0)
+            }
+            val negScore = c.perEvent.filter { it.event.negative }.sumOf { it.score }
+            assertTrue(c.totalScore <= posScore(c) + minOf(negScore, 2.5) + 1e-9)
+            assertTrue(c.totalScore >= posScore(c) - 1e-9)
+        }
+        // Ranking: >= 1 positive match always outranks 0; then positive
+        // score, then capped total (lexicographic, non-increasing).
+        for (i in 0 until candidates.size - 1) {
+            val a = candidates[i]
+            val b = candidates[i + 1]
+            assertTrue(
+                posMatches(a) > posMatches(b) ||
+                    (posMatches(a) == posMatches(b) && posScore(a) > posScore(b)) ||
+                    (posMatches(a) == posMatches(b) && posScore(a) == posScore(b) &&
+                        a.totalScore >= b.totalScore)
+            )
         }
     }
 }

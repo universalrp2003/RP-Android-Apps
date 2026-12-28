@@ -24,7 +24,8 @@ import com.universalrp.rpastrology.engine.PlanetPosition
  * Devaraj effective links of a planet P: the houses whose cuspal sub-lord
  * is P's star lord, plus those whose cuspal sub-lord is P's sub lord, plus
  * — when P is untenanted (no planet stands in P's star or sub) — the
- * houses whose cuspal sub-lord is P itself.
+ * houses whose cuspal sub-lord is P itself. A graha owning no cusp as
+ * Sub Lord (`#` case) falls back to the cusps where it is Sub-Sub Lord.
  */
 object KpSignificatorEngine {
 
@@ -104,6 +105,17 @@ object KpSignificatorEngine {
         return out
     }
 
+    /** Cuspal sub-sub-lord ownership: graha -> houses whose cusp sub-sub-lord it is. */
+    fun subSubLordMap(result: ChartResult): Map<Graha, List<Int>> {
+        val out = LinkedHashMap<Graha, MutableList<Int>>()
+        for (g in GRAHA_ORDER) out[g] = mutableListOf()
+        for (h in 1..12) {
+            val lord = SubLordTable.subSubLordOf(result.cuspsSidereal[h - 1]).lord
+            out.getValue(lord).add(h)
+        }
+        return out
+    }
+
     data class PlanetLink(
         val planet: Graha,
         val ownCusps: List<Int>,
@@ -118,15 +130,21 @@ object KpSignificatorEngine {
 
     fun planetLinks(result: ChartResult, activeDashaBhukti: Set<Graha> = emptySet()): List<PlanetLink> {
         val subMap = subLordMap(result)
+        val sslMap = subSubLordMap(result)
         val starSubTenants = result.planets.flatMap { listOf(it.starLord, it.subLord) }.toSet()
         val sslTenants = (1..12).map { SubLordTable.subSubLordOf(result.cuspsSidereal[it - 1]).lord }.toSet()
         return result.planets.map { pos ->
             val p = pos.graha
             val untenanted = p !in starSubTenants
+            // `#` fallback (owner 0.8.12): a graha that owns no cusp as
+            // Sub Lord links the cusps where it is Sub-Sub Lord instead
+            // (e.g. Saturn in Ramesh), so its interlinks are not lost.
+            fun effectiveCusps(g: Graha): List<Int> =
+                subMap[g].orEmpty().ifEmpty { sslMap[g].orEmpty() }
             val effective = buildSet {
-                addAll(subMap[pos.starLord].orEmpty())
-                addAll(subMap[pos.subLord].orEmpty())
-                if (untenanted) addAll(subMap[p].orEmpty())
+                addAll(effectiveCusps(pos.starLord))
+                addAll(effectiveCusps(pos.subLord))
+                if (untenanted) addAll(effectiveCusps(p))
             }.sorted()
             PlanetLink(
                 planet = p,

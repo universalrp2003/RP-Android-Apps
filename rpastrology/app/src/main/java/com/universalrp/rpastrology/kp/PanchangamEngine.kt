@@ -76,12 +76,12 @@ object PanchangamEngine {
     )
 
     val KARANA_EN = listOf(
-        "Kimstughna", "Balava", "Kaulava", "Taitila", "Gara", "Vanija",
-        "Vishti", "Bava", "Shakuni", "Chatushpada", "Naga"
+        "Kimstughna", "Bava", "Balava", "Kaulava", "Taitila", "Gara",
+        "Vanija", "Vishti", "Shakuni", "Chatushpada", "Naga"
     )
     val KARANA_TA = listOf(
-        "கிம்ஸ்துக்னம்", "பாலவம்", "கௌலவம்", "தைதிலம்", "கரஜை", "வணிகம்",
-        "விஷ்டி", "பவம்", "சகுனி", "சதுஷ்பதம்", "நாகம்"
+        "கிம்ஸ்துக்னம்", "பவம்", "பாலவம்", "கௌலவம்", "தைதிலம்", "கரஜை",
+        "வணிகம்", "விஷ்டி", "சகுனி", "சதுஷ்பதம்", "நாகம்"
     )
 
     /** Name key into KARANA_EN/TA for a karana index 0..59. */
@@ -202,16 +202,18 @@ object PanchangamEngine {
         DayOfWeek.SUNDAY -> Graha.SUN
     }
 
+    // Chaldean hora order (owner 0.8.12): Sun, Venus, Mercury, Moon,
+    // Saturn, Jupiter, Mars — NOT weekday order.
     private val HORA_CYCLE = listOf(
-        Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY,
-        Graha.JUPITER, Graha.VENUS, Graha.SATURN
+        Graha.SUN, Graha.VENUS, Graha.MERCURY, Graha.MOON,
+        Graha.SATURN, Graha.JUPITER, Graha.MARS
     )
 
     /**
      * Hora lord at [at]. Horas are twelfths of the day segment by day and
      * of the night segment by night; the first hora of the day belongs to
-     * the weekday lord and the cycle Sun, Moon, Mars, Mercury, Jupiter,
-     * Venus, Saturn repeats without break.
+     * the weekday lord and the Chaldean cycle Sun, Venus, Mercury, Moon,
+     * Saturn, Jupiter, Mars repeats without break.
      */
     fun horaLordAt(sunrise: Instant, sunset: Instant, nextSunrise: Instant, at: Instant, weekdayAtSunrise: DayOfWeek): Graha {
         val startIdx = HORA_CYCLE.indexOf(weekdayLord(weekdayAtSunrise))
@@ -502,7 +504,7 @@ object PanchangamEngine {
     /**
      * The 24 hora slots of one sunrise-to-sunrise cycle: 12 day horas
      * (twelfths of daylight) then 12 night horas (twelfths of the night),
-     * lords cycling Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn
+     * lords cycling in Chaldean order Sun, Venus, Mercury, Moon, Saturn, Jupiter, Mars
      * starting from the weekday lord at sunrise.
      */
     fun horas(
@@ -530,18 +532,29 @@ object PanchangamEngine {
         return out
     }
 
+    // 8-planet tithi-lord cycle (owner 0.8.12): Sun, Moon, Mars,
+    // Mercury, Jupiter, Venus, Saturn, Rahu.
     private val TITHI_LORDS: List<Graha> = listOf(
-        Graha.KETU, Graha.VENUS, Graha.SUN, Graha.MOON,
-        Graha.SATURN, Graha.MERCURY, Graha.MARS
+        Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY,
+        Graha.JUPITER, Graha.VENUS, Graha.SATURN, Graha.RAHU
     )
 
-    /** Tithi lord: Pratipada onwards Ketu, Venus, Sun, Moon, Saturn, Mercury, Mars, repeating. */
-    fun tithiLord(tithiIndex: Int): Graha =
-        TITHI_LORDS[((tithiIndex % 7) + 7) % 7]
+    /**
+     * Tithi lord: 15-tithi paksha cycle over the 8 planets above;
+     * index 29 (Amavasya) is Rahu's own.
+     */
+    fun tithiLord(tithiIndex: Int): Graha {
+        val idx = ((tithiIndex % 30) + 30) % 30
+        if (idx == 29) return Graha.RAHU
+        return TITHI_LORDS[(idx % 15) % 8]
+    }
 
-    /** Yoga lord follows the Vimshottari sequence from Ketu. */
+    /** Yoga lord follows the Saturn-first Vimshottari sequence (owner 0.8.12). */
     fun yogaLord(yogaIndex: Int): Graha =
-        VIMSHOTTARI_ORDER[((yogaIndex % 9) + 9) % 9]
+        listOf(
+            Graha.SATURN, Graha.MERCURY, Graha.KETU, Graha.VENUS, Graha.SUN,
+            Graha.MOON, Graha.MARS, Graha.RAHU, Graha.JUPITER
+        )[((yogaIndex % 9) + 9) % 9]
 
     val NAKSHATRA_DEVATA_EN: List<String> = listOf(
         "Ashwini Kumaras", "Yama", "Agni", "Brahma", "Soma", "Rudra",
@@ -654,19 +667,20 @@ object PanchangamEngine {
 
     // Karana devatha / lord by karanaNameIndex (0 Kimstughna .. 10 Naga).
     private val KARANA_DEVATA_EN = listOf(
-        "Kubera", "Brahma", "Mitra", "Aryaman", "Prithvi", "Nandi",
-        "Yama", "Indra", "Garuda", "Vrishabha", "Naga"
+        "Kubera", "Indra", "Brahma", "Mitra", "Aryaman", "Prithvi",
+        "Nandi", "Yama", "Garuda", "Vrishabha", "Naga"
     )
     private val KARANA_DEVATA_TA = listOf(
-        "குபேரன்", "பிரம்மன்", "மித்திரன்", "அரியமன்", "பிருத்வி", "நந்தி",
-        "யமன்", "இந்திரன்", "கருடன்", "விருஷபம்", "நாகம்"
+        "குபேரன்", "இந்திரன்", "பிரம்மன்", "மித்திரன்", "அரியமன்", "பிருத்வி",
+        "நந்தி", "யமன்", "கருடன்", "விருஷபம்", "நாகம்"
     )
-    // Indexed by karanaNameIndex: Kimstughna, Balava, Kaulava, Taitila,
-    // Gara, Vanija, Vishti, Bava, Shakuni, Chatushpada, Naga. Vanija's
-    // lord is Suriyan (Sun) per the Tamil almanac reference (26-Dec-2026).
+    // Indexed by karanaNameIndex: Kimstughna, Bava, Balava, Kaulava,
+    // Taitila, Gara, Vanija, Vishti, Shakuni, Chatushpada, Naga (Bava at
+    // slot 1 per owner 0.8.12). Vanija's lord is Suriyan (Sun) per the
+    // Tamil almanac reference (26-Dec-2026).
     private val KARANA_LORDS: List<Graha> = listOf(
-        Graha.SATURN, Graha.MOON, Graha.MARS, Graha.MERCURY, Graha.JUPITER,
-        Graha.SUN, Graha.SATURN, Graha.SUN, Graha.MERCURY, Graha.JUPITER, Graha.VENUS
+        Graha.SATURN, Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY,
+        Graha.JUPITER, Graha.SUN, Graha.SATURN, Graha.MERCURY, Graha.JUPITER, Graha.VENUS
     )
 
     fun karanaDevataName(karanaIndex: Int, tamil: Boolean): String =

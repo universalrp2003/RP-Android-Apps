@@ -315,7 +315,9 @@ object BtrEngine {
         "accident" to ("Major Accident / Injury" to "விபத்து / காயம்"),
         "gain" to ("Major Financial Gain" to "பெரிய நிதி ஆதாயம்"),
         "legal" to ("Legal Case / Dispute" to "வழக்கு / சட்ட சிக்கல்"),
-        "loss" to ("Parental / Family Loss" to "பெற்றோர் / குடும்ப இழப்பு")
+        "loss" to ("Parental / Family Loss" to "பெற்றோர் / குடும்ப இழப்பு"),
+        "place_change" to ("Residence / Place Change" to "இடமாற்றம்"),
+        "family_home" to ("Family Home / Father's Property" to "குடும்ப வீடு / தந்தை சொத்து")
     )
 
     fun housesFor(kindKey: String): Set<Int> = when (kindKey) {
@@ -347,6 +349,8 @@ object BtrEngine {
         "legal" -> 6
         "accident" -> 8
         "gain" -> 11
+        "place_change" -> 3
+        "family_home" -> 4
         else -> 11
     }
 
@@ -371,6 +375,8 @@ object BtrEngine {
         "gain" -> Triple(setOf(2, 11), setOf(6), setOf(8, 12))
         "legal" -> Triple(setOf(6), setOf(8, 11, 12), emptySet())
         "loss" -> Triple(setOf(8, 12), setOf(2, 7), emptySet())
+        "place_change" -> Triple(setOf(3, 12), setOf(4, 9), setOf(2, 11))
+        "family_home" -> Triple(setOf(4, 12), setOf(9, 11), setOf(3, 5, 8))
         else -> Triple(setOf(11), emptySet(), setOf(10))
     }
 
@@ -397,9 +403,9 @@ object BtrEngine {
         return score.coerceIn(0, 10)
     }
 
-    /** Maximum attainable total: positives 10 each, negatives 5 each. */
+    /** Maximum attainable total: positives 10 each, negatives 2 each (owner 0.8.12). */
     fun maxScoreFor(events: List<LifeEvent>): Int =
-        events.sumOf { if (it.negative) 5 else 10 }
+        events.sumOf { if (it.negative) 2 else 10 }
 
     // ------------------------------------------------------------------
     // Strict verification scoring (owner 0.8.9). Replaces the loose
@@ -407,8 +413,10 @@ object BtrEngine {
     // significator alone could score a fake date 10/10): per positive
     // event, CSL promise via its Star Lord (2.5) + SSL precision (2.0)
     // + level-weighted D-B-A-S (3.5) + transit confirmation (2.0), all
-    // gated on the PRIMARY house. ✓ requires >= 6.5 AND Bhukti or
-    // Antara signifying the primary house at Level A/B. The loose
+    // gated on the PRIMARY house. ✓ requires >= 6.5 AND the relaxed
+    // mismatch gate (owner 0.8.12): some D/B/A lord signifies primary
+    // at any level A-D and Bhukti or Antara signifies
+    // primary+supporting at any level. The loose
     // eventScore above remains only for the past-event predictor.
     // ------------------------------------------------------------------
 
@@ -540,9 +548,16 @@ object BtrEngine {
         val abList = chainLords.map { lordSigAB[it].orEmpty() }
         val cdList = chainLords.map { lordSigCD[it].orEmpty() }
         val dbasPts = dbasPoints(primary, supporting, denying, abList, cdList)
+        // Relaxed mismatch gate (owner 0.8.12): fail only when no
+        // Dasha/Bhukti/Antara lord signifies the primary house at ANY
+        // level (A-D), or when neither Bhukti nor Antara signifies
+        // primary+supporting at any level (A-D).
+        fun allLevels(i: Int): Set<Int> =
+            abList.getOrElse(i) { emptySet() } + cdList.getOrElse(i) { emptySet() }
+        val primarySupport = primary + supporting
         val mismatch =
-            abList.getOrElse(1) { emptySet() }.none { it in primary } &&
-                abList.getOrElse(2) { emptySet() }.none { it in primary }
+            (0..2).none { i -> allLevels(i).any { it in primary } } ||
+                listOf(1, 2).none { i -> allLevels(i).any { it in primarySupport } }
 
         var transitPts = 0.0
         val sunTargets = HashSet<Graha>().apply {
@@ -626,7 +641,9 @@ object BtrEngine {
                 chart.cuspsSidereal[deciding - 1]
             )
             val csl = cuspLevels.subLord
-            val cslStarLord = cuspLevels.starLord
+            // CSL promise evaluates the CSL planet's OWN natal Star
+            // Lord (owner 0.8.12), not the cusp's Star Lord.
+            val cslStarLord = chart.planet(csl).starLord
             val ssl = cuspLevels.subSubLord
             val eventInstant = event.date.atStartOfDay(chart.input.zoneId).toInstant()
             // 4 levels: Dasha-Bhukti-Antara-Sookshma.
@@ -656,7 +673,7 @@ object BtrEngine {
             val scored: Double
             val matched: Boolean
             if (event.negative) {
-                scored = if (triggered) 0.0 else 5.0
+                scored = if (triggered) 0.0 else 2.0
                 matched = !triggered
             } else {
                 scored = breakdown.total
@@ -733,12 +750,19 @@ object BtrEngine {
             val chart = chartAt(t)
             if (chart != null) {
                 val eval = evaluateEventCandidate(chart, events, settings, siderealLonAt)
+                // Negative anchors contribute at most 25% of the
+                // positive-events maximum (owner 0.8.12).
+                val posMatches = eval.matches.filter { !it.event.negative }
+                val negScoreSum = eval.matches.filter { it.event.negative }.sumOf { it.score }
+                val cappedTotal = posMatches.sumOf { it.score } +
+                    if (posMatches.isEmpty()) negScoreSum
+                    else minOf(negScoreSum, 0.25 * 10.0 * posMatches.size)
                 scanned += EventCandidate(
                     birthInstant = t,
                     lagnaLevels = RulingPlanets.lagnaLevels(chart),
                     matches = eval.count,
                     perEvent = eval.matches,
-                    totalScore = eval.matches.sumOf { it.score }
+                    totalScore = cappedTotal
                 )
             }
             t = t.plusSeconds(5)
@@ -777,9 +801,17 @@ object BtrEngine {
             prev = cand
         }
         flushGroup()
+        // Ranking (owner 0.8.12): positive matches first (a window with
+        // zero positive matches never outranks one with >= 1), then
+        // positive score, then capped total, then closeness.
         return windows.filter { it.totalScore > 0.0 }.sortedWith(
-            compareByDescending<EventCandidate> { it.totalScore }
-                .thenByDescending { it.matches }
+            compareByDescending<EventCandidate> { c ->
+                c.perEvent.count { !it.event.negative && it.matches }
+            }
+                .thenByDescending { c ->
+                    c.perEvent.filter { !it.event.negative }.sumOf { it.score }
+                }
+                .thenByDescending { it.totalScore }
                 .thenBy { absDurationSeconds(it.midpoint, recorded) }
         ).take(8)
     }

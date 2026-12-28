@@ -118,7 +118,7 @@ class AiPromptExporterTest {
         // 2. Panchangam names, not raw indices.
         assertTrue(text.contains("Trayodashi (Shukla Paksha #13)"))
         assertTrue(text.contains("- Yoga: Preeti"))
-        assertTrue(text.contains("- Karana: Gara"))
+        assertTrue(text.contains("- Karana: Taitila")) // owner 0.8.12: slot-1 Bava order, Ramesh index 25
         // 3. Star NAME + 1-based Pada (never index numbers / Pada 5).
         val sunLine = text.lines().first { it.startsWith("- Sun:") }
         assertTrue(sunLine, sunLine.contains("Ashlesha Pada 4"))
@@ -139,7 +139,7 @@ class AiPromptExporterTest {
         assertTrue(text.contains("13-Aug-1981 12:26:30 PM"))
         assertTrue(text.contains("Trayodashi / திரயோதசி (Shukla Paksha #13)"))
         assertTrue(text.contains("Preeti / ப்ரீதி"))
-        assertTrue(text.contains("Gara / கரஜை"))
+        assertTrue(text.contains("Taitila / தைதிலம்")) // owner 0.8.12 karana order
         val sunLine = text.lines().first { it.contains("Pada 4") }
         assertTrue(sunLine, sunLine.contains("Ashlesha"))
         assertTrue(sunLine, sunLine.contains("ஆயில்யம்"))
