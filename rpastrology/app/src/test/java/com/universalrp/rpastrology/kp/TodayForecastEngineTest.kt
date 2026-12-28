@@ -89,11 +89,11 @@ class TodayForecastEngineTest {
 
     @Test
     fun dec272026IsRedChandrashtamam() {
-        // Transit Moon Cancer (3) / Ashlesha (8) centre ≈ 202.7°;
+        // Transit Moon Cancer (3) / Ashlesha (8) centre ≈ 113.3°;
         // Sun 250° keeps the tithi out of the bad set.
         val f = TodayForecastEngine.compute(
             fixtureChart(), AstrologySettings.DEFAULT,
-            LocalDate.of(2026, 12, 27), provider(250.0, 202.7)
+            LocalDate.of(2026, 12, 27), provider(250.0, 113.3)
         )
         assertEquals(CalendarMood.RED, f.mood)
         assertTrue(f.chandrashtamam)
@@ -121,7 +121,7 @@ class TodayForecastEngineTest {
     fun summaryIsBilingualThreeLinesWithChain() {
         val f = TodayForecastEngine.compute(
             fixtureChart(), AstrologySettings.DEFAULT,
-            LocalDate.of(2026, 12, 27), provider(250.0, 202.7)
+            LocalDate.of(2026, 12, 27), provider(250.0, 113.3)
         )
         assertEquals(3, f.summary(false).size)
         assertEquals(3, f.summary(true).size)
@@ -153,7 +153,7 @@ class TodayForecastEngineTest {
             question = question,
             settings = AstrologySettings.DEFAULT,
             today = LocalDate.of(2026, 12, 27),
-            siderealLonAt = provider(250.0, 202.7)
+            siderealLonAt = provider(250.0, 113.3)
         )
         assertEquals(BrainPromise.WEAK, ans.promise)
         assertEquals(2, ans.clearLevel)
