@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Store 0.32 candidate over public 0.29 on a disposable CI emulator."""
+"""Exercise the exact Store 0.33 candidate over public 0.32 on a disposable CI emulator."""
 import hashlib
 import zipfile
 import importlib.util
@@ -16,7 +16,7 @@ h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 
 PKG = 'com.universalrp.tamilanstore'
-OLD_SHA = '1e0b4002556b784dcd9d8a51f31d108ae970e739f22504c637e90ed937ebf219'
+OLD_SHA = '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850'  # public Store 0.32 APK
 out = Path('store-027-upgrade-results')
 out.mkdir(exist_ok=True)
 
@@ -36,8 +36,10 @@ def main():
     assert files['url'].endswith('/' + receipt['tag'] + '/Smart-File-Manager-v' + receipt['version'] + '.apk')
     assert (files['version'], files['size'], files['sha256']) == (receipt['version'], receipt['apk_bytes'], receipt['apk_sha256'])
     with zipfile.ZipFile(candidate) as archive:
+        # Store 0.33+: screenshots are website-hosted WebP; the APK ships only the index.
         gallery = json.loads(archive.read('assets/screenshots/index.json'))['filemanager']
-        assert gallery and all(archive.getinfo('assets/screenshots/' + name).file_size > 0 for name in gallery)
+        assert gallery and all(name.endswith('.webp') for name in gallery)
+        assert sorted(n for n in archive.namelist() if n.startswith('assets/screenshots/')) == ['assets/screenshots/index.json']
     assert hashlib.sha256(previous.read_bytes()).hexdigest() == OLD_SHA
     before_digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
 
