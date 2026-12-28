@@ -434,6 +434,48 @@ object AppPrefs {
         e.apply()
     }
 
+    // ---- Default Person + daily forecast notification (owner 0.8.8) ----
+
+    /** The ★ Default Person chart id, or null when none is marked. */
+    fun defaultChartId(context: Context): Long? {
+        val v = prefs(context).getLong("default_chart_id", -1L)
+        return v.takeIf { it >= 0L }
+    }
+
+    fun setDefaultChartId(context: Context, id: Long?) {
+        val e = prefs(context).edit()
+        if (id == null) e.remove("default_chart_id") else e.putLong("default_chart_id", id)
+        e.apply()
+    }
+
+    /** One-time prompt (single saved chart, no default yet) already shown. */
+    fun defaultPromptSeen(context: Context): Boolean =
+        prefs(context).getBoolean("default_prompt_seen", false)
+
+    fun setDefaultPromptSeen(context: Context) {
+        prefs(context).edit().putBoolean("default_prompt_seen", true).apply()
+    }
+
+    fun dailyNotificationEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("daily_notif_enabled", false)
+
+    fun setDailyNotificationEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("daily_notif_enabled", enabled).apply()
+    }
+
+    /** Preferred daily forecast time as (hour 0-23, minute); 07:00 default. */
+    fun dailyNotificationTime(context: Context): Pair<Int, Int> {
+        val p = prefs(context)
+        return (p.getInt("daily_notif_hour", 7) and 23) to (p.getInt("daily_notif_minute", 0) and 59)
+    }
+
+    fun setDailyNotificationTime(context: Context, hour: Int, minute: Int) {
+        prefs(context).edit()
+            .putInt("daily_notif_hour", hour and 23)
+            .putInt("daily_notif_minute", minute and 59)
+            .apply()
+    }
+
     fun saveLastInput(context: Context, input: LastInput) {
         prefs(context).edit()
             .putString("last_name", input.name)

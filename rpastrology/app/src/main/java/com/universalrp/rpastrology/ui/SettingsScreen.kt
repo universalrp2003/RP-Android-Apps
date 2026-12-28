@@ -9,8 +9,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -27,7 +39,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.universalrp.rpastrology.R
+import com.universalrp.rpastrology.engine.AppPrefs
 import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.engine.AyanamsaMode
 import com.universalrp.rpastrology.engine.HouseSystem
 import com.universalrp.rpastrology.engine.SignificatorView
@@ -41,6 +55,7 @@ import kotlinx.coroutines.withContext
  * Vimshottari year, default significator view and default location.
  * Saved offline; applied to every calculation from the next chart.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     tamil: Boolean,
@@ -57,6 +72,35 @@ fun SettingsScreen(
     var sigView by remember { mutableStateOf(initialSettings.significatorView) }
     var place by remember { mutableStateOf(initialSettings.defaultPlace()) }
     var query by remember { mutableStateOf("") }
+    // Default Person + daily notification (owner 0.8.8).
+    var savedProfiles by remember { mutableStateOf(ProfileStore(context).load()) }
+    var defaultChartId by remember { mutableStateOf(AppPrefs.defaultChartId(context)) }
+    var dailyEnabled by remember { mutableStateOf(AppPrefs.dailyNotificationEnabled(context)) }
+    var dailyTime by remember { mutableStateOf(AppPrefs.dailyNotificationTime(context)) }
+    var showDailyTimePicker by remember { mutableStateOf(false) }
+
+    fun enableDailyForecast() {
+        AppPrefs.setDailyNotificationEnabled(context, true)
+        DailyForecastScheduler.ensureChannel(context)
+        DailyForecastScheduler.schedule(context, dailyTime.first, dailyTime.second)
+        dailyEnabled = true
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            enableDailyForecast()
+        } else {
+            dailyEnabled = false
+            Toast.makeText(
+                context,
+                if (tamil) "அறிவிப்பு அனுமதி தேவை — அமைப்புகளில் அனுமதிக்கவும்."
+                else "Notification permission needed — allow it in system settings.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
 
     LaunchedEffect(Unit) {
@@ -201,6 +245,166 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        // ★ Default Person (owner 0.8.8): the chart used for the
+        // daily forecast card + notification.
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (tamil) "★ முதன்மை ஜாதகம் (Default Person)" else "★ Default Person",
+                    style = androidx.compose.material3.MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    if (tamil) "தினசரி பலன் இந்த ஜாதகத்திற்கே கணக்கிடப்படும்."
+                    else "The daily forecast is calculated for this chart.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        AppPrefs.setDefaultChartId(context, null)
+                        defaultChartId = null
+                    }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = defaultChartId == null,
+                        onClick = {
+                            AppPrefs.setDefaultChartId(context, null)
+                            defaultChartId = null
+                        }
+                    )
+                    Text(
+                        if (tamil) "இல்லை (No Default)" else "None",
+                        Modifier.padding(start = 8.dp)
+                    )
+                }
+                savedProfiles.forEach { profile ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            AppPrefs.setDefaultChartId(context, profile.id)
+                            defaultChartId = profile.id
+                        }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = defaultChartId == profile.id,
+                            onClick = {
+                                AppPrefs.setDefaultChartId(context, profile.id)
+                                defaultChartId = profile.id
+                            }
+                        )
+                        Text(
+                            (if (defaultChartId == profile.id) "★ " else "") +
+                                profile.name.ifBlank { "${profile.dateIso} ${profile.timeHms}" } +
+                                " — ${profile.dateIso}",
+                            Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+                if (savedProfiles.isEmpty()) {
+                    Text(
+                        if (tamil) "சேமித்த ஜாதகங்கள் இல்லை — முதலில் ஒரு ஜாதகத்தைச் சேமிக்கவும்."
+                        else "No saved charts yet — save a chart first.",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // Daily forecast notification (owner 0.8.8): fully offline
+        // local alarm; permission asked only when switched on.
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        if (tamil) "தினசரி பலன் அறிவிப்பு" else "Daily Forecast Notification",
+                        style = androidx.compose.material3.MaterialTheme.typography.titleSmall
+                    )
+                    Switch(
+                        checked = dailyEnabled,
+                        onCheckedChange = { turnOn ->
+                            if (turnOn) {
+                                val granted = Build.VERSION.SDK_INT < 33 ||
+                                    ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    enableDailyForecast()
+                                } else {
+                                    notificationPermissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    )
+                                }
+                            } else {
+                                AppPrefs.setDailyNotificationEnabled(context, false)
+                                DailyForecastScheduler.cancel(context)
+                                dailyEnabled = false
+                            }
+                        }
+                    )
+                }
+                Text(
+                    if (tamil) "ஒவ்வொரு நாளும் தேர்ந்த நேரத்தில் முதன்மை ஜாதகத்தின் பலன் அறிவிப்பாக வரும் — முழுமையும் ஆஃப்லைனில்."
+                    else "Your Default Person's forecast arrives daily at the chosen time — fully offline.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        if (tamil) "நேரம்" else "Time",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+                    )
+                    TextButton(onClick = { showDailyTimePicker = true }) {
+                        val fmt = java.time.format.DateTimeFormatter.ofPattern(
+                            "hh:mm a",
+                            if (tamil) java.util.Locale("ta") else java.util.Locale.ENGLISH
+                        )
+                        Text(fmt.format(java.time.LocalTime.of(dailyTime.first, dailyTime.second)))
+                    }
+                }
+            }
+        }
+
+        if (showDailyTimePicker) {
+            val tpState = rememberTimePickerState(
+                initialHour = dailyTime.first,
+                initialMinute = dailyTime.second,
+                is24Hour = false
+            )
+            AlertDialog(
+                onDismissRequest = { showDailyTimePicker = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        dailyTime = tpState.hour to tpState.minute
+                        AppPrefs.setDailyNotificationTime(context, tpState.hour, tpState.minute)
+                        if (dailyEnabled) {
+                            DailyForecastScheduler.schedule(context, tpState.hour, tpState.minute)
+                        }
+                        showDailyTimePicker = false
+                    }) { Text(if (tamil) "சரி" else "OK") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDailyTimePicker = false }) {
+                        Text(if (tamil) "ரத்து" else "Cancel")
+                    }
+                },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        TimePicker(state = tpState)
+                    }
+                }
+            )
         }
 
         Button(

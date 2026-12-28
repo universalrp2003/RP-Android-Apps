@@ -27,7 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +65,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Swiss-Ephemeris sidereal longitude for the Brain's transit layer. */
-private fun transitLonAt(context: Context, graha: Graha, instant: Instant, settings: AstrologySettings): Double? =
+internal fun transitLonAt(context: Context, graha: Graha, instant: Instant, settings: AstrologySettings): Double? =
     runCatching {
         SwissEphBridge.ensureEphemerisFiles(context)
         val jd = AstroMath.juldayUt(LocalDateTime.ofInstant(instant, ZoneOffset.UTC), ZoneOffset.UTC)
@@ -153,7 +152,10 @@ fun KpBrainScreen(
     tamil: Boolean,
     settings: AstrologySettings,
     modifier: Modifier = Modifier,
-    scrollState: ScrollState? = null
+    scrollState: ScrollState? = null,
+    /** Auto-ask this question once (owner 0.8.8: Today deep link). */
+    initialQuestionId: String? = null,
+    onInitialConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -161,8 +163,6 @@ fun KpBrainScreen(
     val today = remember(zone) { LocalDate.now(zone) }
 
     var category by remember { mutableStateOf(-1) }
-    var query by remember { mutableStateOf("") }
-    var queryError by remember { mutableStateOf<String?>(null) }
     var answer by remember { mutableStateOf<BrainAnswer?>(null) }
     var computing by remember { mutableStateOf(false) }
     var proofExpanded by remember { mutableStateOf(false) }
@@ -215,6 +215,14 @@ fun KpBrainScreen(
         }
     }
 
+    // Deep link (owner 0.8.8): auto-ask e.g. Today's Full Prediction.
+    LaunchedEffect(initialQuestionId) {
+        if (!initialQuestionId.isNullOrBlank()) {
+            KpBrainEngine.QUESTIONS.firstOrNull { it.id == initialQuestionId }?.let { ask(it) }
+            onInitialConsumed()
+        }
+    }
+
     Column(
         modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -225,8 +233,8 @@ fun KpBrainScreen(
             fontWeight = FontWeight.Bold
         )
         Text(
-            if (tamil) "முழுமையும் ஆஃப்லைனில் — தேர்வு செய்யவும் அல்லது கேள்வி தட்டச்சு செய்யவும். ஒவ்வொரு பதிலும் ஜாதகத்திலிருந்தே கணக்கிடப்பட்ட 5-நிலை KP நியாயத்துடன் வரும்."
-            else "Fully offline — tap a question or type yours in Tamil/English. Every answer is computed from this chart with the 5-layer KP reasoning.",
+            if (tamil) "முழுமையும் ஆஃப்லைனில் – கீழே உள்ள கேள்விகளில் ஒன்றைத் தேர்ந்தெடுக்கவும்."
+            else "100% offline – select any question below for an instant KP answer.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -250,41 +258,6 @@ fun KpBrainScreen(
             }
         }
 
-        // Free-text question
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it; queryError = null },
-                label = {
-                    Text(if (tamil) "கேள்வி கேட்கவும்… (தமிழ் / English)" else "Ask a question… (Tamil / English)")
-                },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium
-            )
-            Button(
-                onClick = {
-                    val matched = KpBrainEngine.matchQuestion(query)
-                    if (matched == null) {
-                        queryError = if (tamil)
-                            "அந்தக் கேள்வியைப் புரிந்துகொள்ள முடியவில்லை — கீழே ஒரு தலைப்பைத் தேர்வு செய்யவும்."
-                        else "Could not match that question — pick a topic below."
-                    } else {
-                        queryError = null
-                        category = matched.category
-                        ask(matched, KpBrainNarrator.extractYear(query))
-                    }
-                },
-                enabled = !computing
-            ) { Text(if (tamil) "கேள்" else "Ask") }
-        }
-        queryError?.let { msg ->
-            Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-        }
 
         if (computing) {
             Row(
@@ -392,7 +365,7 @@ fun KpBrainScreen(
                         // Key dates box — near-term (24m) + peak (10y)
                         // groups (owner 0.8.4). The transit question
                         // shows today's status instead of far dates.
-                        if (!(ans.question.special == "transit" && ans.windows.isEmpty())) {
+                        if (!(ans.question.special == "transit" && ans.windows.isEmpty()) && ans.question.special != "todayForecast") {
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -515,12 +488,14 @@ fun KpBrainScreen(
                             if (tamil) ans.explanationTa else ans.explanationEn,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        if (ans.question.special != "todayForecast") {
                         Text(
                             if (tamil) "காலச் சாளரங்கள் (தசா–புக்தி–அந்தரம்)" else "Timing Windows (Dasha–Bhukti–Antara)",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
-                        if (ans.windows.isEmpty()) {
+                        }
+                        if (ans.question.special != "todayForecast" && ans.windows.isEmpty()) {
                             Text(
                                 when {
                                     ans.question.isRiskQuestion && tamil -> "வலுவான எச்சரிக்கைக் காலம் இல்லை."
@@ -530,7 +505,7 @@ fun KpBrainScreen(
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
-                        } else {
+                        } else if (ans.question.special != "todayForecast") {
                             val fmt = fullDateFormatter(tamil)
                             ans.windows.forEach { w ->
                                 Text(
