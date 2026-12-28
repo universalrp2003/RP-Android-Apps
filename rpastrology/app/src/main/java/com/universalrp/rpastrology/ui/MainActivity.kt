@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -401,7 +402,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                 Row {
                                     TextButton(
                                         onClick = { homeScreen = "guide" },
-                                        modifier = Modifier.height(32.dp),
+                                        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 32.dp).height(32.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Text("?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -411,14 +412,14 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                             darkScheme = !darkScheme
                                             AppPrefs.setDark(baseContext, darkScheme)
                                         },
-                                        modifier = Modifier.height(32.dp),
+                                        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 32.dp).height(32.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
                                     }
                                     TextButton(
                                         onClick = { homeScreen = "settings" },
-                                        modifier = Modifier.height(32.dp),
+                                        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 32.dp).height(32.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Text("\u2699", fontSize = 16.sp)
@@ -436,7 +437,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                             tamil = next
                                             AppPrefs.setTamil(baseContext, next)
                                         },
-                                        modifier = Modifier.height(32.dp),
+                                        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 32.dp).height(32.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(

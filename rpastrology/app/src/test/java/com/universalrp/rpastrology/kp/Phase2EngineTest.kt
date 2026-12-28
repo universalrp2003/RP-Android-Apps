@@ -179,7 +179,12 @@ class Phase2EngineTest {
         val uranus = links.getValue(Graha.URANUS)
         assertTrue(uranus.untenanted)
         assertEquals(listOf(2, 4, 8, 10, 11), uranus.effectiveLinks)
-        assertEquals(listOf(7), links.getValue(Graha.PLUTO).effectiveLinks)
+        assertEquals(listOf(3, 7), links.getValue(Graha.PLUTO).effectiveLinks)
+        // `#` fallback (owner 0.8.12): Saturn owns no cusp as Sub Lord
+        // but is Sub-Sub Lord of cusp 3 in this chart, so Mars (SbL
+        // Saturn) and Rahu (StL Saturn) link cusp 3 as well.
+        assertEquals(listOf(2, 3, 4, 8, 10), links.getValue(Graha.MARS).effectiveLinks)
+        assertEquals(listOf(3, 12), links.getValue(Graha.RAHU).effectiveLinks)
 
         val cuspLinks = KpSignificatorEngine.cuspLinks(ramesh)
         val c1 = cuspLinks[0]
@@ -348,11 +353,11 @@ class Phase2EngineTest {
         assertEquals(1, PanchangamEngine.yogaIndex(0.0, 15.0))
         assertEquals("Preeti", PanchangamEngine.yogaName(1, false))
         assertEquals(2, PanchangamEngine.karanaIndex(0.0, 15.0))
-        assertEquals("Kaulava", PanchangamEngine.karanaName(2, false))
+        assertEquals("Balava", PanchangamEngine.karanaName(2, false))
         val ama = PanchangamEngine.tithi(5.0, 355.0)
         assertEquals(29, ama.index)
         assertTrue(ama.isAmavasya)
-        // Ramesh birth: elongation 151.07° — Shukla Trayodashi, yoga Preeti, karana Gara.
+        // Ramesh birth: elongation 151.07° — Shukla Trayodashi, yoga Preeti, karana Taitila.
         val sun = ramesh.planet(Graha.SUN).siderealLon
         val moon = ramesh.moon.siderealLon
         val rt = PanchangamEngine.tithi(sun, moon)
@@ -360,7 +365,7 @@ class Phase2EngineTest {
         assertTrue(rt.waxing)
         assertEquals("Trayodashi", PanchangamEngine.tithiName(rt, false))
         assertEquals("Preeti", PanchangamEngine.yogaName(PanchangamEngine.yogaIndex(sun, moon), false))
-        assertEquals("Gara", PanchangamEngine.karanaName(PanchangamEngine.karanaIndex(sun, moon), false))
+        assertEquals("Taitila", PanchangamEngine.karanaName(PanchangamEngine.karanaIndex(sun, moon), false))
     }
 
     @Test
@@ -371,9 +376,10 @@ class Phase2EngineTest {
         val sunset = Instant.parse("2024-01-01T13:00:00Z") // 12.5 h day
         val nextSunrise = Instant.parse("2024-01-02T00:30:00Z")
         assertEquals(Graha.MOON, PanchangamEngine.horaLordAt(sunrise, sunset, nextSunrise, sunrise, DayOfWeek.MONDAY))
-        // 12.5 h / 12 ≈ 1.0417 h per hora: +1.1 h is the second (Mars) hora.
+        // 12.5 h / 12 ≈ 1.0417 h per hora: +1.1 h is the second hora
+        // (Saturn in the Chaldean cycle after Monday's Moon, owner 0.8.12).
         val second = sunrise.plusSeconds(3960)
-        assertEquals(Graha.MARS, PanchangamEngine.horaLordAt(sunrise, sunset, nextSunrise, second, DayOfWeek.MONDAY))
+        assertEquals(Graha.SATURN, PanchangamEngine.horaLordAt(sunrise, sunset, nextSunrise, second, DayOfWeek.MONDAY))
         // Monday Rahu Kalam = 2nd segment of daylight (printed
         // Tamil panchangam table; corrected owner 0.7.8).
         val window = PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.RAHU_KALAM, DayOfWeek.MONDAY, sunrise, sunset)

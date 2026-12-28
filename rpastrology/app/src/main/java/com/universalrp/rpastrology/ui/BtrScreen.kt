@@ -474,7 +474,7 @@ fun BtrScreen(
                             )
                         }
                         cand.perEvent.forEach { m ->
-                            val eventMax = if (m.event.negative) 5.0 else 10.0
+                            val eventMax = if (m.event.negative) 2.0 else 10.0
                             val reason = if (tamil) m.reasonTa else m.reasonEn
                             Text(
                                 buildString {

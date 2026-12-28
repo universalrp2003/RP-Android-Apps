@@ -49,8 +49,9 @@ class TraditionalEngineTest {
         val slots = PanchangamEngine.horas(sunrise, sunset, nextSunrise, DayOfWeek.SATURDAY)
         assertEquals(24, slots.size)
         assertEquals(Graha.SATURN, slots[0].lord) // Saturday lord opens the day
-        assertEquals(Graha.SUN, slots[1].lord)
-        assertEquals(Graha.MOON, slots[2].lord)
+        // Chaldean cycle after Saturday: Saturn -> Jupiter -> Mars.
+        assertEquals(Graha.JUPITER, slots[1].lord)
+        assertEquals(Graha.MARS, slots[2].lord)
         assertEquals(sunrise, slots[0].start)
         assertEquals(sunset, slots[11].end)
         assertEquals(nextSunrise, slots[23].end)
@@ -119,12 +120,14 @@ class TraditionalEngineTest {
 
     @Test
     fun panchangamLordsAndTamilYear() {
-        assertEquals(Graha.KETU, PanchangamEngine.tithiLord(0))
-        assertEquals(Graha.MOON, PanchangamEngine.tithiLord(3))
-        assertEquals(Graha.KETU, PanchangamEngine.tithiLord(7))
-        assertEquals(Graha.KETU, PanchangamEngine.yogaLord(0))
-        assertEquals(Graha.VENUS, PanchangamEngine.yogaLord(1))
-        assertEquals(Graha.MERCURY, PanchangamEngine.yogaLord(8))
+        // Owner 0.8.12 cycles: tithi Sun/Moon/Mars/Mercury/Jupiter/
+        // Venus/Saturn/Rahu (idx 29 = Rahu); yoga Saturn-first.
+        assertEquals(Graha.SUN, PanchangamEngine.tithiLord(0))
+        assertEquals(Graha.MERCURY, PanchangamEngine.tithiLord(3))
+        assertEquals(Graha.RAHU, PanchangamEngine.tithiLord(7))
+        assertEquals(Graha.SATURN, PanchangamEngine.yogaLord(0))
+        assertEquals(Graha.MERCURY, PanchangamEngine.yogaLord(1))
+        assertEquals(Graha.JUPITER, PanchangamEngine.yogaLord(8))
 
         assertEquals("Parabhava", PanchangamEngine.tamilYearName(LocalDate.of(2026, 12, 26), false))
         assertEquals("Vishvavasu", PanchangamEngine.tamilYearName(LocalDate.of(2026, 2, 1), false))
@@ -146,16 +149,68 @@ class TraditionalEngineTest {
 
     @Test
     fun karanaDevathaAndLord() {
-        // Vanija (karana index 5): devatha Nandi, lord Sun (reference almanac).
-        assertEquals("Nandi", PanchangamEngine.karanaDevataName(5, false))
-        assertEquals(Graha.SUN, PanchangamEngine.karanaLord(5))
-        // Balava (index 1): Brahma / Moon. Vishti (index 6): Yama / Saturn.
-        assertEquals("Brahma", PanchangamEngine.karanaDevataName(1, false))
-        assertEquals(Graha.MOON, PanchangamEngine.karanaLord(1))
-        assertEquals("Yama", PanchangamEngine.karanaDevataName(6, false))
-        assertEquals(Graha.SATURN, PanchangamEngine.karanaLord(6))
-        // Kimstughna (index 0): Kubera.
+        // Owner 0.8.12 order: Kimstughna, Bava, Balava, Kaulava, Taitila,
+        // Gara, Vanija, Vishti, ... (karanaNameIndex slots).
+        // Gara (index 5): Prithvi / Jupiter.
+        assertEquals("Prithvi", PanchangamEngine.karanaDevataName(5, false))
+        assertEquals(Graha.JUPITER, PanchangamEngine.karanaLord(5))
+        // Bava (index 1): Indra / Sun. Vanija (index 6): Nandi / Sun.
+        assertEquals("Indra", PanchangamEngine.karanaDevataName(1, false))
+        assertEquals(Graha.SUN, PanchangamEngine.karanaLord(1))
+        assertEquals("Nandi", PanchangamEngine.karanaDevataName(6, false))
+        assertEquals(Graha.SUN, PanchangamEngine.karanaLord(6))
+        // Vishti (index 7): Yama / Saturn. Kimstughna (index 0): Kubera.
+        assertEquals("Yama", PanchangamEngine.karanaDevataName(7, false))
+        assertEquals(Graha.SATURN, PanchangamEngine.karanaLord(7))
         assertEquals("Kubera", PanchangamEngine.karanaDevataName(0, false))
+    }
+
+    @Test
+    fun panchangamSpecAnchors() {
+        // Karana (owner 0.8.12): Sasikala elongation 176.20° -> index 29
+        // -> Bava; Ramesh elongation 150.92° -> index 25 -> Taitila.
+        assertEquals(29, PanchangamEngine.karanaIndex(0.0, 176.20))
+        assertEquals("Bava", PanchangamEngine.karanaName(29, false))
+        assertEquals("பவம்", PanchangamEngine.karanaName(29, true))
+        assertEquals("Indra", PanchangamEngine.karanaDevataName(29, false))
+        assertEquals(Graha.SUN, PanchangamEngine.karanaLord(29))
+        assertEquals(25, PanchangamEngine.karanaIndex(0.0, 150.92))
+        assertEquals("Taitila", PanchangamEngine.karanaName(25, false))
+        assertEquals("தைதிலம்", PanchangamEngine.karanaName(25, true))
+
+        // Tithi lords: Pournami (14) Saturn, Shukla Trayodashi (12)
+        // Jupiter, Amavasya index 29 Rahu.
+        assertEquals(Graha.SATURN, PanchangamEngine.tithiLord(14))
+        assertEquals(Graha.JUPITER, PanchangamEngine.tithiLord(12))
+        assertEquals(Graha.RAHU, PanchangamEngine.tithiLord(29))
+
+        // Yoga lords (Saturn-first): Preeti (1) and Vriddhi (10) Mercury.
+        assertEquals(Graha.MERCURY, PanchangamEngine.yogaLord(1))
+        assertEquals(Graha.MERCURY, PanchangamEngine.yogaLord(10))
+
+        // Hora (Chaldean): Sasikala Sat 21:30 (rise 06:06, set 18:10)
+        // -> Jupiter; Ramesh Thu 12:26:30 (rise 06:08, set 18:38)
+        // -> Saturn.
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        fun at(day: java.time.LocalDate, h: Int, m: Int, sec: Int) =
+            java.time.LocalDateTime.of(day, java.time.LocalTime.of(h, m, sec))
+                .atZone(zone).toInstant()
+        val sasDay = java.time.LocalDate.of(1985, 9, 28) // Saturday
+        assertEquals(
+            Graha.JUPITER,
+            PanchangamEngine.horaLordAt(
+                at(sasDay, 6, 6, 0), at(sasDay, 18, 10, 0), at(sasDay.plusDays(1), 6, 6, 0),
+                at(sasDay, 21, 30, 0), DayOfWeek.SATURDAY
+            )
+        )
+        val ramDay = java.time.LocalDate.of(1981, 8, 13) // Thursday
+        assertEquals(
+            Graha.SATURN,
+            PanchangamEngine.horaLordAt(
+                at(ramDay, 6, 8, 0), at(ramDay, 18, 38, 0), at(ramDay.plusDays(1), 6, 8, 0),
+                at(ramDay, 12, 26, 30), DayOfWeek.THURSDAY
+            )
+        )
     }
 
     @Test

@@ -192,7 +192,7 @@
     <string name="relationships_title">Relationships</string>
     <string name="porutham_enter_hint">Enter both birth details, then tap Match Porutham.</string>
     <string name="share_all_pages">Share all pages (one PDF)</string>
-    <string name="share_all_short">Share All</string>
+    <string name="share_all_short">Share</string>
     <string name="save">Save</string>
     <string name="save_page">Save this page (PDF)</string>
     <string name="save_all_pages">Save all pages (PDF)</string>
