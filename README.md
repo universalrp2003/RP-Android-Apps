@@ -12,16 +12,16 @@
 Browse and update all 25 regular apps in one place. Prefer a single APK? Choose a category below.<br>
 ஸ்டோர் கட்டாயமில்லை. கீழே ஒரு பிரிவைத் திறந்து செயலியை நேரடியாகப் பதிவிறக்கலாம்.
 
-**[Download Tamilan Store 0.32 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.32/Tamilan-Store-v0.32.apk)** · 27.7 MB · Android 8.0+<br>
-[Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.32) · [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store) · [Source](tamilanstore/)
+**[Download Tamilan Store 0.33 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.33/Tamilan-Store-v0.33.apk)** · 1.4 MB · Android 8.0+<br>
+[Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33) · [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store) · [Source](tamilanstore/)
 
 <a id="current-releases-and-updates"></a>
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Tamilan Store 0.33](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33) · 2026-12-28
 - [RP Astrology 0.8.14](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.14) · 2026-12-28
 - [Tamilan Keyboard 1.21](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.21) · 2026-12-25
-- [RP Speech Recognition Engine 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.10) · 2026-12-25
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 

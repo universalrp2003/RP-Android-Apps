@@ -32,6 +32,6 @@ object AboutLinks {
         "தின வசூல் / Daily Collection — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0",
         "Animal Sounds (விலங்கு ஒலிகள்) — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23",
         "ஸ்மார்ட் கோப்பு மேலாளர் / Smart File Manager — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10",
-        "தமிழன் / Tamilan Store — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.32",
+        "தமிழன் / Tamilan Store — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33",
     )
 }

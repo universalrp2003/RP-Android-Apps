@@ -23,7 +23,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('vasanthi-ai-v1.1.6', 'Vasanthi-AI-v1.1.6.apk', '1.1.6', 45794346, '5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829'),
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
-            ('tamilan-store-v0.32', 'Tamilan-Store-v0.32.apk', '0.32', 27708397, '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850'),
+            ('tamilan-store-v0.33', 'Tamilan-Store-v0.33.apk', '0.33', 1385111, '3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b'),
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.21', 'CleanSweep-v3.21.apk', '3.21', 14922211, '2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf'),
@@ -91,7 +91,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'tamilanstore': ('0.33', '35', 'tamilan-store-v0.33'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.33", publishedVersion = "0\.32"')
+        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.33", publishedVersion = "0\.33"')
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():
             gradle = (ROOT / module / 'build.gradle.kts').read_text()
