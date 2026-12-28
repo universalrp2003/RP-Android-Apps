@@ -96,7 +96,9 @@ class CatalogTest {
             assertEquals(full.take(keep).map { it.id }, parsed.map { it.id })
             assertEquals(keep, Catalog.parse(shorter.toString()).size)
         }
-        val broken = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out -> for (i in 0 until 5) out.put(apps.getJSONObject(i)) })
+        // Copies, not the shared entries: mutating a shared JSONObject here would poison every
+        // later catalog built from the same `apps` array in this test.
+        val broken = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out -> for (i in 0 until 5) out.put(org.json.JSONObject(apps.getJSONObject(i).toString())) })
         broken.getJSONArray("apps").getJSONObject(2).put("url", "https://example.com/evil.apk")
         try { Catalog.parseLive(broken.toString()); fail("a foreign download host must still be refused") } catch (e: IllegalArgumentException) { }
         // More than this build bundles is fine when every entry is a distinct, valid app: that is
