@@ -76,4 +76,25 @@ class SlashDateTest {
         assertEquals(d, SlashDate.parse(SlashDate.format(d)))
         assertTrue(SlashDate.format(d).length == 10)
     }
+
+    @Test
+    fun isoTextNormalizesToSlashDisplay() {
+        // Regression (0.8.10): BTR prediction anchors stored ISO
+        // "2002-12-15" into a dd/MM/yyyy field; its digits were
+        // re-read as ddMMyyyy and shown as "20/02/1215" — a valid
+        // year-1215 date that also crashed the 📅 picker.
+        assertEquals("15/12/2002", SlashDate.toDisplayText("2002-12-15"))
+        assertEquals("13/08/1981", SlashDate.toDisplayText("1981-08-13"))
+        assertEquals("15/12/2002", SlashDate.toDisplayText("15/12/2002"))
+        assertEquals("15/12/20", SlashDate.toDisplayText("15/12/20"))
+        assertEquals("", SlashDate.toDisplayText(""))
+        assertEquals("2002-13-45", SlashDate.toDisplayText("2002-13-45"))
+    }
+
+    @Test
+    fun pickerSafeClampsToMaterialRange() {
+        assertEquals(LocalDate.of(1900, 1, 1), SlashDate.pickerSafe(LocalDate.of(1215, 2, 20)))
+        assertEquals(LocalDate.of(2100, 12, 31), SlashDate.pickerSafe(LocalDate.of(2200, 1, 1)))
+        assertEquals(LocalDate.of(2002, 12, 15), SlashDate.pickerSafe(LocalDate.of(2002, 12, 15)))
+    }
 }

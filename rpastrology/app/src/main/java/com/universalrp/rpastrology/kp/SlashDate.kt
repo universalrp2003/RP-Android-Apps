@@ -71,4 +71,31 @@ object SlashDate {
         }
         return parseDigits(t)
     }
+
+    /**
+     * Normalizes any accepted stored form to dd/MM/yyyy display
+     * text. ISO yyyy-MM-dd (e.g. a LocalDate.toString() fed into a
+     * date field) becomes "15/12/2002" instead of being re-read as
+     * ddMMyyyy digits ("20021215" -> "20/02/1215" — the 0.8.10 BTR
+     * prediction-anchor bug). Slash/partial typed text and
+     * unparseable values pass through unchanged.
+     */
+    fun toDisplayText(text: String): String {
+        val t = text.trim()
+        if (t.contains('-')) {
+            return parse(t)?.let { format(it) } ?: t
+        }
+        return t
+    }
+
+    /**
+     * Material3 DatePicker accepts only years 1900..2100 and throws
+     * outside that range — clamp so an out-of-range typed or stored
+     * date can never crash the picker (0.8.10: year-1215 text from
+     * the anchor bug closed the app when 📅 was tapped).
+     */
+    fun pickerSafe(date: LocalDate): LocalDate = date.coerceIn(
+        LocalDate.of(1900, 1, 1),
+        LocalDate.of(2100, 12, 31)
+    )
 }
