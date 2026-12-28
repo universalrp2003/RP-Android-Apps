@@ -73,9 +73,9 @@ class SelfUpdateCheckTest {
         .put("whatsNewEn", "Smaller Store.").put("whatsNewTa", "சிறிய அங்காடி.").toString()
 
     @Test fun staticLatestJsonParsesWhenEveryPinMatches() {
-        val release = SelfUpdateCheck.parseLatestJson(latestJson())
-        assertEquals("0.33", release?.version)
-        assertTrue(release!!.downloadable)
+        val release = checkNotNull(SelfUpdateCheck.parseLatestJson(latestJson()))
+        assertEquals("0.33", release.version)
+        assertTrue(release.downloadable)
         assertEquals(3_000_000L, release.size)
         assertEquals("Smaller Store.", release.whatsNewEn)
     }

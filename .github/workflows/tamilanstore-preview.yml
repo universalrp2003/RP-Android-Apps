@@ -139,7 +139,7 @@ jobs:
           import os, pathlib
           path = pathlib.Path(os.environ['LOG_PATH'])
           lines = path.read_text(errors='replace').splitlines() if path.exists() else []
-          markers = ('e:', 'Execution failed for task', 'FAILURE: Build failed', ' FAILED', 'error:')
+          markers = ('e: file', 'Execution failed for task', 'FAILURE: Build failed', ' FAILED', 'error:')
           selected = [line for line in lines if any(marker in line for marker in markers)]
           if not selected:
               selected = lines[-30:]
