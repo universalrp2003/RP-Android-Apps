@@ -4,12 +4,12 @@ Written by `.github/workflows/appdisabler-candidate.yml`; do not edit by hand.
 
 | Field | Value |
 | --- | --- |
-| run | 52232908466 |
-| commit | cb65b4aedb35ba459262bd5d76b555dc4a9e83a1 |
+| run | 52233683311 |
+| commit | a94d77aea6f58f3bdd90ac51c81e72ab7d1bb2d1 |
 | artifact | appdisabler-0.5.6-release-candidate |
 | apk | appdisabler-release.apk |
 | bytes | 9011472 |
-| apk_sha256 | e93ab03abfd67292fb867abfe7036df0b686adc9e3ea1ed2d6b584d410c4b394 |
+| apk_sha256 | f700247e55bc95261e8ae883242f5b9429f34cf7c430e21f124ea2c67093ef24 |
 | archive_sha256 | (read from the Actions artifact API; not the APK) |
 
 A publisher must pin `apk_sha256` above. `archive_sha256` is the ZIP GitHub
