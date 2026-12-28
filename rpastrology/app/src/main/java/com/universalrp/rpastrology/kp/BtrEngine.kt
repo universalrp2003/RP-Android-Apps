@@ -723,8 +723,8 @@ object BtrEngine {
         zone: ZoneId,
         place: Place,
         events: List<LifeEvent>,
-        chartAt: (Instant) -> ChartResult?,
-        siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null }
+        siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null },
+        chartAt: (Instant) -> ChartResult?
     ): List<EventCandidate> {
         val scanned = ArrayList<EventCandidate>()
         var t = recorded.minusSeconds(15 * 60L)
