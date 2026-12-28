@@ -271,11 +271,11 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.11",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.11/RP-Astrology-v0.8.11.apk",
-      "size": 12189506,
-      "sha256": "d95338ae56aaa73935212e2259b5d22c9d9cf063cf484063327859709369d2bb",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.11"
+      "version": "0.8.12",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.12/RP-Astrology-v0.8.12.apk",
+      "size": 12189442,
+      "sha256": "44691b304d271ee19de875fc18f15ebc60efa52e1c5b10bf466551cd66195d18",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.12"
     }
   ]
 }
