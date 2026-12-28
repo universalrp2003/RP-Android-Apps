@@ -100,7 +100,14 @@ import java.time.ZoneId
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        /** Notification tap deep link (owner 0.8.8): open Today's Full Prediction. */
+        const val EXTRA_OPEN_TODAY_FORECAST = "open_today_forecast"
+    }
+
     private val sharedText = mutableStateOf<String?>(null)
+    private val todayDeepLink = mutableStateOf(false)
 
     /**
      * Records the next crash's stack trace to crash_trace.txt so the
@@ -125,10 +132,14 @@ class MainActivity : ComponentActivity() {
         installCrashCapture()
         super.onCreate(savedInstanceState)
         sharedText.value = intent?.sharedTextExtra()
+        todayDeepLink.value = intent?.getBooleanExtra(EXTRA_OPEN_TODAY_FORECAST, false) == true
+        // Re-arm the daily forecast alarm if the user enabled it.
+        runCatching { DailyForecastScheduler.rescheduleIfEnabled(applicationContext) }
         setContent {
             RpAstrologyApp(
                 sharedText = sharedText.value,
-                onSharedConsumed = { sharedText.value = null }
+                onSharedConsumed = { sharedText.value = null },
+                todayDeepLink = todayDeepLink.value
             )
         }
     }
@@ -137,6 +148,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         sharedText.value = intent.sharedTextExtra()
+        val dl = intent.getBooleanExtra(EXTRA_OPEN_TODAY_FORECAST, false)
+        if (dl) todayDeepLink.value = true
     }
 
     /** Text shared into the app (e.g. Google Maps → Share → RP Astrology). */
@@ -231,7 +244,7 @@ private fun scaledTypography(base: androidx.compose.material3.Typography, scale:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
+fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepLink: Boolean = false) {
     val baseContext = LocalContext.current
     // Tamil-first default (owner-approved); toggle is always one tap away
     // and the choice now persists across launches (Phase 3).
@@ -285,6 +298,32 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     // was opened from a Maps share, which lands straight on the form).
     var showSky by remember { mutableStateOf(sharedText.isNullOrBlank()) }
 
+    // Daily-forecast deep link (owner 0.8.8): notification tap (or the
+    // Home today-card) computes the Default Person's chart and opens
+    // it straight on the KP Brain "Today's Full Prediction" answer.
+    var openToday by remember { mutableStateOf(todayDeepLink) }
+    LaunchedEffect(todayDeepLink) {
+        if (todayDeepLink) openToday = true
+    }
+    LaunchedEffect(openToday) {
+        if (openToday) {
+            val chart = withContext(Dispatchers.Default) {
+                runCatching {
+                    TodayForecastNow.defaultProfile(baseContext)?.let { profile ->
+                        TodayForecastNow.chartForProfile(baseContext, profile, settings)
+                    }
+                }.getOrNull()
+            }
+            if (chart != null) {
+                result = chart
+                showSky = false
+                homeScreen = null
+            } else {
+                openToday = false
+            }
+        }
+    }
+
     // Android system Back: navigate within the app (tool window -> home,
     // half-baked input screen is cleared back to the start). Dialogs and
     // pickers handle their own back first (they register later).
@@ -335,7 +374,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 // step down until ஆர்.பி. ஜோதிடம் fits fully on
                                 // any screen width — ellipsis is the last resort.
                                 var titleFontSize by remember(tamil) {
-                                    mutableStateOf(16.sp)
+                                    mutableStateOf(15.sp)
                                 }
                                 Text(
                                     stringResource(R.string.app_name),
@@ -362,8 +401,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 Row {
                                     TextButton(
                                         onClick = { homeScreen = "guide" },
-                                        modifier = Modifier.height(34.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Text("?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -372,15 +411,15 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             darkScheme = !darkScheme
                                             AppPrefs.setDark(baseContext, darkScheme)
                                         },
-                                        modifier = Modifier.height(34.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
                                     }
                                     TextButton(
                                         onClick = { homeScreen = "settings" },
-                                        modifier = Modifier.height(34.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Text("\u2699", fontSize = 16.sp)
                                     }
@@ -397,7 +436,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             tamil = next
                                             AppPrefs.setTamil(baseContext, next)
                                         },
-                                        modifier = Modifier.height(34.dp),
+                                        modifier = Modifier.height(32.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
@@ -490,7 +529,10 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 onOpenPorutham = { homeScreen = "porutham" },
                                 onOpenHora = { homeScreen = "hora" },
                                 onOpenMuhurtham = { homeScreen = "muhurtham" },
-                                onOpenSky = { showSky = true }
+                                onOpenSky = { showSky = true },
+                                settings = settings,
+                                onOpenTodayForecast = { openToday = true },
+                                onOpenSettings = { homeScreen = "settings" }
                             )
                         }
                     } else {
@@ -499,7 +541,9 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                             tamil = tamil,
                             dark = darkScheme,
                             settings = settings,
-                            onBack = { result = null }
+                            onBack = { result = null },
+                            autoToday = openToday,
+                            onTodayConsumed = { openToday = false }
                         )
                     }
                 }
@@ -592,7 +636,10 @@ private fun BirthInputScreen(
     onOpenPorutham: () -> Unit = {},
     onOpenHora: () -> Unit = {},
     onOpenMuhurtham: () -> Unit = {},
-    onOpenSky: () -> Unit = {}
+    onOpenSky: () -> Unit = {},
+    settings: AstrologySettings = AstrologySettings.DEFAULT,
+    onOpenTodayForecast: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -660,6 +707,8 @@ private fun BirthInputScreen(
     }
 
     var profiles by remember { mutableStateOf(store.load()) }
+    // ★ Default Person changes (owner 0.8.8) recompose card + list.
+    var defaultTick by remember { mutableStateOf(0) }
     // Refresh the saved list whenever we return from the SAF picker.
     val hostActivity = context as? androidx.activity.ComponentActivity
     DisposableEffect(hostActivity) {
@@ -743,6 +792,20 @@ private fun BirthInputScreen(
     ) {
         // Live Ruling Planets (Now) at the currently entered place.
         LiveRulingCard(tamil = tamil, lat = latVal, lon = lonVal, zone = zone)
+
+        // Today's Forecast for the ★ Default Person (owner 0.8.8).
+        TodayForecastCard(
+            tamil = tamil,
+            profiles = profiles,
+            settings = settings,
+            defaultTick = defaultTick,
+            onOpenTodayForecast = onOpenTodayForecast,
+            onOpenSettings = onOpenSettings,
+            onSetDefault = { profile ->
+                AppPrefs.setDefaultChartId(context, profile.id)
+                defaultTick++
+            }
+        )
 
         SectionHeader(stringResource(R.string.home_more_title))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1233,7 +1296,36 @@ private fun BirthInputScreen(
                             }) {
                                 Text(stringResource(R.string.share_profile))
                             }
+                            // ★ Default Person toggle (owner 0.8.8).
+                            val isDefaultNow = remember(p.id, defaultTick) {
+                                AppPrefs.defaultChartId(context) == p.id
+                            }
                             TextButton(onClick = {
+                                AppPrefs.setDefaultChartId(
+                                    context, if (isDefaultNow) null else p.id
+                                )
+                                defaultTick++
+                            }) {
+                                Text(
+                                    when {
+                                        isDefaultNow && tamil -> "★ முதன்மை"
+                                        isDefaultNow -> "★ Default"
+                                        tamil -> "☆ முதன்மையாக்கு"
+                                        else -> "☆ Set Default"
+                                    },
+                                    fontWeight = if (isDefaultNow) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isDefaultNow) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            TextButton(onClick = {
+                                if (AppPrefs.defaultChartId(context) == p.id) {
+                                    AppPrefs.setDefaultChartId(context, null)
+                                    defaultTick++
+                                }
                                 profiles = profiles.filterNot { it.id == p.id }
                                 store.saveAll(profiles)
                             }) {
@@ -1285,18 +1377,26 @@ private fun ChartResultScreen(
     tamil: Boolean,
     dark: Boolean,
     settings: AstrologySettings = AstrologySettings.DEFAULT,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** Open straight on KP Brain Today's Full Prediction (owner 0.8.8). */
+    autoToday: Boolean = false,
+    onTodayConsumed: () -> Unit = {}
 ) {
     var result by remember(initialResult) { mutableStateOf(initialResult) }
     val context = LocalContext.current
     var tab by remember {
         mutableStateOf(
-            // Positions in tabOrder (BTR=14 first): BTR 0, CuspalLinks 4, Aspects 8.
-            when (settings.significatorView) {
-                SignificatorView.KP_AD -> 0
-                SignificatorView.BASKARAN -> 8
-                SignificatorView.DEVARAJ -> 4
-                SignificatorView.WEBJYOTISHI_AE -> 0
+            if (autoToday) {
+                // KP Brain position in tabOrder below (tab id 15, last).
+                13
+            } else {
+                // Positions in tabOrder (BTR=14 first): BTR 0, CuspalLinks 4, Aspects 8.
+                when (settings.significatorView) {
+                    SignificatorView.KP_AD -> 0
+                    SignificatorView.BASKARAN -> 8
+                    SignificatorView.DEVARAJ -> 4
+                    SignificatorView.WEBJYOTISHI_AE -> 0
+                }
             }
         )
     }
@@ -1426,40 +1526,57 @@ private fun ChartResultScreen(
                     )
                 }
             }
+            // Compact action pills (owner 0.8.8): 36dp tall, 11sp text,
+            // with the KP Brain pill jumping straight to the KP Brain tab.
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 OutlinedButton(
                     onClick = { saveAllPages() },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
                 ) {
                     Text(
                         stringResource(R.string.save),
-                        fontSize = 12.sp, maxLines = 2,
+                        fontSize = 11.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
                 OutlinedButton(
                     onClick = { shareAllPages() },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
                 ) {
                     Text(
                         stringResource(R.string.share_all_short),
-                        fontSize = 12.sp, maxLines = 2,
+                        fontSize = 11.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                OutlinedButton(
+                    onClick = { tab = tabOrder.indexOf(15) },
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.tab_kp_brain),
+                        fontSize = 11.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
                 OutlinedButton(
                     onClick = { showAskAi = true },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
                 ) {
                     Text(
                         stringResource(R.string.ask_ai),
-                        fontSize = 12.sp, maxLines = 2,
+                        fontSize = 11.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
@@ -1615,7 +1732,9 @@ private fun ChartResultScreen(
                         result = result,
                         tamil = tamil,
                         settings = settings,
-                        scrollState = resultScrollState
+                        scrollState = resultScrollState,
+                        initialQuestionId = if (autoToday) "today_forecast" else null,
+                        onInitialConsumed = onTodayConsumed
                     )
                 }
             }

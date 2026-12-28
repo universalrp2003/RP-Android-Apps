@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RP Astrology is fully offline: the manifest intentionally declares no
-     permissions at all (no INTERNET, no location, no storage). Birth-place
-     coordinates are typed, picked from the built-in atlas, pasted, or
-     shared in from Google Maps (ACTION_SEND text). -->
+<!-- RP Astrology is fully offline: no INTERNET, no location, no storage.
+     The only permissions are the two local-notification ones added with
+     the optional Daily Forecast Reminder (owner 0.8.8): POST_NOTIFICATIONS
+     (asked at runtime only when the user switches the reminder on) and
+     RECEIVE_BOOT_COMPLETED (re-arms the same on-device alarm after a
+     reboot). Birth-place coordinates are typed, picked from the built-in
+     atlas, pasted, or shared in from Google Maps (ACTION_SEND text). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -17,6 +20,9 @@
          ACCESS_NETWORK_STATE; the recognition model is bundled in the
          APK and runs fully on-device, so strip those too. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Daily Forecast Reminder (owner 0.8.8): local notifications only. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Resolves the "Select Place in Google Maps" geo: intent on
@@ -60,6 +66,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Daily Forecast Reminder (owner 0.8.8): on-device alarm receiver
+             + boot re-arm. No network is ever used. -->
+        <receiver
+            android:name=".ui.DailyForecastReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".ui.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Horoscope PDF shares: app-private cache files only, read-only
              URI grants to the chosen share target. No permission needed. -->

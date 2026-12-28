@@ -111,6 +111,11 @@ object KpBrainEngine {
     ) = BrainQuestion(id, cat, en, ta, fav, den, cusp, keywords, special, isRisk)
 
     val QUESTIONS: List<BrainQuestion> = listOf(
+        // --- இன்றைய முழு பலன் / Today's full prediction (owner 0.8.8, first) ---
+        q("today_forecast", 6, "Today's Full Prediction", "இன்றைய முழு பலன்",
+            setOf(1, 3, 6, 10, 11), setOf(8, 12), 1,
+            listOf("today's forecast", "today forecast", "daily forecast", "today's prediction",
+                "இன்றைய முழு பலன்", "இன்றைய பலன்", "தினசரி பலன்"), "todayForecast"),
         // --- திருமணம் / Marriage ---
         q("marriage_promise", 0, "Marriage promise & timing", "திருமண வாக்குறுதி & நேரம்",
             setOf(2, 7, 11), setOf(1, 6, 10), 7,
@@ -357,6 +362,98 @@ object KpBrainEngine {
         ).take(limit).sortedBy { it.start }
     }
 
+    /** Today's full prediction answer (owner 0.8.8) from
+     *  [TodayForecastEngine]; hero verdict + plain summary + proof. */
+    private fun todayForecastAnswer(
+        chart: ChartResult,
+        question: BrainQuestion,
+        settings: AstrologySettings,
+        today: LocalDate,
+        siderealLonAt: (Graha, Instant) -> Double?
+    ): BrainAnswer {
+        val zone = chart.input.zoneId
+        val f = TodayForecastEngine.compute(chart, settings, today, siderealLonAt)
+        val promise = when (f.mood) {
+            CalendarMood.GREEN -> BrainPromise.STRONG
+            CalendarMood.AMBER -> BrainPromise.MODERATE
+            CalendarMood.RED -> BrainPromise.WEAK
+        }
+        fun chainText(tamil: Boolean): String =
+            f.chain.joinToString("–") { it.name(tamil) }
+        fun bestText(tamil: Boolean): String =
+            if (f.bestWindows.isEmpty()) {
+                if (tamil) "சிறந்த ஹோரை நேரம் இல்லை — ${f.gowriSlotTa} (கௌரி) நேரத்தைப் பயன்படுத்தவும்."
+                else "No strong Hora window — use the ${f.gowriSlotEn} (Gowri) time."
+            } else {
+                f.bestWindows.joinToString("; ") { w ->
+                    "${if (tamil) w.labelTa else w.labelEn} ${f.windowRangeText(w, zone, tamil)}"
+                }
+            }
+        fun avoidText(tamil: Boolean): String =
+            if (f.avoidWindows.isEmpty()) {
+                if (tamil) "ராகு/எமகண்ட நேரங்கள் சூரிய உதயக் கணக்கில் கிடைக்கவில்லை."
+                else "Rahu/Yamagandam windows unavailable (ephemeris)."
+            } else {
+                f.avoidWindows.joinToString("; ") { w ->
+                    "${if (tamil) w.labelTa else w.labelEn} ${f.windowRangeText(w, zone, tamil)}"
+                }
+            }
+        val proofEn = listOf(
+            "Day verdict: ${f.verdictEn} — Tara Balam ${f.tara?.name(false) ?: "?"} " +
+                "(transit Moon in ${Names.sign(f.transitMoonSign, false)}, " +
+                "${Names.star(f.transitMoonStar, false)}; natal Moon in " +
+                "${Names.sign(chart.moon.signIndex, false)}, ${Names.star(chart.moon.starIndex, false)}).",
+            if (f.chandrashtamam)
+                "Chandrashtamam is active today (transit Moon in the 8th sign from the natal Moon) — keep a low profile."
+            else
+                "No Chandrashtamam today.",
+            "Active Dasha–Bhukti–Antara: ${chainText(false)}; Antara lord significates houses " +
+                f.antaraHouses.joinToString(", ") + ".",
+            "Gowri Panchangam slot today: ${f.gowriSlotEn} " + if (f.gowriGood) "(good)" else "(avoid starting new work)".",
+            "Best windows today: ${bestText(false)}.",
+            "Avoid today: ${avoidText(false)}."
+        )
+        val proofTa = listOf(
+            "நாள் தீர்ப்பு: ${f.verdictTa} — தாராபலம் ${f.tara?.name(true) ?: "?"} " +
+                "(கோச்சாரச் சந்திரன் ${Names.sign(f.transitMoonSign, true)}, ${Names.star(f.transitMoonStar, true)}; " +
+                "பிறப்புச் சந்திரன் ${Names.sign(chart.moon.signIndex, true)}, ${Names.star(chart.moon.starIndex, true)}).",
+            if (f.chandrashtamam)
+                "இன்று சந்திராஷ்டமம் உள்ளது (பிறப்புச் சந்திரனிலிருந்து 8ஆம் ராசியில் கோச்சாரச் சந்திரன்) — அமைதியாக இருக்கவும்."
+            else
+                "இன்று சந்திராஷ்டமம் இல்லை.",
+            "தற்போதைய தசா–புக்தி–அந்தரம்: ${chainText(true)}; அந்தர நாதன் ${f.antaraHouses.joinToString(", ")} ஆகிய பாவங்களைக் குறிக்கிறது.",
+            "இன்றைய கௌரி பஞ்சாங்க நிலை: ${f.gowriSlotTa} " + if (f.gowriGood) "(நல்லது)" else "(புதிய முயற்சி தவிர்க்கவும்)".",
+            "இன்றைய சிறந்த நேரங்கள்: ${bestText(true)}.",
+            "இன்று தவிர்க்கவும்: ${avoidText(true)}."
+        )
+        return BrainAnswer(
+            question = question,
+            promise = promise,
+            confidence = f.confidence,
+            proofEn = proofEn,
+            proofTa = proofTa,
+            windows = emptyList(),
+            transitEn = f.transitEn,
+            transitTa = f.transitTa,
+            strengthEn = "Dasha–Bhukti–Antara ${chainText(false)} (Antara lord houses " +
+                "${f.antaraHouses.joinToString(", ")}); Tara Balam ${f.tara?.name(false) ?: "?"}; " +
+                if (f.chandrashtamam) "Chandrashtamam active." else "No Chandrashtamam.",
+            strengthTa = "தசா–புக்தி–அந்தரம் ${chainText(true)} (அந்தர நாதன் பாவங்கள் " +
+                "${f.antaraHouses.joinToString(", ")}); தாராபலம் ${f.tara?.name(true) ?: "?"}; " +
+                if (f.chandrashtamam) "சந்திராஷ்டமம் உள்ளது." else "சந்திராஷ்டமம் இல்லை.",
+            explanationEn = (f.summaryEn + listOf("Best: ${bestText(false)}.", "Avoid: ${avoidText(false)}.")).joinToString(" "),
+            explanationTa = (f.summaryTa + listOf("சிறந்தவை: ${bestText(true)}.", "தவிர்க்கவும்: ${avoidText(true)}.")).joinToString(" "),
+            clearVerdictEn = f.verdictEn,
+            clearVerdictTa = f.verdictTa,
+            clearLevel = f.clearLevel,
+            plainEn = f.summaryEn.joinToString(" "),
+            plainTa = f.summaryTa.joinToString(" "),
+            currentChain = f.chain,
+            narratorEn = f.summaryEn + listOf("Best today: ${bestText(false)}.", "Avoid today: ${avoidText(false)}."),
+            narratorTa = f.summaryTa + listOf("இன்றைய சிறந்தவை: ${bestText(true)}.", "இன்று தவிர்க்கவும்: ${avoidText(true)}.")
+        )
+    }
+
     /**
      * Builds the full 5-layer answer for [question].
      * [siderealLonAt] supplies transits (Swiss Ephemeris on device;
@@ -373,6 +470,11 @@ object KpBrainEngine {
         /** Year extracted from free-text questions (owner 0.8.4). */
         requestedYear: Int? = null
     ): BrainAnswer {
+        // Today's full prediction (owner 0.8.8): dedicated daily
+        // engine — day verdict, DBAS, Hora/Gowri windows, avoid times.
+        if (question.special == "todayForecast") {
+            return todayForecastAnswer(chart, question, settings, today, siderealLonAt)
+        }
         val zone = chart.input.zoneId
         val all = KpSignificatorEngine.houseSignificators(chart)
         val levels = RulingPlanets.levelsOf(chart.cuspsSidereal[question.primaryCusp - 1])

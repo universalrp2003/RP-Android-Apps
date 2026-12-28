@@ -111,20 +111,57 @@ fun DateTimeButtons(
     tamil: Boolean,
     onDate: (LocalDate) -> Unit,
     onTime: (LocalTime) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Compact single-row mode (owner 0.8.8, Transit): Date | center | Time at 36dp. */
+    centerAction: (@Composable () -> Unit)? = null
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { showDatePicker = true }, Modifier.weight(1f)) {
-            Text("${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}")
+    if (centerAction == null) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { showDatePicker = true }, Modifier.weight(1f)) {
+                Text("${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}")
+            }
+            Button(onClick = { showTimePicker = true }, Modifier.weight(1f)) {
+                val tf = DateTimeFormatter.ofPattern(
+                    "hh:mm:ss a", if (tamil) Locale("ta") else Locale.ENGLISH
+                )
+                Text("${stringResource(R.string.time)}: ${tf.format(time)}")
+            }
         }
-        Button(onClick = { showTimePicker = true }, Modifier.weight(1f)) {
-            val tf = DateTimeFormatter.ofPattern(
-                "hh:mm:ss a", if (tamil) Locale("ta") else Locale.ENGLISH
-            )
-            Text("${stringResource(R.string.time)}: ${tf.format(time)}")
+    } else {
+        Row(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+            ) {
+                Text(
+                    "${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}",
+                    fontSize = 12.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            centerAction()
+            Button(
+                onClick = { showTimePicker = true },
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+            ) {
+                val tf = DateTimeFormatter.ofPattern(
+                    "hh:mm a", if (tamil) Locale("ta") else Locale.ENGLISH
+                )
+                Text(
+                    "${stringResource(R.string.time)}: ${tf.format(time)}",
+                    fontSize = 12.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
         }
     }
 
@@ -495,16 +532,29 @@ fun TransitSection(birth: ChartResult, tamil: Boolean) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
-        Row {
-            FilledTonalButton(onClick = {
-                val now = LocalDateTime.now(zone)
-                date = now.toLocalDate()
-                time = now.toLocalTime().withSecond(0).withNano(0)
-            }) {
-                Text(stringResource(R.string.now_button))
+        // Single compact row (owner 0.8.8): Date | Now (centered) | Time.
+        DateTimeButtons(
+            date, time, tamil,
+            onDate = { date = it },
+            onTime = { time = it },
+            centerAction = {
+                FilledTonalButton(
+                    onClick = {
+                        val now = LocalDateTime.now(zone)
+                        date = now.toLocalDate()
+                        time = now.toLocalTime().withSecond(0).withNano(0)
+                    },
+                    modifier = Modifier.height(36.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.now_button),
+                        fontSize = 12.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
+        )
         val current = transit
         when {
             failed -> Text(

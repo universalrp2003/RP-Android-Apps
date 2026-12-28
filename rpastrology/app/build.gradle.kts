@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "com.universalrp.rpastrology"
-        versionCode = 34
-        versionName = "0.8.7"
+        versionCode = 35
+        versionName = "0.8.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -24,6 +24,8 @@ android {
 
     buildFeatures {
         compose = true
+        // About page shows BuildConfig.VERSION_NAME (owner 0.8.8).
+        buildConfig = true
     }
 
     externalNativeBuild {

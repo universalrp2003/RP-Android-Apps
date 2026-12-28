@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.universalrp.rpastrology.BuildConfig
 
 /**
  * About page (owner 0.8.5): project credits + official links +
@@ -46,6 +47,13 @@ fun AboutScreen(tamil: Boolean, onBack: () -> Unit) {
         Text(
             if (tamil) "எங்களைப் பற்றி" else "About",
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        // Installed version (owner 0.8.8) — BuildConfig.VERSION_NAME.
+        Text(
+            if (tamil) "பதிப்பு ${BuildConfig.VERSION_NAME}" else "Version ${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
         Card {
@@ -85,6 +93,23 @@ fun AboutScreen(tamil: Boolean, onBack: () -> Unit) {
                     if (tamil) "RP-Android-Apps GitHub களஞ்சியம்" else "RP-Android-Apps GitHub Repository",
                     AboutLinks.GITHUB_REPO_URL
                 ) { url -> safeStartActivity(context, Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                // Manual update check (owner 0.8.8): opens the official
+                // website in the browser on tap only — the app itself
+                // holds no internet permission and checks nothing.
+                TextButton(onClick = {
+                    safeStartActivity(
+                        context,
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(AboutLinks.OFFICIAL_WEBSITE_URL + "#app-rpastrology")
+                        )
+                    )
+                }) {
+                    Text(
+                        if (tamil) "புதுப்பிப்பு சரிபார் (இணையதளம்)"
+                        else "Check for Updates (Website)"
+                    )
+                }
             }
         }
         Card {
