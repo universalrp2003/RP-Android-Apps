@@ -409,7 +409,7 @@ object KpBrainEngine {
                 "No Chandrashtamam today.",
             "Active Dasha–Bhukti–Antara: ${chainText(false)}; Antara lord significates houses " +
                 f.antaraHouses.joinToString(", ") + ".",
-            "Gowri Panchangam slot today: ${f.gowriSlotEn} " + if (f.gowriGood) "(good)" else "(avoid starting new work)".",
+            "Gowri Panchangam slot today: ${f.gowriSlotEn} " + (if (f.gowriGood) "(good)" else "(avoid starting new work)") + ".",
             "Best windows today: ${bestText(false)}.",
             "Avoid today: ${avoidText(false)}."
         )
