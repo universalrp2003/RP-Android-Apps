@@ -463,6 +463,14 @@ object AppPrefs {
         prefs(context).edit().putBoolean("daily_notif_enabled", enabled).apply()
     }
 
+    /** Notification permission auto-asked once from the forecast card (owner 0.8.14). */
+    fun notificationAutoAskSeen(context: Context): Boolean =
+        prefs(context).getBoolean("notif_auto_ask_seen", false)
+
+    fun setNotificationAutoAskSeen(context: Context) {
+        prefs(context).edit().putBoolean("notif_auto_ask_seen", true).apply()
+    }
+
     /** Preferred daily forecast time as (hour 0-23, minute); 07:00 default. */
     fun dailyNotificationTime(context: Context): Pair<Int, Int> {
         val p = prefs(context)

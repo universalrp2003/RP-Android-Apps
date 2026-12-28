@@ -105,6 +105,58 @@ object BtrEngine {
     private fun absDurationSeconds(a: Instant, b: Instant): Long =
         kotlin.math.abs(a.epochSecond - b.epochSecond)
 
+    /** Evaluation signature: per event CSL/SSL/DBAS chain + match + score. */
+    fun evaluationSignature(c: EventCandidate): String =
+        c.perEvent.joinToString("|") { m ->
+            "${m.csl}/${m.ssl}/${m.dbasLords.joinToString(",")}/${m.matches}/${m.score}"
+        }
+
+    /**
+     * Merges windows that share an identical evaluation signature AND
+     * overlap in time (or sit within 15 s of each other) into their
+     * widest span [min(windowStart), max(windowEnd)] with its midpoint
+     * (owner 0.8.14), so each unique birth-time window appears exactly
+     * once in ranked candidate lists. Different signatures, or the
+     * same signature more than 15 s apart, are kept separate.
+     */
+    fun mergeDuplicateWindows(windows: List<EventCandidate>): List<EventCandidate> {
+        if (windows.size < 2) return windows
+        val bySignature = LinkedHashMap<String, MutableList<EventCandidate>>()
+        for (w in windows) {
+            bySignature.getOrPut(evaluationSignature(w)) { mutableListOf() }.add(w)
+        }
+        val out = ArrayList<EventCandidate>()
+        for (groupMembers in bySignature.values) {
+            var current: EventCandidate? = null
+            for (w in groupMembers.sortedBy { it.windowStart }) {
+                val cur = current
+                if (cur == null) {
+                    current = w
+                    continue
+                }
+                if (!w.windowStart.isAfter(cur.windowEnd.plusSeconds(15))) {
+                    val start = minOf(cur.windowStart, w.windowStart)
+                    val end = maxOf(cur.windowEnd, w.windowEnd)
+                    val mid = Instant.ofEpochSecond((start.epochSecond + end.epochSecond) / 2)
+                    val curSpan = cur.windowEnd.epochSecond - cur.windowStart.epochSecond
+                    val wSpan = w.windowEnd.epochSecond - w.windowStart.epochSecond
+                    val widest = if (wSpan > curSpan) w else cur
+                    current = widest.copy(
+                        birthInstant = mid,
+                        windowStart = start,
+                        windowEnd = end,
+                        midpoint = mid
+                    )
+                } else {
+                    out += cur
+                    current = w
+                }
+            }
+            current?.let { out += it }
+        }
+        return out
+    }
+
     /** RP moment default: the current moment (owner 0.7.5). */
     fun defaultRpLocalDateTime(now: LocalDateTime): LocalDateTime =
         now.withSecond(0).withNano(0)
@@ -809,9 +861,6 @@ object BtrEngine {
         }
         // Group consecutive samples with identical CSL/SSL + DBAS
         // evaluation into distinct windows (owner 0.7.5).
-        fun signature(c: EventCandidate): String = c.perEvent.joinToString("|") { m ->
-            "${m.csl}/${m.ssl}/${m.dbasLords.joinToString(",")}/${m.matches}/${m.score}"
-        }
         val windows = ArrayList<EventCandidate>()
         var group = ArrayList<EventCandidate>()
         fun flushGroup() {
@@ -834,17 +883,20 @@ object BtrEngine {
         for (cand in scanned) {
             val p = prev
             val same = p != null &&
-                signature(cand) == signature(p) &&
+                evaluationSignature(cand) == evaluationSignature(p) &&
                 !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(10))
             if (!same) flushGroup()
             group += cand
             prev = cand
         }
         flushGroup()
+        // Owner 0.8.14: merge same-signature windows that overlap or
+        // nearly touch so each unique birth-time window appears once.
+        val merged = mergeDuplicateWindows(windows)
         // Ranking (owner 0.8.12): positive matches first (a window with
         // zero positive matches never outranks one with >= 1), then
         // positive score, then capped total, then closeness.
-        return windows.filter { it.totalScore > 0.0 }.sortedWith(
+        return merged.filter { it.totalScore > 0.0 }.sortedWith(
             compareByDescending<EventCandidate> { c ->
                 c.perEvent.count { !it.event.negative && it.matches }
             }
@@ -1121,9 +1173,6 @@ object BtrEngine {
                 totalScore = eval.matches.sumOf { it.score }
             )
         }
-        fun signature(c: EventCandidate): String = c.perEvent.joinToString("|") { m ->
-            "${m.csl}/${m.ssl}/${m.dbasLords.joinToString(",")}/${m.matches}/${m.score}"
-        }
         fun group(scanned: List<EventCandidate>, gapSec: Long): List<EventCandidate> {
             val windows = ArrayList<EventCandidate>()
             var groupNow = ArrayList<EventCandidate>()
@@ -1147,7 +1196,7 @@ object BtrEngine {
             for (cand in scanned) {
                 val p = prev
                 val same = p != null &&
-                    signature(cand) == signature(p) &&
+                    evaluationSignature(cand) == evaluationSignature(p) &&
                     !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(gapSec))
                 if (!same) flushGroup()
                 groupNow += cand
@@ -1180,9 +1229,13 @@ object BtrEngine {
             }
             refined += group(scanned2, 5)
         }
-        val merged = (refined + windows1)
-            .distinctBy { Triple(it.windowStart, it.windowEnd, it.totalScore) }
-            .filter { it.totalScore > 0.0 }
+        // Owner 0.8.14: collapse same-signature overlapping windows
+        // (refined and stage-1 windows of one cluster often coincide).
+        val merged = mergeDuplicateWindows(
+            (refined + windows1)
+                .distinctBy { Triple(it.windowStart, it.windowEnd, it.totalScore) }
+                .filter { it.totalScore > 0.0 }
+        )
         return merged.sortedWith(
             compareByDescending<EventCandidate> { it.totalScore }
                 .thenByDescending { it.matches }

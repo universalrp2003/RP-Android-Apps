@@ -787,4 +787,79 @@ class BtrEngineTest {
             !fake.matches
         )
     }
+
+    @Test
+    fun mergeDuplicateWindowsMergesSameSignatureOverlaps() {
+        // Owner 0.8.14: same-signature windows that overlap or sit
+        // within 15 s merge into the widest span (with midpoint);
+        // different signatures and >15 s gaps stay separate.
+        fun ev(score: Double, csl: Graha = Graha.MARS) = BtrEngine.EventMatch(
+            event = BtrEngine.LifeEvent(
+                "marriage", LocalDate.of(2008, 9, 14), "Marriage", "திருமணம்",
+                BtrEngine.housesFor("marriage")
+            ),
+            matches = score >= 6.5,
+            dbasLords = listOf(Graha.SATURN, Graha.VENUS, Graha.MARS, Graha.MERCURY),
+            cslSignifies = setOf(7),
+            csl = csl,
+            ssl = Graha.VENUS,
+            score = score,
+            noteEn = "",
+            noteTa = ""
+        )
+        fun cand(
+            startOffset: Long, endOffset: Long, score: Double,
+            csl: Graha = Graha.MARS
+        ): BtrEngine.EventCandidate {
+            val base = Instant.ofEpochSecond(1_700_000_000L)
+            val start = base.plusSeconds(startOffset)
+            val end = base.plusSeconds(endOffset)
+            val mid = Instant.ofEpochSecond((start.epochSecond + end.epochSecond) / 2)
+            return BtrEngine.EventCandidate(
+                birthInstant = mid,
+                lagnaLevels = RulingPlanets.levelsOf(0.0),
+                matches = 1,
+                perEvent = listOf(ev(score, csl)),
+                totalScore = score,
+                windowStart = start,
+                windowEnd = end,
+                midpoint = mid
+            )
+        }
+        val base = Instant.ofEpochSecond(1_700_000_000L)
+
+        // Overlapping same signature -> one widest span + midpoint.
+        val merged1 = BtrEngine.mergeDuplicateWindows(
+            listOf(cand(100, 200, 7.0), cand(150, 260, 7.0))
+        )
+        assertEquals(1, merged1.size)
+        assertEquals(base.plusSeconds(100), merged1[0].windowStart)
+        assertEquals(base.plusSeconds(260), merged1[0].windowEnd)
+        assertEquals(base.plusSeconds(180), merged1[0].midpoint)
+
+        // Gaps of exactly 15 s still merge (transitively widened).
+        val merged2 = BtrEngine.mergeDuplicateWindows(
+            listOf(cand(0, 100, 7.0), cand(115, 200, 7.0), cand(215, 300, 7.0))
+        )
+        assertEquals(1, merged2.size)
+        assertEquals(base.plusSeconds(300), merged2[0].windowEnd)
+
+        // Gap > 15 s stays separate.
+        val merged3 = BtrEngine.mergeDuplicateWindows(
+            listOf(cand(100, 200, 7.0), cand(216, 300, 7.0))
+        )
+        assertEquals(2, merged3.size)
+
+        // Different signature (score differs) never merges, even overlapping.
+        val merged4 = BtrEngine.mergeDuplicateWindows(
+            listOf(cand(100, 200, 7.0), cand(150, 260, 8.0))
+        )
+        assertEquals(2, merged4.size)
+
+        // Different signature (CSL differs) never merges.
+        val merged5 = BtrEngine.mergeDuplicateWindows(
+            listOf(cand(100, 200, 7.0), cand(150, 260, 7.0, Graha.SUN))
+        )
+        assertEquals(2, merged5.size)
+    }
 }
