@@ -1900,6 +1900,14 @@ object Lang {
         "The percentage is a rough estimate of signal strength from Android's own scale, not reception reliability." to "இந்தச் சதவீதம் ஆண்ட்ராய்டின் சொந்த அளவீட்டிலிருந்து கிடைக்கும் தோராயமான சிக்னல் வலிமை; இது சிக்னல் நம்பகத்தன்மை அல்ல.",
         "First SIM" to "முதல் சிம்",
         "Both SIMs" to "இரு சிம்கள்",
+        "Simple Mode" to "எளிய முறை",
+        "Essentials only on Home: cleaning, battery, weather and network. News, assistant and advanced tools move under More Tools." to "முகப்பில் அத்தியாவசியங்கள் மட்டும்: சுத்தம், பேட்டரி, வானிலை, நெட்வொர்க். செய்திகள், உதவியாளர், மேம்பட்ட கருவிகள் 'மேலும் கருவிகள்' பிரிவில் இருக்கும்.",
+        "More Tools" to "மேலும் கருவிகள்",
+        "News, assistant, security check and advanced tools" to "செய்திகள், உதவியாளர், பாதுகாப்புச் சோதனை, மேம்பட்ட கருவிகள்",
+        "Zero Ads · Open Source · No Hidden Tracking" to "விளம்பரங்கள் இல்லை · திறந்த மூலம் · மறைக்கப்பட்ட கண்காணிப்பு இல்லை",
+        "Keep alerts working" to "அறிவிப்புகள் தொடர வழி செய்யவும்",
+        "Some phone brands (Xiaomi, Realme, Oppo, Vivo) stop background apps to save battery. Open the setting that keeps Live Guard alerts working." to "சில பிராண்டுகள் (Xiaomi, Realme, Oppo, Vivo) பேட்டரியைச் சேமிக்கப் பின்னணிச் செயலிகளை நிறுத்தும். Live Guard அறிவிப்புகள் தொடர்ந்து வேலை செய்யும் அமைப்பைத் திறக்கவும்.",
+        "Open battery / autostart setting" to "பேட்டரி / தானியங்கு தொடக்க அமைப்பைத் திறக்கவும்",
     )
 }
 

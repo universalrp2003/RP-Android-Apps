@@ -15,8 +15,8 @@ android {
         applicationId = "com.universalrp.cleansweep"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Severe forecast wording and verified bulletin movement.
-        versionCode = 126
-        versionName = "3.21"
+        versionCode = 127
+        versionName = "3.22"
     }
 
     // Keep every supported ABI. Compress/extract JNI libraries instead of putting

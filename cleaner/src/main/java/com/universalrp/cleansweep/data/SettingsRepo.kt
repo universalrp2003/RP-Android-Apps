@@ -40,6 +40,7 @@ class SettingsRepo(context: Context) {
 
     private object Keys {
         val SOUNDS = booleanPreferencesKey("sounds_enabled")
+        val SIMPLE_MODE = booleanPreferencesKey("simple_mode")
         val ASSISTANT_VERBOSE = booleanPreferencesKey("assistant_verbose")
         val INCLUDE_HIDDEN = booleanPreferencesKey("include_hidden")
         val DUP_MIN_KB = intPreferencesKey("dup_min_kb")
@@ -63,6 +64,13 @@ class SettingsRepo(context: Context) {
 
     suspend fun setSoundsEnabled(value: Boolean) =
         store.edit { it[Keys.SOUNDS] = value }
+
+    val simpleMode: Flow<Boolean> = store.data.map { p ->
+        p[Keys.SIMPLE_MODE] ?: false
+    }
+
+    suspend fun setSimpleMode(value: Boolean) =
+        store.edit { it[Keys.SIMPLE_MODE] = value }
 
     val assistantVerbose: Flow<Boolean> = store.data.map { p ->
         p[Keys.ASSISTANT_VERBOSE] ?: true

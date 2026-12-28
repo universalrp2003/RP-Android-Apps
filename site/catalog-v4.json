@@ -28,7 +28,7 @@
       "sha256": "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.21",
       "category": "daily",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Strong gusts and extreme rainfall now show a severe weather forecast rather than claiming a cyclone. The widget shows a cyclone's reported wind range and movement direction when…",
       "whatsNewTa": "பலத்த காற்று அல்லது அதி கனமழைக்கு இனி புயல் என்று காட்டாமல் கடும் வானிலை முன்னறிவிப்பைக் காட்டும். உறுதிப்படுத்தப்பட்ட புயல் அறிக்கையில் இருந்தால் காற்றின் வேக வரம்பும் நகரும்…"
     },

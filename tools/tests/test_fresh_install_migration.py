@@ -73,7 +73,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         modules = {
             # 3.14 is published; 3.15 is the owner-authorized next candidate (Tamil date line,
             # rain graph scaling, storm rows only when the saved place is threatened).
-            'cleaner': ('3.21', '126', 'live-guard-v3.21'),
+            'cleaner': ('3.22', '127', 'live-guard-v3.22'),
             'radio': ('1.34', '34', 'ramesh-radio-v1.34'),
             # 1.14 is published (LED spectrum removed, named saved curves, strong and weak
             # sound ranges of the song).

@@ -284,6 +284,15 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
             }
 
             PanelCard(Modifier.fillMaxWidth()) {
+                SettingSwitch(
+                    title = tr("Simple Mode"),
+                    subtitle = tr("Essentials only on Home: cleaning, battery, weather and network. News, assistant and advanced tools move under More Tools."),
+                    checked = state.simpleMode,
+                    onCheckedChange = { vm.setSimpleMode(it) },
+                )
+            }
+
+            PanelCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(tr("AI analysis (optional)"),
                         style = MaterialTheme.typography.bodyMedium,
