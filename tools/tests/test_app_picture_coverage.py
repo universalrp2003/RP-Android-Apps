@@ -24,7 +24,7 @@ APP_CARDS = {
     'rpastrology': 'rpastrology',
 }
 # Daily Collection has its own launcher icon, not owner screenshots.
-PENDING = {'dailycollection', 'rpastrology'}  # RP Astrology: owner screenshots pending (icon.svg placeholder)
+PENDING = {'dailycollection'}
 
 class Cards(HTMLParser):
     def __init__(self):
