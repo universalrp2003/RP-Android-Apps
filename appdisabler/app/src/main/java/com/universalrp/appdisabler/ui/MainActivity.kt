@@ -369,7 +369,7 @@ fun ShizukuSetupWindow(
         }
 
         Text(
-            "Shizuku — Rikka (Apache 2.0) • UAD — 0x192 (GPL-3.0, 2394) • v0.1.0",
+            "Shizuku — Rikka (Apache 2.0) • UAD — 0x192 (GPL-3.0, 2394) • v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -486,7 +486,7 @@ fun AppsListWindow(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val taFirst = false
+    val taFirst = tamilFirst()
     var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf<DisableCategory?>(null) }
@@ -735,7 +735,7 @@ fun AppsListWindow(
         }
 
         Text(
-            "${filtered.size} apps" + if (runningOnly) " running now" else "" +
+            "${filtered.size} apps" + (if (runningOnly) " running now" else "") +
                 (if (filter != null || tab != 0 || runningOnly) "  •  tap to clear filters" else "  •  tap a card for info"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -942,7 +942,7 @@ fun AppDetailsDialog(
                     OutlinedButton(
                         onClick = {
                             val q = Uri.encode("${app.packageName} ${app.label} what is android system app safe to disable")
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                            openHelpLink(context, "https://www.google.com/search?q=$q")
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text(biStatic(T.btnGoogle, taFirst), style = MaterialTheme.typography.labelSmall) }
@@ -956,11 +956,11 @@ fun AppDetailsDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = {
                         val q = Uri.encode("${app.packageName} site:reddit.com OR site:xdaforums.com disable")
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                        openHelpLink(context, "https://www.google.com/search?q=$q")
                     }) { Text(biStatic(T.btnReddit, taFirst), style = MaterialTheme.typography.labelSmall) }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(app.packageName)}")))
+                        openHelpLink(context, "https://www.google.com/search?q=${Uri.encode(app.packageName)}")
                     }) { Text(biStatic(T.btnAllResults, taFirst), style = MaterialTheme.typography.labelSmall) }
                 }
             }
@@ -973,7 +973,11 @@ fun AppDetailsDialog(
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
-                    context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
+                    try {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
+                    } catch (_: Exception) {
+                        Toast.makeText(context, if (taFirst) "அமைப்புகளைத் திறக்க முடியவில்லை." else "Could not open Settings.", Toast.LENGTH_LONG).show()
+                    }
                 }) { Text(biStatic(T.actionAppInfo, taFirst), style = MaterialTheme.typography.labelSmall) }
                 TextButton(onClick = onDismiss) { Text(biStatic(T.actionClose, taFirst), style = MaterialTheme.typography.labelSmall) }
             }
@@ -1082,7 +1086,7 @@ fun AppRow(app: AppInfo, taFirst: Boolean, running: Set<String>? = null, onDisab
 fun AboutDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val taFirst = tamilFirst()
-    fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun open(url: String) = openHelpLink(context, url)
 
     AlertDialog(
         onDismissRequest = onDismiss,

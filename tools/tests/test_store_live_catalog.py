@@ -371,6 +371,9 @@ class GalleryCatalogTest(unittest.TestCase):
         disabler.update(version="0.5.6", size=9011472, sha256=pin["apk_sha256"],
                         url=disabler["url"].replace("0.5.5", "0.5.6"),
                         releaseUrl=disabler["releaseUrl"].replace("v0.5.5", "v0.5.6"))
+        # Honest-catalog correction: live feeds mark System App Disabler not-offline-only
+        # (daily read-only HTTPS update check); the shipped Store fallback keeps its flag.
+        disabler["offlineOnly"] = False
         fm = next(a for a in expected if a["id"] == "filemanager")
         # Honest-catalog correction (owner, 2026-12-29): live feeds mark Smart File Manager
         # not-offline-only (local Wi-Fi transfer + daily release check); the shipped Store

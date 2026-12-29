@@ -16,6 +16,9 @@ object DisableManager {
 
     private const val TAG = "DisableManager"
 
+    /** Ordinary package names only (letters, digits, underscores, dots): never shell syntax. */
+    private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+
     /** Server process alive? */
     fun isShizukuRunning(): Boolean = try {
         Shizuku.pingBinder()
@@ -239,6 +242,20 @@ object DisableManager {
 
     /** Same decision, both languages: the UI must explain the refusal in the user's language. */
     private fun blockingReasonBi(context: Context, packageName: String): Bi? {
+        // Data-layer guard, not only the UI hide-list: this app and Shizuku must never be
+        // turned off through here, whatever any caller asks.
+        if (packageName == context.packageName) {
+            return Bi(
+                "This is System App Disabler itself — it cannot turn itself off.",
+                "இது சிஸ்டம் செயலி முடக்கியே — தன்னைத்தானே முடக்க முடியாது."
+            )
+        }
+        if (packageName == "moe.shizuku.privileged.api" || packageName == "rikka.shizuku") {
+            return Bi(
+                "Shizuku must stay on — this app works through it. Turning it off would cut the connection.",
+                "Shizuku இயக்கத்தில் இருக்க வேண்டும் — இந்த ஆப் அதன் மூலமே செயல்படும். முடக்கினால் இணைப்பு துண்டிக்கப்படும்."
+            )
+        }
         val entry = UadDatabase.lookup(packageName, context)
         if (entry?.category == DisableCategory.CRITICAL) {
             return Bi(
@@ -316,6 +333,9 @@ object DisableManager {
     }
 
     suspend fun disablePackage(context: Context, packageName: String): Result<ActionOutcome> = withContext(Dispatchers.IO) {
+        if (!PACKAGE_NAME_REGEX.matches(packageName)) {
+            return@withContext Result.failure(IllegalStateException("Invalid package name. Nothing was changed."))
+        }
         checkReady()?.let { return@withContext Result.failure(IllegalStateException(it)) }
         blockingReason(context, packageName)?.let { return@withContext Result.failure(IllegalStateException(it)) }
         val user = currentUserId()
@@ -391,6 +411,9 @@ object DisableManager {
     }
 
     suspend fun enablePackage(context: Context, packageName: String): Result<ActionOutcome> = withContext(Dispatchers.IO) {
+        if (!PACKAGE_NAME_REGEX.matches(packageName)) {
+            return@withContext Result.failure(IllegalStateException("Invalid package name. Nothing was changed."))
+        }
         checkReady()?.let { return@withContext Result.failure(IllegalStateException(it)) }
         val user = currentUserId()
         val before = suspensionState(context, packageName)
