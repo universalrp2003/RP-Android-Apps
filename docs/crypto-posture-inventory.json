@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "3134407ac",
+  "derived_at_commit": "5cf5c5335",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -86,7 +86,7 @@
     "conscrypt_versions": {},
     "http_stacks": {
       "HttpURLConnection": {
-        "occurrences": 54,
+        "occurrences": 55,
         "files": [
           "appdisabler/app/src/main/java/com/universalrp/appdisabler/ui/AppDisablerUpdateNotice.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/MalwareCheck.kt",
