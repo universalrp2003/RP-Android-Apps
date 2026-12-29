@@ -75,9 +75,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # rain graph scaling, storm rows only when the saved place is threatened).
             'cleaner': ('3.22', '127', 'live-guard-v3.22'),
             'radio': ('1.35', '35', 'ramesh-radio-v1.35'),
-            # 1.14 is published (LED spectrum removed, named saved curves, strong and weak
-            # sound ranges of the song).
-            'equalizer': ('1.14', '15', 'pulseeq-v1.14'),
+            # 1.15 is the owner-authorized candidate (audio focus and headphone-unplug
+            # handling, player-listener and device-effect race fixes, foreground-service
+            # type fix for older Android versions).
+            'equalizer': ('1.15', '16', 'pulseeq-v1.15'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
             # 1.1.26 is published (a received SMS is read aloud, and on time).

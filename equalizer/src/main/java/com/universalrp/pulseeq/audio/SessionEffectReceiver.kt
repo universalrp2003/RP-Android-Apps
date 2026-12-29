@@ -22,7 +22,7 @@ class SessionEffectReceiver : BroadcastReceiver() {
         if (sessionId <= 0) return
         when (intent.action) {
             AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
-                if (EqCore.cooperatingEnabled()) EqCore.onForeignSessionOpened(sessionId)
+                if (EqCore.cooperatingEnabled(context)) EqCore.onForeignSessionOpened(context, sessionId)
             }
             AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> {
                 EqCore.onForeignSessionClosed(sessionId)

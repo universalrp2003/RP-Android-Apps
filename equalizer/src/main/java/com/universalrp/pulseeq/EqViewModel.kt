@@ -107,20 +107,26 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     private var playlistVersion = -1
     private var playlistJob: Job? = null
 
+    /**
+     * This ViewModel's own player listener, kept as one instance so it can be removed
+     * again without touching the foreground service's listener (or anyone else's).
+     */
+    private val playerStateListener: (PlayerEngine.State) -> Unit = { st ->
+        player.currentUri?.let {
+            settings.lastUri = it.toString()
+            // Stop clears the engine's title; keep the last real name on screen instead of a blank line.
+            if (player.title.isNotBlank()) settings.lastTitle = player.title
+        }
+        mutate { it.copy(playerState = st, lastUri = settings.lastUri, lastTitle = settings.lastTitle) }
+    }
+
     init {
         EqCore.refreshFromSettings(ctx)
         // Show the saved songs straight away; nothing plays until the user asks.
         player.preloadQueue()
         refresh()
         syncPlaylist()
-        player.onStateChanged = { st ->
-            player.currentUri?.let {
-                settings.lastUri = it.toString()
-                // Stop clears the engine's title; keep the last real name on screen instead of a blank line.
-                if (player.title.isNotBlank()) settings.lastTitle = player.title
-            }
-            mutate { it.copy(playerState = st, lastUri = settings.lastUri, lastTitle = settings.lastTitle) }
-        }
+        player.addStateListener(playerStateListener)
         // A light ticker so the transport bar and status stay truthful.
         viewModelScope.launch {
             var tick = 0
@@ -521,7 +527,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        player.onStateChanged = null
+        player.removeStateListener(playerStateListener)
         super.onCleared()
     }
 }

@@ -75,10 +75,15 @@ object EqCore {
         DeviceEq.releaseGlobal()
     }
 
-    fun cooperatingEnabled(): Boolean = settings?.cooperating ?: true
+    /**
+     * Whether cooperating players may be equalized. Takes a context so a cold start
+     * (the process was just created by the broadcast) loads the saved settings first
+     * instead of silently assuming the default.
+     */
+    fun cooperatingEnabled(context: Context): Boolean = settings(context).cooperating
 
-    fun onForeignSessionOpened(sessionId: Int) {
-        val s = settings ?: return
+    fun onForeignSessionOpened(context: Context, sessionId: Int) {
+        val s = settings(context)
         DeviceEq.attachSession(sessionId)
         DeviceEq.applyCurve(s.gains, s.preampDb, s.bypass)
     }

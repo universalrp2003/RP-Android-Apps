@@ -54,6 +54,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "build-apk.yml": ("pulseeq", "equalizer", "liveguard", "cleaner", "cleansweep", "radio", "vocalremover"),
     "app-candidates.yml": ("launcher", "podcast", "vasanthi", "radio", "pulseeq", "equalizer"),
     "radio-candidate.yml": ("radio",),
+    "pulseeq-candidate.yml": ("pulseeq", "equalizer"),
     "rp-astrology-candidate.yml": ("rpastrology", "astrology"),
     "appdisabler-candidate.yml": ("appdisabler",),
     "appdisabler-signed-tv-candidate.yml": ("appdisabler",),

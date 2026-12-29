@@ -83,21 +83,21 @@ def build_type_blocks(text):
 class BrowserUpdateApkIdentityTest(unittest.TestCase):
     def test_pulseeq_debug_suffix_is_accounted_for_when_checking_candidate_apk(self):
         gradle = modules()[":equalizer"].read_text(encoding="utf-8")
-        badging = "package: name='com.universalrp.pulseeq.debug' versionCode='15' versionName='1.14-debug'"
+        badging = "package: name='com.universalrp.pulseeq.debug' versionCode='16' versionName='1.15-debug'"
 
         identity = verify_apk_identity(badging, gradle, "debug")
 
         self.assertEqual("com.universalrp.pulseeq.debug", identity["applicationId"])
-        self.assertEqual("1.14-debug", identity["versionName"])
+        self.assertEqual("1.15-debug", identity["versionName"])
 
     def test_pulseeq_release_identity_stays_unsuffixed(self):
         gradle = modules()[":equalizer"].read_text(encoding="utf-8")
-        badging = "package: name='com.universalrp.pulseeq' versionCode='15' versionName='1.14'"
+        badging = "package: name='com.universalrp.pulseeq' versionCode='16' versionName='1.15'"
 
         identity = verify_apk_identity(badging, gradle, "release")
 
         self.assertEqual("com.universalrp.pulseeq", identity["applicationId"])
-        self.assertEqual("1.14", identity["versionName"])
+        self.assertEqual("1.15", identity["versionName"])
 
 
 class SigningBoundaryTest(unittest.TestCase):
