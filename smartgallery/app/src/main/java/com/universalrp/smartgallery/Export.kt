@@ -32,20 +32,26 @@ internal fun Bitmap.jpeg(out: OutputStream, quality: Int, targetKB: Int) {
     }
     val limit = targetKB * 1024
     var current = this
-    // Prefer dimensions over quality until the low-quality threshold, then scale down.
-    repeat(8) {
-        var length = 0
-        for (q in (quality downTo 30 step 10)) {
-            val buffer = ByteArrayOutputStream()
-            check(current.compress(Bitmap.CompressFormat.JPEG, q, buffer))
-            length = buffer.size()
-            if (length <= limit) { buffer.writeTo(out); return }
+    try {
+        // Prefer dimensions over quality until the low-quality threshold, then scale down.
+        repeat(8) {
+            var length = 0
+            for (q in (quality downTo 30 step 10)) {
+                val buffer = ByteArrayOutputStream()
+                check(current.compress(Bitmap.CompressFormat.JPEG, q, buffer))
+                length = buffer.size()
+                if (length <= limit) { buffer.writeTo(out); return }
+            }
+            val factor = .9 * sqrt(limit.toDouble() / length)
+            val prev = current
+            current = Bitmap.createScaledBitmap(current, (current.width * factor).toInt().coerceAtLeast(1),
+                (current.height * factor).toInt().coerceAtLeast(1), true)
+            if (prev !== current && prev !== this) prev.recycle()
         }
-        val factor = .9 * sqrt(limit.toDouble() / length)
-        current = Bitmap.createScaledBitmap(current, (current.width * factor).toInt().coerceAtLeast(1),
-            (current.height * factor).toInt().coerceAtLeast(1), true)
+        error("Unable to meet JPEG budget")
+    } finally {
+        if (current !== this) current.recycle()
     }
-    error("Unable to meet JPEG budget")
 }
 
 internal fun Canvas.privacy(bitmap: Bitmap, stroke: Stroke, pen: Paint) {

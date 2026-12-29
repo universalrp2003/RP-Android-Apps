@@ -431,6 +431,10 @@ fun AboutScreen() {
             Text(tr("RP Ideas · Ramesh prathap .R · universalrp2003@gmail.com", "RP Ideas · Ramesh prathap .R · universalrp2003@gmail.com"))
             Text(tr("மென்பொருள் உதவி: Arena.ai Agent Mode.", "Software assistance: Arena.ai Agent Mode."))
             Text(tr("இலவசம், திறந்த மூலம். விளம்பரம் இல்லை, கணக்கு இல்லை, கண்காணிப்பு இல்லை.", "Free and open source. No ads, no account, no tracking."))
+            Text(tr(
+                "பயோமெட்ரிக் பூட்டு இயக்கியிருந்தால், இச்செயலியின் திரைகள் திரைப்படங்களிலிருந்தும் சமீபத்திய செயலிகள் முன்னோட்டத்திலிருந்தும் பாதுகாக்கப்படும். காப்பகத்தைப் பிரித்தெடுக்கும்போது சேமிப்பு நிரம்புவதற்கு முன் பாதுகாப்பாக நிறுத்தப்படும்.",
+                "When the biometric lock is on, this app's screens are protected from screenshots and Recent Apps previews. Archive extraction also stops safely before storage fills up.",
+            ))
             TextButton(onClick = { ui.push(Screen.Guide) }, modifier = Modifier.testTag("openGuide")) { Text(tr("பயன்பாட்டு வழிகாட்டி", "How to use")) }
 
             Text(tr("இந்தச் செயலி கேட்கும் அனுமதிகள்", "The permissions this app asks for"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

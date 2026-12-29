@@ -255,14 +255,30 @@ object Archives {
                 return@walk
             }
             try {
+                var outOfSpace = false
                 FileOutputStream(out).use { stream ->
+                    var sinceCheck = 0L
                     while (true) {
                         job.checkpoint()
                         val n = read(buffer)
                         if (n < 0) break
                         stream.write(buffer, 0, n)
                         if (!streamed) job.addBytes(n.toLong())
+                        // Safety floor: never let extraction fill the device. Re-check the
+                        // free space every 8 MB and stop (below) with 64 MB still free.
+                        sinceCheck += n
+                        if (sinceCheck >= 8L * 1024 * 1024) {
+                            sinceCheck = 0
+                            if ((out.parentFile?.usableSpace ?: Long.MAX_VALUE) < 64L * 1024 * 1024) {
+                                outOfSpace = true
+                                break
+                            }
+                        }
                     }
+                }
+                if (outOfSpace) {
+                    out.delete()
+                    throw FaultException(Fault.NO_SPACE, path)
                 }
                 if (raw.modified > 0) out.setLastModified(raw.modified)
                 job.fileDone()

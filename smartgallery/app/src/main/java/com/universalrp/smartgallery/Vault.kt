@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.provider.MediaStore
+import android.view.WindowManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.widget.Toast
@@ -55,11 +56,18 @@ internal val MainActivity.safe get() = File(noBackupFilesDir, "vault").apply { m
     fun error() = Toast.makeText(this, "Vault operation failed", Toast.LENGTH_LONG).show()
     var original by remember { mutableStateOf<OriginalSource?>(null) }
     val unlocked=original
+    // While decrypted vault media is on screen, block screenshots and Recent Apps previews.
+    val secureScreen = unlocked != null || photo != null
+    DisposableEffect(secureScreen) {
+        if (secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (secureScreen) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     if(unlocked!=null) { OriginalViewer(unlocked,checkNotNull(active)) { original=null;revision++;refresh() };return }
     val image = photo
     if (image == null) {
         Text(tr("Encrypted original files and legacy JPEG copies · strong biometric required. Uninstalling or resetting device security may destroy access. Originals stay in Media.",
-            "மறையாக்கப்பட்ட JPEG நகல்கள். செயலியை நீக்கினால் நகல்கள் இழக்கப்படும். அசல் படங்கள் ஊடகத்தில் இருக்கும்."))
+            "மறையாக்கப்பட்ட அசல் கோப்புகள் மற்றும் பழைய JPEG நகல்கள் · வலுவான பயோமெட்ரிக் தேவை. செயலியை நீக்கினாலோ சாதனப் பாதுகாப்பை மீட்டமைத்தாலோ அணுகல் அழியலாம். அசல்கள் ஊடகத்தில் இருக்கும்."))
         LazyColumn {
             itemsIndexed(files) { i, file ->
                 OutlinedButton({

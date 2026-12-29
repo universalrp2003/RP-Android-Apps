@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import org.json.JSONArray
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 @Suppress("SetJavaScriptEnabled")
@@ -48,10 +49,25 @@ import java.io.ByteArrayOutputStream
                             val bytes = when {
                                 request.url.host != "gallery.invalid" -> null
                                 path == "read.html" -> context.assets.open(path)
-                                path == "photo.jpg" -> ByteArrayOutputStream().apply { photo.compress(Bitmap.CompressFormat.JPEG,95,this) }.toByteArray().inputStream()
+                                path == "photo.jpg" -> {
+                                    // Cap the OCR image at 1800 px on its longest side so huge
+                                    // photos do not exhaust memory in the WASM engine.
+                                    val longest = maxOf(photo.width, photo.height)
+                                    val scaled = if (longest > 1800) {
+                                        val f = 1800f / longest
+                                        Bitmap.createScaledBitmap(photo, (photo.width * f).toInt().coerceAtLeast(1),
+                                            (photo.height * f).toInt().coerceAtLeast(1), true)
+                                    } else photo
+                                    try {
+                                        ByteArrayOutputStream().apply { scaled.compress(Bitmap.CompressFormat.JPEG,95,this) }.toByteArray().inputStream()
+                                    } finally {
+                                        if (scaled !== photo) scaled.recycle()
+                                    }
+                                }
                                 path in allowed -> context.assets.open("ocr/$path")
                                 else -> null
                             }
+                            if (bytes == null) return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
                             val mime = when { path.endsWith("js") -> "application/javascript"; path.endsWith("html") -> "text/html"; else -> "application/octet-stream" }
                             return WebResourceResponse(mime, null, bytes)
                         }
