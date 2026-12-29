@@ -193,7 +193,7 @@
       "sha256": "7129bd2b7d65f5ac3e625836e69bbcc629a89e133fc4193a6f473cf9540f3910",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6",
       "category": "daily",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "App rows can now show observed running-process state, including package subprocesses. When Android does not expose a reliable suspension state, the app reports it as unknown…",
       "whatsNewTa": "செயலியின் வரிசையில் Android கண்டறிந்த இயங்கும் செயல்முறை நிலை காட்டப்படலாம். இடைநிறுத்த நிலையை உறுதியாக அறிய முடியாவிட்டால், தவறான எண்ணையோ உறுதியையோ காட்டாமல் தெரியவில்லை என்று…"
     },
