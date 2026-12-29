@@ -357,7 +357,7 @@ class GalleryCatalogTest(unittest.TestCase):
         radio.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["sha256"],
                      url=receipt["url"], releaseUrl=receipt["release_url"])
         tv = next(a for a in expected if a["id"] == "tvguard")
-        receipt = json.loads((ROOT/"docs/tvguard-v1.5.12-publication-receipt.json").read_text())
+        receipt = json.loads((ROOT/"docs/tvguard-v1.5.13-publication-receipt.json").read_text())
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],
                   url=receipt["url"], releaseUrl=receipt["release_url"])
         # Honest-catalog correction: live feeds mark TV Guard not-offline-only (local web

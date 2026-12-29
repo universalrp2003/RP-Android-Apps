@@ -75,7 +75,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_a_card_naming_an_unknown_release_is_rejected(self):
         """A card's own date cannot be invented: it must come from a pinned release."""
         stale = self.source.replace(
-            '<time class="card-date" datetime="2026-12-21T04:53:49Z" data-release-tag="tvguard-v1.5.12">',
+            '<time class="card-date" datetime="2026-12-29T17:23:12Z" data-release-tag="tvguard-v1.5.13">',
             '<time class="card-date" datetime="2026-12-21T04:53:49Z" data-release-tag="not-a-release">',
             1,
         )
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:14], ['app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message', 'app-smart-gallery', 'app-smart-file-manager', 'app-voiceengine', 'app-announcer', 'app-tamilan-keyboard', 'app-speechengine', 'app-sms-guard', 'app-live-guard', 'app-rpastrology', 'app-tv-guard', 'app-ramesh-radio'])
+        self.assertEqual(ids[:14], ['app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message', 'app-smart-gallery', 'app-smart-file-manager', 'app-voiceengine', 'app-announcer', 'app-tamilan-keyboard', 'app-speechengine', 'app-sms-guard', 'app-live-guard', 'app-rpastrology', 'app-ramesh-radio'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
@@ -123,7 +123,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         block = site[oldest:end]
         shuffled = site[:oldest] + site[end:]
         first = shuffled.index('        <!-- Phone to Phone: distinct published application -->')
-        # The two cards published today sit above Phone to Phone, so a card inserted at the very
+        # The cards published today sit above Phone to Phone, so a card inserted at the very
         # top of the grid is what this asserts against.
         grid_start = shuffled.index('aria-label="25 regular Android applications">')
         top_of_grid = re.search(r'<article class="card"[^>]*>', shuffled[grid_start:]).start() + grid_start

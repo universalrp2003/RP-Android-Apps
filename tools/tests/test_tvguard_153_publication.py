@@ -25,13 +25,13 @@ class TvGuard153PublicationTest(unittest.TestCase):
             tv = next(a for a in catalog['apps'] if a['id']=='tvguard')
             self.assertEqual((tv['version'],tv['size'],tv['sha256'],tv['url']), (current['version'],current['size'],current['sha256'],current['url']))
         self.assertEqual((current['version'], current['size'], current['sha256']),
-                         ('1.5.12', 12086119, '929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b'))
+                         ('1.5.13', 10605585, '58a2c02d59ed12d5315201337e006fab0e3baf9db048840cf171028c55223cae'))
         self.assertIn(current['sha256'], page)
         self.assertNotIn('including an unpublished candidate', guide)
         readme = (ROOT / 'README.md').read_text()
         self.assertIn('System App Disabler is a separate optional app.', readme)
-        # The owner reported one-TV success; the installed hash was not independently checked.
-        self.assertIn('The owner reported that the linked candidate works on one TV.', page)
+        # No physical-device test was made; the installed hash was not independently checked.
+        self.assertIn('No physical-device test of this release was made before publication.', page)
         self.assertIn('The installed device hash was not independently checked.', page)
         self.assertIn('other tv models were not tested', page.lower())
         self.assertNotIn('No physical TV, remote, manufacturer firmware or Shizuku service was tested', page)
@@ -43,4 +43,4 @@ class TvGuard153PublicationTest(unittest.TestCase):
         self.assertIn('not a verified measure of physical disk capacity', guide)
         workflow = (ROOT / '.github/workflows/pages.yml').read_text()
         self.assertIn(current['sha256'], workflow)
-        self.assertIn('Android-TV-Guard-v1.5.12.apk', workflow)
+        self.assertIn('Android-TV-Guard-v1.5.13.apk', workflow)
