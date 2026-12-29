@@ -2,7 +2,9 @@
 # Builds Secret Message (same Wi-Fi and Internet relay): the mls-rs/AWS-LC JNI library for four
 # Android ABIs, then the debug APK (package com.rpideas.secretmessage.debug) and the unsigned release
 # APK (com.rpideas.secretmessage; CI signs it with the project's private key), and checks both:
-#   - all four native libraries are packaged;
+#   - the debug APK packages all four ABIs (for the x86_64 CI emulator); the release APK
+#     packages ARM libraries only (arm64-v8a/armeabi-v7a), so phones/TVs never download the
+#     unused x86/x86_64 WebRTC and MLS builds;
 #   - every NativeBridge `external fun` has a matching JNI export in the library;
 #   - the merged permissions are exactly the expected set;
 #   - package and label are right, and only the debug APK is debuggable.
@@ -100,18 +102,25 @@ AAPT2="$(find "$SDK_ROOT/build-tools" -type f -name aapt2 2>/dev/null | sort -V 
 check_apk() {
   local apk="$1" package="$2" label="$3" kind="$4" badging permissions expected_permissions
   [[ -s "$apk" ]] || { echo "The APK was not produced: $apk" >&2; exit 1; }
-  python3 - "$apk" "$LIB_NAME" <<'PY'
+  python3 - "$apk" "$LIB_NAME" "$kind" <<'PY'
 import sys
 import zipfile
 
-apk, library = sys.argv[1:3]
-abis = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+apk, library, kind = sys.argv[1:4]
+# Debug keeps every ABI so the x86_64 CI emulator can load the native libraries; release is
+# ARM-only (abiFilters in app/build.gradle.kts) and must not carry x86/x86_64 libraries.
+abis = ("arm64-v8a", "armeabi-v7a") if kind == "release" else ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 expected = {f"lib/{abi}/{name}" for abi in abis for name in (library, "libjingle_peerconnection_so.so")}
 with zipfile.ZipFile(apk) as archive:
-    missing = sorted(expected - set(archive.namelist()))
+    names = set(archive.namelist())
+missing = sorted(expected - names)
 if missing:
     raise SystemExit(f"{apk} is missing native libraries: " + ", ".join(missing))
-print(f"{apk} contains the MLS and WebRTC native libraries for all four ABIs.")
+if kind == "release":
+    stray = sorted(n for n in names if n.startswith(("lib/x86/", "lib/x86_64/")))
+    if stray:
+        raise SystemExit(f"{apk} is a release APK but carries non-ARM native libraries: " + ", ".join(stray))
+print(f"{apk} contains the MLS and WebRTC native libraries for {'ARM ABIs only' if kind == 'release' else 'all four ABIs'}.")
 PY
   badging="$("$AAPT2" dump badging "$apk")"
   grep -Fq "package: name='$package'" <<<"$badging" || { echo "Unexpected package: $(head -n 1 <<<"$badging")" >&2; exit 1; }
@@ -137,6 +146,7 @@ PY
     android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
     android.permission.USE_BIOMETRIC \
     android.permission.USE_FINGERPRINT \
+    android.permission.USE_FULL_SCREEN_INTENT \
     android.permission.WAKE_LOCK \
     android.permission.WRITE_EXTERNAL_STORAGE \
     "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | sort -u)"

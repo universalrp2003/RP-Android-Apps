@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Hosted-emulator smoke test for Secret Message (Internet relay and same Wi-Fi).
 #
-# It installs the given APK (the signed release APK when CI has one, otherwise the debug APK) on an
+# It installs the given APK (CI passes the debug APK, because release APKs are ARM-only and cannot
+# run on the x86_64 emulator; the signed release APK can still be passed manually on an ARM host) on an
 # Android 15 (API 35) emulator and drives the real UI through the accessibility tree: the start
 # screen, a chat hosted through the live relay until the relay opens the room, a chat hosted on the
 # same Wi-Fi, the identity and loaded MLS engine (its protocol name on screen), settings and About,

@@ -35,7 +35,7 @@ VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\)/\1/p' "$APP/buil
 echo "Building Phone to Phone $VERSION_NAME ($VERSION_CODE)"
 
 check_package() {
-  local apk="$1" expected="$2" label="$3" version="$4" code="$5" badging
+  local apk="$1" expected="$2" label="$3" version="$4" code="$5" kind="$6" badging
   badging="$("$AAPT2" dump badging "$apk")"
   grep -Fq "package: name='$expected' versionCode='$code' versionName='$version'" <<<"$badging" || {
     echo "Unexpected package/version in $apk: $(head -n 1 <<<"$badging")" >&2
@@ -58,19 +58,26 @@ check_package() {
     echo "Phone to Phone requires camera hardware in $apk; it must stay optional." >&2
     exit 1
   fi
-  python3 - "$apk" <<'PY'
+  python3 - "$apk" "$kind" <<'PY'
 import sys, zipfile
-apk = sys.argv[1]
-abis = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+apk, kind = sys.argv[1:3]
+# Debug keeps every ABI so the x86_64 CI emulator can load the native libraries; release is
+# ARM-only (abiFilters in app/build.gradle.kts) and must not carry x86/x86_64 libraries.
+abis = ("arm64-v8a", "armeabi-v7a") if kind == "release" else ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 expected = {f"lib/{abi}/{name}" for abi in abis for name in ("libsecretmessage_mls_spike.so", "libjingle_peerconnection_so.so")}
 with zipfile.ZipFile(apk) as z:
+    names = set(z.namelist())
     missing = sorted(expected - set(z.namelist()))
 if missing:
     raise SystemExit(f"{apk} lacks shared native libraries: " + ", ".join(missing))
+if kind == "release":
+    stray = sorted(n for n in names if n.startswith(("lib/x86/", "lib/x86_64/")))
+    if stray:
+        raise SystemExit(f"{apk} is a release APK but carries non-ARM native libraries: " + ", ".join(stray))
 PY
 }
-check_package "$DEBUG" com.rpideas.phonetophone.debug "Phone to Phone" "$VERSION_NAME-debug" "$VERSION_CODE"
-check_package "$RELEASE" com.rpideas.phonetophone "Phone to Phone" "$VERSION_NAME" "$VERSION_CODE"
+check_package "$DEBUG" com.rpideas.phonetophone.debug "Phone to Phone" "$VERSION_NAME-debug" "$VERSION_CODE" debug
+check_package "$RELEASE" com.rpideas.phonetophone "Phone to Phone" "$VERSION_NAME" "$VERSION_CODE" release
 if [[ "$RELEASE_SIGNED_OK" == true ]]; then
   APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
   [[ -n "$APKSIGNER" && -x "$APKSIGNER" ]] || { echo "apksigner was not found under $SDK_ROOT/build-tools." >&2; exit 2; }
