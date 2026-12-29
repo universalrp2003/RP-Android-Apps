@@ -299,8 +299,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10",
       "category": "daily",
       "offlineOnly": true,
-      "whatsNewEn": "Open folders refresh on changes and on return. Pull down at the top to reload Downloads or even an empty folder.",
-      "whatsNewTa": "புதிய கோப்புகள் தானாகக் காட்டப்படும். புதுப்பிக்க மேலிருந்து கீழே இழுக்கவும். அனைத்து சாதனங்களிலும் சோதிக்கப்படவில்லை."
+      "whatsNewEn": "Lock-on screens now hide from screenshots and Recent Apps previews. Archive extraction stops safely before storage fills. Smaller ARM-only build. Not phone-tested…",
+      "whatsNewTa": "பூட்டு திரைகள் திரைப்படங்களிலிருந்தும் முன்னோட்டங்களிலிருந்தும் பாதுகாக்கப்படும். சேமிப்பு நிரம்பும் முன் பிரித்தெடுத்தல் நிற்கும். கைபேசியில் சோதிக்கப்படவில்லை…"
     },
     {
       "id": "smartgallery",
@@ -314,8 +314,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.10",
       "category": "daily",
       "offlineOnly": true,
-      "whatsNewEn": "Android 8 and 9 now show Edit, Photo Studio and Video tools. Choose a destination folder, then tap Save again to write a new copy. Originals stay untouched. Some video exports…",
-      "whatsNewTa": "Android 8, 9 சாதனங்களிலும் படத் திருத்தம், ஸ்டுடியோ, காணொளிக் கருவிகள் கிடைக்கும். கோப்புறையைத் தேர்ந்தெடுத்து மீண்டும் சேமி என்பதை அழுத்தவும். அசல் கோப்பு மாறாது."
+      "whatsNewEn": "Vault media now blocks screenshots and Recent Apps previews while unlocked. OCR handles huge photos safely; exports leak no memory. Still 100% offline. Not phone-tested…",
+      "whatsNewTa": "வால்ட் ஊடகம் திறந்திருக்கும்போது திரைப்படங்களும் முன்னோட்டங்களும் தடுக்கப்படும். பெரிய படங்களுக்கு OCR பாதுகாப்பு. 100% ஆஃப்லைன். கைபேசியில் சோதிக்கப்படவில்லை…"
     },
     {
       "id": "announcer",

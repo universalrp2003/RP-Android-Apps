@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Smart Gallery 0.12](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.12) · 2026-12-29
+- [Smart File Manager 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.11) · 2026-12-29
 - [RP Voice Engine 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.11) · 2026-12-29
-- [RP Smart Announcer 0.15](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.15) · 2026-12-29
-- [Tamilan Keyboard 1.23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.23) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -206,15 +206,15 @@ Dictate a note in Tamil or English and hear it read back.<br>குறிப்�
 
 Browse local photos and videos. Save edits as a copy.<br>படங்களையும் காணொளிகளையும் பார்க்கலாம். திருத்திய படத்தை நகலாகச் சேமிக்கவும்.
 
-**[Download APK · 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.11/Smart-Gallery-v0.11.apk)** · 8.8 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-smart-gallery) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.11) · [Source](smartgallery/)
+**[Download APK · 0.12](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.12/Smart-Gallery-v0.12.apk)** · 8.8 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-smart-gallery) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.12) · [Source](smartgallery/)
 
 ### Smart File Manager (ஸ்மார்ட் கோப்பு மேலாளர்)
 
 Browse files, inspect storage and find duplicates.<br>கோப்புகளை நிர்வகிக்கவும் நகல்களைக் கண்டறியவும்.
 
-**[Download APK · 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk)** · 18.4 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-smart-file-manager) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10) · [Source](filemanager/)
+**[Download APK · 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.11/Smart-File-Manager-v0.11.apk)** · 8.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-smart-file-manager) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.11) · [Source](filemanager/)
 
 ### RP Astrology (ஆர்.பி. ஜோதிடம்)
 
