@@ -669,7 +669,10 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             if (manager == null || !manager.hasPrimaryClip()) return false;
             ClipData clip = manager.getPrimaryClip();
             ClipDescription description = clip == null ? null : clip.getDescription();
-            return description != null && description.hasExtra(ClipDescription.EXTRA_IS_SENSITIVE);
+            if (description == null) return false;
+            // The flag lives in the clip description's PersistableBundle extras (API 33+).
+            PersistableBundle extras = description.getExtras();
+            return extras != null && extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE);
         } catch (RuntimeException refused) {
             return false;
         }
@@ -682,10 +685,11 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             if (manager == null) return;
             ClipData clip = ClipData.newPlainText("Tamilan Keyboard", text);
             if (restricted && Build.VERSION.SDK_INT >= 33) {
-                // Mark the clip sensitive so other apps and the system preview mask it.
+                // Mark the clip sensitive in its description extras so the system and other
+                // apps mask it in previews instead of showing the plaintext.
                 PersistableBundle extra = new PersistableBundle();
                 extra.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-                clip.getDescription().setExtra(ClipDescription.EXTRA_IS_SENSITIVE, extra);
+                clip.getDescription().setExtras(extra);
             }
             manager.setPrimaryClip(clip);
         } catch (RuntimeException ignored) { }
