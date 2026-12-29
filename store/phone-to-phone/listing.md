@@ -7,23 +7,23 @@ SHA-256 all exist and are the ones below. The Tamilan Store reads them from the 
 - **Display name:** Phone to Phone
 - **Tamil name:** தொலைபேசி தொடர்பு
 - **Package:** `com.rpideas.phonetophone`
-- **Current version:** 1.3.3 (version code 7)
-- **Installs over:** 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.3.1 and 1.3.2 — same signing identity, so it is an
-  ordinary update. Nothing needs uninstalling, and chat history is kept.
+- **Current version:** 1.3.7 (version code 11)
+- **Installs over:** 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.3.1, 1.3.2, 1.3.3, 1.3.4, 1.3.5 and 1.3.6 — same
+  signing identity, so it is an ordinary update. Nothing needs uninstalling, and chat history is kept.
 - **Category:** Communication
-- **Minimum Android:** 8.0 (API 26)
+- **Minimum Android:** 10.0 (API 29)
 
 ## Verified download coordinates
 
 | Field | Value |
 |---|---|
-| Release page | https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.3 |
-| Asset | `Phone-to-Phone-v1.3.3.apk` |
-| Bytes | 78563783 |
-| SHA-256 | `75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87` |
+| Release page | https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.7 |
+| Asset | `Phone-to-Phone-v1.3.7.apk` |
+| Bytes | 74763386 |
+| SHA-256 | `2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768` |
 | Signed by | the owner-backed fresh-install certificate (`7366d76d…29747d`) |
 | Signature scheme | APK Signature Scheme v2 (verified before publication) |
-| Candidate run | 47596498832 (built, tested and signed once; published without rebuilding) |
+| Candidate run | 52511196528 (built, tested and signed once; published without rebuilding by run 52516175535) |
 
 ## Short description
 

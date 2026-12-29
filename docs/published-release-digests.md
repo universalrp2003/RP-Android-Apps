@@ -1,3 +1,14 @@
+## Secret Message 1.3.1 — CI-built, signed and published 29 December 2026
+
+- [Secret-Message-v1.3.1.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.1/Secret-Message-v1.3.1.apk): 40,597,933 bytes; SHA-256 `9b495320492bdc18c7435ee7f03b5226eda4c6e06c1373b3709711008ff02c3d`; code 9.
+- Published 2026-12-29T12:00:48Z (release 502324048, asset 964839954) by run 52511196528 (dispatch on `main`, `publish=true`): built, signed, unit-tested (358 tests) and exercised in the Android 15 emulator in the same workflow, then published and digest-verified against the built APK. Release APKs are now ARM-only (arm64-v8a/armeabi-v7a abiFilters), roughly half the 1.3.0 size. Not physical-device tested. [Release notes](../secretmessage/releases/secret-message-v1.3.1.md).
+
+## Phone to Phone 1.3.7 — exact signed candidate published without rebuilding
+
+- [Phone-to-Phone-v1.3.7.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.7/Phone-to-Phone-v1.3.7.apk): 74,763,386 bytes; SHA-256 `2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768`; version 1.3.7, code 11, minimum Android 10 (API 29); signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
+- Exact signed candidate from [run 52511196528](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52511196528), artifact `phone-to-phone-signed-candidate-1687` (`18140189186`), published without rebuilding by [run 52516175535](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52516175535). The publisher re-downloaded the artifact, verified size/hash/package/version/minimum SDK/non-debuggable/v2 signer, verified the draft asset digest, then published and re-verified the public asset. Release `502325511`, APK asset `964845865`, checksum asset `964845870`, public `2026-12-29T12:02:00Z`. [Receipt](phone-to-phone-1.3.7-publication-receipt.json).
+- CI passed 358 shared-app JVM tests, the separate Phone to Phone JVM suite, signing, Android 15 smoke and Android 10 download checks; the release APK is ARM-only (arm64-v8a/armeabi-v7a). No physical-device test was reported for 1.3.7. [Release notes](../secretmessage/phone-to-phone/releases/phone-to-phone-v1.3.7.md).
+
 ## Tamilan Keyboard 1.21
 
 - [Tamilan-Keyboard-v1.21.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.21/Tamilan-Keyboard-v1.21.apk): 927,038 bytes; SHA-256 `b398ab7d76bb9a800ec9b91436f29193c21a1987a91bd17eb10a4eaef5b60615`; version 1.21, code 31; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. [Receipt](tamilan-keyboard-1.21-publication-receipt.json)

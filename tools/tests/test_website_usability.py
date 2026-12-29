@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:14], ['app-smart-gallery', 'app-smart-file-manager', 'app-voiceengine', 'app-announcer', 'app-tamilan-keyboard', 'app-speechengine', 'app-sms-guard', 'app-live-guard', 'app-rpastrology', 'app-system-app-disabler', 'app-secret-message', 'app-tv-guard', 'app-ramesh-radio', 'app-animal-sounds'])
+        self.assertEqual(ids[:14], ['app-phone-to-phone', 'app-secret-message', 'app-smart-gallery', 'app-smart-file-manager', 'app-voiceengine', 'app-announcer', 'app-tamilan-keyboard', 'app-speechengine', 'app-sms-guard', 'app-live-guard', 'app-rpastrology', 'app-system-app-disabler', 'app-tv-guard', 'app-ramesh-radio'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
@@ -183,8 +183,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
         for summary in summaries:
             self.assertEqual(help_box.count('<summary>' + summary), 1, summary)
         for text in ('Android 8.0 or newer, except RP Vocal Remover Studio (Android 10+)', 'Android 16 (API 36)',
-                     'except Secret Message 1.2.0, which targets Android 15 (API 35)',
-                     'Secret Message 1.2.0 மட்டும் Android 15 (API 35)',
+                     'except Secret Message 1.3.1, which targets Android 15 (API 35)',
+                     'Secret Message 1.3.1 மட்டும் Android 15 (API 35)',
                      'arm64-v8a, armeabi-v7a', 'not for x86 devices', "the project's own release-key-signed builds, not Play Store builds",
                      'unrestricted background use', 'href="live-guard-guide.html"', 'nothing here asks you to disable Play Protect or system warnings',
                      '<strong>Ramesh Radio</strong>: a radio player', 'it is not a weather alert app',

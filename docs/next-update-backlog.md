@@ -34,6 +34,16 @@
       78,801,832 bytes, SHA-256 `5326ddee…bc31` (release 495672126, asset 932574831); the lane rebuilt
       from the identical `secretmessage/` tree and verified the published asset digest in-run.
       Digests and site/store catalogs updated in the same round.
+- [x] **Secret Message 1.3.1 — published 29 December 2026.** Published by dispatch run 52511196528
+      on `main` (`publish=true`): `Secret-Message-v1.3.1.apk`, 40,597,933 bytes, SHA-256
+      `9b495320…02c3d` (release 502324048, asset 964839954). ARM-only release APK (roughly half
+      the 1.3.0 size); CI unit/emulator checks passed, not physical-device tested. Digests and
+      site/store catalogs updated in the same round.
+- [x] **Phone to Phone 1.3.7 — published 29 December 2026.** Exact signed candidate from run
+      52511196528 published without rebuilding by run 52516175535: `Phone-to-Phone-v1.3.7.apk`,
+      74,763,386 bytes, SHA-256 `2b903008…7768` (release 502325511, assets 964845865/964845870).
+      ARM-only release APK; no physical-device test reported. Digests and site/store catalogs
+      updated in the same round.
 - [x] **Smart Gallery 0.11 — published 24 December 2026.** First candidate device-tested (two bugs:
       hardcoded 0.10 label, scroll reset), fixed (version derived from the installed package; scroll
       states in a `rememberSaveableStateHolder`), rebuilt (run 51511075341), retested by the owner

@@ -98,8 +98,8 @@ class SourceDownloadTest(unittest.TestCase):
         block = html.split('id="app-phone-to-phone"', 1)[1].split('</article>', 1)[0]
         self.assertIn('phone-to-phone-guide.html', block)
         self.assertIn('tree/main/secretmessage/phone-to-phone', block)
-        self.assertIn('Phone to Phone 1.3.6 — released', block)
-        self.assertIn('Phone-to-Phone-v1.3.6.apk', block)
+        self.assertIn('Phone to Phone 1.3.7 — released', block)
+        self.assertIn('Phone-to-Phone-v1.3.7.apk', block)
         self.assertIn('App source code', block)
         card = html.split('id="app-phone-to-phone"', 1)[1].split('<!-- Secret Message -->', 1)[0]
         for detail in ('MLS end-to-end encryption protects chat messages', '20-digit safety code',
@@ -112,7 +112,7 @@ class SourceDownloadTest(unittest.TestCase):
         guide = (root / 'site/phone-to-phone-guide.html').read_text(encoding='utf-8')
         self.assertIn('camera permission', guide)
         self.assertIn('<meta name="viewport"', guide)
-        self.assertIn('Phone to Phone 1.3.6 is publicly released', guide)
+        self.assertIn('Phone to Phone 1.3.7 is publicly released', guide)
         self.assertIn('exact installed APK hash was not captured', guide)
         for detail in ('MLS (RFC 9420, mls-rs with AWS-LC)', '20-digit safety code',
                        'configured lifetime', 'both people accept before audio starts',
@@ -123,7 +123,7 @@ class SourceDownloadTest(unittest.TestCase):
         self.assertNotIn('What the first version is intended to include', guide)
         self.assertNotIn('remain required before release', guide)
         self.assertNotIn('will not include video calling or request camera permission', guide)
-        self.assertIn('phone-to-phone-v1.3.6/Phone-to-Phone-v1.3.6.apk', guide)
+        self.assertIn('phone-to-phone-v1.3.7/Phone-to-Phone-v1.3.7.apk', guide)
         self.assertIn('secretmessage/phone-to-phone', guide)
         self.assertIn('phone-to-phone-guide.html', (root / 'site/sitemap.xml').read_text())
 
