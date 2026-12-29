@@ -1,0 +1,29 @@
+{
+  "apk_bytes": 265627832,
+  "apk_name": "RP-Speech-Recognition-Engine-v0.11.apk",
+  "apk_sha256": "21445e74613984928c2e12d475cd153112adf3ed72541388e414bbf35d596df2",
+  "artifact_id": 18113023212,
+  "artifact_name": "RP-Speech-Recognition-Engine-0.11",
+  "artifact_sha256": "a0b8b1bdb8762a2ef2dd33df687aaba714bf46d6ba31455748e57812d5f8c6fa",
+  "authorization": "docs/rp-speech-recognition-engine-v0.11-publication-authorization.json",
+  "bundle": [
+    "RP-Speech-Recognition-Engine-v0.11.apk",
+    "RP-Speech-Recognition-Engine-v0.11.apk.sha256",
+    "permissions.txt"
+  ],
+  "device_summary": "No physical-device test of the 0.11 candidate was made before publication. The owner instructed publication everywhere on 2026-12-29 after CI verified the same-source build (unit tests, lint and release signing in the candidate run); the installed file hash was not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-speech-recognition-engine-v0.11.md",
+  "package": "com.universalrp.speechengine",
+  "physical_device_test": false,
+  "run": 52445179078,
+  "source": "b1e58780b9715ab0f4e08dfcdaf202b70f37f3e0",
+  "steps": [
+    "Check and sign speech recognition engine only"
+  ],
+  "tag": "rp-speech-recognition-engine-v0.11",
+  "title": "RP Speech Recognition Engine 0.11",
+  "version": "0.11",
+  "version_code": 11,
+  "workflow": ".github/workflows/speechengine-candidate.yml"
+}
