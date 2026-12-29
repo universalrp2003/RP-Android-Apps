@@ -20,6 +20,12 @@ public class TamilLayoutTest {
         assertNull(TamilLayout.lastSyllable("word "));
         assertNull(TamilLayout.lastSyllable(null));
     }
+    @Test public void shaSyllablesResolveFromTheConsonantRow() {
+        // ஶ lives in CONSONANTS[3]; the duplicate bases entry must not be needed for it.
+        assertEquals("ஶ", TamilLayout.lastSyllable("ஶ").base);
+        assertEquals("ஶா", TamilLayout.lastSyllable("ஶா").text);
+        assertEquals("ஶௌ", TamilLayout.lastSyllable("ஶௌ").text);
+    }
     @Test public void returnedArraysDoNotChangeConstants() {
         String[] vowels = TamilLayout.leftKeys(null);
         vowels[0] = "x";

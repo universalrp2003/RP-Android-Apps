@@ -1,6 +1,7 @@
 package com.universalrp.tamilkeyboard;
 
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -8,6 +9,7 @@ import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
+import android.os.PersistableBundle;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.HorizontalScrollView;
@@ -415,7 +417,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             nextPage.setContentDescription("Next symbols or emoji page");
             for (String mark : page[page.length - 1]) add(sr, mark, 1, () -> type(mark));
             addBackspace(sr, 1.4f);
-            if (tamil && symbolPage != 3) keyRow(new String[]{"ஃ", "ௐ", "ஶ"});
+            if (tamil && symbolPage != 3) keyRow(new String[]{"ஃ", "ௐ", "ஶ", "ஸ்ரீ"});
         } else if (tamil) {
             String[] left = TamilLayout.leftKeys(composingTamilBase);
             for (int i = 0; i < 4; i++) {
@@ -599,7 +601,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         LinearLayout row = row();
         boolean pasteable = ClipboardText.isPasteable(clip);
         final CharSequence paste = clip;
-        Button pasteKey = add(row, pasteable ? ClipboardText.pasteLabel(paste.toString()) : ClipboardText.NOTHING, 3f,
+        Button pasteKey = add(row, pasteable ? ClipboardText.pasteLabel(paste.toString(), clipboardIsSensitive()) : ClipboardText.NOTHING, 3f,
                 () -> {
                     if (!ClipboardText.isPasteable(paste)) return;
                     InputConnection target = getCurrentInputConnection();
@@ -629,16 +631,18 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         if ("all".equals(action)) {
-            // Select backwards from the cursor to the start, then forwards to the end.
+            // The editor's own select-all is correct in every editor; only fall back to manual
+            // selection when the editor refuses the context-menu action.
+            if (ic.performContextMenuAction(android.R.id.selectAll)) return;
             ic.setSelection(0, 0);
-            CharSequence before = ic.getTextBeforeCursor(MAX_CLIPBOARD_SCAN, 0);
-            ic.setSelection(0, before == null ? 0 : before.length());
+            CharSequence after = ic.getTextAfterCursor(MAX_CLIPBOARD_SCAN, 0);
+            ic.setSelection(0, after == null ? 0 : after.length());
             return;
         }
         String copied = ClipboardText.copiedBy(action,
                 selected == null ? null : selected.toString(), 0, selected == null ? 0 : selected.length());
         if (copied == null) return;
-        copyToClipboard(copied);
+        copyToClipboard(copied, true);
         // commitText("") with an active selection deletes exactly that selection, and only on cut.
         if ("cut".equals(action)) ic.commitText("", 1);
     }
@@ -657,11 +661,37 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         }
     }
 
-    private void copyToClipboard(CharSequence text) {
+    /** True when the system clip is marked sensitive (Android 13+): mask the preview, never the paste. */
+    private boolean clipboardIsSensitive() {
+        if (Build.VERSION.SDK_INT < 33) return false;
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager == null || !manager.hasPrimaryClip()) return false;
+            ClipData clip = manager.getPrimaryClip();
+            ClipDescription description = clip == null ? null : clip.getDescription();
+            if (description == null) return false;
+            // The flag lives in the clip description's PersistableBundle extras (API 33+).
+            PersistableBundle extras = description.getExtras();
+            return extras != null && extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE);
+        } catch (RuntimeException refused) {
+            return false;
+        }
+    }
+
+    private void copyToClipboard(CharSequence text, boolean restricted) {
         if (text == null || text.length() == 0) return;
         try {
             ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (manager != null) manager.setPrimaryClip(ClipData.newPlainText("Tamilan Keyboard", text));
+            if (manager == null) return;
+            ClipData clip = ClipData.newPlainText("Tamilan Keyboard", text);
+            if (restricted && Build.VERSION.SDK_INT >= 33) {
+                // Mark the clip sensitive in its description extras so the system and other
+                // apps mask it in previews instead of showing the plaintext.
+                PersistableBundle extra = new PersistableBundle();
+                extra.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extra);
+            }
+            manager.setPrimaryClip(clip);
         } catch (RuntimeException ignored) { }
     }
     private void renderCalculator() {
