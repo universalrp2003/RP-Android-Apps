@@ -591,6 +591,35 @@ CANDIDATES = {
         'title': 'Android TV Guard 1.5.12',
         'notes': 'releases/tvguard-v1.5.12.md',
     },
+    'tvguard1513': {
+        'authorization': 'docs/tvguard-v1.5.13-publication-authorization.json',
+        'run': 52570772933,
+        'source': 'b3a028adea9e959b096bd234bfeca113c533a9ed',
+        'workflow': '.github/workflows/tvguard-candidate.yml',
+        'job': 'Verify a stable-signed TV candidate and update continuity',
+        'steps': ('Verify release unit tests and exact APK identities',
+                  'Exact signed APK, mismatch, same-key upgrade and TV navigation',
+                  'Record the exact verified candidate', 'Offer only the exact tested candidate'),
+        'artifact_id': 18166583897,
+        'artifact_name': 'tvguard-1.5.13-stable-signed-tested-candidate',
+        'artifact_sha256': '8b9a2e9b465d0657800f1d6fa64bb3a76d6cfe2eda1086c85081a04c78fed157',
+        # The digest the candidate run reported for the APK inside the archive. The length is
+        # taken from the receipt in the archive and checked against the bytes.
+        'apk_sha256': '58a2c02d59ed12d5315201337e006fab0e3baf9db048840cf171028c55223cae',
+        'apk_bytes': None,
+        'candidate_file': 'Android-TV-Guard-1.5.13-signed-candidate',
+        # No physical-device test of this candidate was made before publication; the
+        # authorization record says so explicitly. CI emulator evidence covers the
+        # exact bytes (mismatch rejection, same-key upgrades, TV navigation).
+        'physical_device_test': False,
+        'package': 'com.universalrp.tvguard',
+        'version': '1.5.13',
+        'version_code': 20,
+        'tag': 'tvguard-v1.5.13',
+        'apk_name': 'Android-TV-Guard-v1.5.13.apk',
+        'title': 'Android TV Guard 1.5.13',
+        'notes': 'releases/tvguard-v1.5.13.md',
+    },
     'smartgallery': {'authorization': 'docs/smart-gallery-v0.7-publication-authorization.json',
         'run': 49756292438,
         'source': '4a0738840184a9c0c2eaa32350d030120a2c2bfd',

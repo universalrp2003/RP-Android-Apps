@@ -12,6 +12,8 @@ The Wi-Fi hub has no password or encryption: use a trusted network and turn it o
 
 **Testing:** The exact signed candidate passed CI release unit tests and lint, same-signer upgrade checks from public 1.5.3, 1.5.11 and 1.5.12 (settings, favourites and a private file survived; a differently signed copy was rejected without deleting data), and Android TV emulator navigation tests on the exact bytes. No physical-device test of this candidate was made before publication, and the installed hash was not independently measured on a device. This is not a compatibility or security certification for other TVs.
 
+SHA-256: `58a2c02d59ed12d5315201337e006fab0e3baf9db048840cf171028c55223cae`
+
 ## தமிழ்
 
 இந்தப் பதிப்பில் root நீக்கக் கட்டளைகள் package பெயர்களைக் கண்டிப்பாகச் சரிபார்த்து மேற்கோளிட்டு இயக்கும்; தவறான பெயர் shell கட்டளையில் இடம் பெறாது. நீக்கல் உரையாடல் handler இல்லாத சுருக்கப்பட்ட TV ROM-களிலும் செயலிழக்காது.
