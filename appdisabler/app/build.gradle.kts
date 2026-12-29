@@ -18,8 +18,8 @@ android {
     defaultConfig {
         applicationId = "com.universalrp.appdisabler"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 12
-        versionName = "0.5.6"
+        versionCode = 13
+        versionName = "0.6.0"
         vectorDrawables.useSupportLibrary = true
     }
 
