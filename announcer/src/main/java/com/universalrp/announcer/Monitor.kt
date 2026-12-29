@@ -32,7 +32,7 @@ class MonitorAction : BroadcastReceiver() {
         when (intent.action) {
             "mute" -> context.prefs.edit().putLong("mute", System.currentTimeMillis()+900000).apply()
             "resume" -> context.prefs.edit().putLong("mute",0).apply()
-            "scene" -> context.prefs.edit().putInt("scene",(context.prefs.getInt("scene",0)+1)%scenes.size).apply()
+            "scene" -> context.prefs.edit().putInt("scene",(clampSceneIndex(context.prefs.getInt("scene",0))+1)%scenes.size).apply()
             "stop" -> context.prefs.edit().putBoolean("on", false).apply()
             "start" -> context.prefs.edit().putBoolean("on", true).apply()
         }
@@ -51,8 +51,8 @@ fun Context.refreshMonitor() {
     val running = prefs.getBoolean("on", false)
     fun text(en:String, ta:String) = if (prefs.getBoolean("ta", true)) ta else en
     val action = Intent(this, MonitorAction::class.java).setAction(if (running) "stop" else "start")
-    val toggle = PendingIntent.getBroadcast(this, ID, action, PendingIntent.FLAG_IMMUTABLE)
-    val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
+    val toggle = PendingIntent.getBroadcast(this, 110, action, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val status = when {
         !running -> text("Stopped", "நிறுத்தப்பட்டது")
         !connected.value -> text("Waiting for listener • Tap to check access", "இணைப்புக்காகக் காத்திருக்கிறது")
@@ -60,9 +60,9 @@ fun Context.refreshMonitor() {
     }
     val label = if (running) text("Stop", "நிறுத்து") else text("Start", "தொடங்கு")
     val button = Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.bell), label, toggle)
-    if (Build.VERSION.SDK_INT >= 31) button.setAuthenticationRequired(true)
+    if (Build.VERSION.SDK_INT >= 31 && !running) button.setAuthenticationRequired(true)
     val muted = prefs.getLong("mute",0)>System.currentTimeMillis()
-    val scene=(if(prefs.getBoolean("ta",true)) tamilScenes else scenes)[prefs.getInt("scene",0)]
+    val scene=(if(prefs.getBoolean("ta",true)) tamilScenes else scenes)[clampSceneIndex(prefs.getInt("scene",0))]
     val enabled=prefs.all.filter{it.key.startsWith("allow:") && it.value==true}.keys.map{it.removePrefix("allow:")}
     val cameras=enabled.count{it!=TAPO && isCamera(it)} + if(TAPO in enabled) (0 until prefs.getInt("count",3)).count{prefs.getBoolean("enabled$it",true) && !prefs.getString("name$it","").isNullOrBlank()} else 0
     val stats=getSharedPreferences("daily",0)
@@ -70,9 +70,11 @@ fun Context.refreshMonitor() {
     val night=if(prefs.getBoolean("night",false)) "${prefs.getInt("start",22)}:00–${prefs.getInt("end",6)}:00" else "—"
     val details="$status • $scene\n${text("Apps","செயலிகள்")} ${enabled.size} • ${text("Camera sources","கேமரா ஆதாரங்கள்")} $cameras • ${text("Today","இன்று")} $total\n${text("Quiet","அமைதி")} $night"
     fun extra(id:String,name:String):Notification.Action {
-        val pending=PendingIntent.getBroadcast(this,ID,Intent(this,MonitorAction::class.java).setAction(id),PendingIntent.FLAG_IMMUTABLE)
+        val requestCode=when(id){"scene"->112;else->111}
+        val pending=PendingIntent.getBroadcast(this,requestCode,Intent(this,MonitorAction::class.java).setAction(id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val item=Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this,R.drawable.bell),name,pending)
-        if(Build.VERSION.SDK_INT>=31)item.setAuthenticationRequired(true)
+        // "mute" must silence instantly from the lock screen; resume/scene keep the unlock gate.
+        if(Build.VERSION.SDK_INT>=31 && id!="mute")item.setAuthenticationRequired(true)
         return item.build()
     }
     val notification = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.bell)
