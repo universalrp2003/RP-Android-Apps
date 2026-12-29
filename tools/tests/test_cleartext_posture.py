@@ -26,7 +26,6 @@ DELIBERATELY_PERMISSIVE = {":radio"}
 # the platform would permit it. Shrinking this set is always allowed; growing it is a decision.
 UNDECLARED = {
     ":cleaner",          # Live Guard — see the custom-AI-endpoint bug in the investigation doc
-    ":equalizer",
     ":oorarivippu",
     ":voicenotes",
     ":expensetracker",

@@ -77,7 +77,7 @@ object SisterApps {
             // 1.14 (LED spectrum removed, named saved curves, "This song's sound") was published
             // on 14 December 2026 after the owner's phone and TV test; its release asset digest
             // was read from the release API.
-            version = "1.14",
+            version = "1.15",
             publishedVersion = "1.14",
             packageName = "com.universalrp.pulseeq",
             aboutLabel = "PulseEQ — GitHub release",

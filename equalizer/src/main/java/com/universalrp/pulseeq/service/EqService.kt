@@ -34,6 +34,14 @@ class EqService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
 
+    /**
+     * This service's own player listener, kept as one instance so it can be removed
+     * again without touching the UI's listener (or anyone else's).
+     */
+    private val playerStateListener: (PlayerEngine.State) -> Unit = { state ->
+        updateNotification(state == PlayerEngine.State.PLAYING)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -60,9 +68,7 @@ class EqService : Service() {
         EqCore.refreshFromSettings(this)
         acquireWakeLockIfWanted()
 
-        player.onStateChanged = { state ->
-            updateNotification(state == PlayerEngine.State.PLAYING)
-        }
+        player.addStateListener(playerStateListener)
 
         // START_STICKY: if Android kills us for memory, bring the EQ back.
         return START_STICKY
@@ -71,19 +77,30 @@ class EqService : Service() {
     private fun startForegroundSafely(isPlaying: Boolean) {
         val notification = buildNotification(isPlaying)
         try {
-            if (Build.VERSION.SDK_INT >= 30) {
-                val type = if (isPlaying) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            when {
+                // The special-use type exists only from API 34; naming it on older
+                // systems makes startForeground throw and the service miss its start
+                // deadline. Before 34, a playing service uses the media playback type
+                // and a non-playing keep-alive the plain two-argument start.
+                Build.VERSION.SDK_INT >= 34 -> {
+                    val type = if (isPlaying) {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                    } else {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    }
+                    startForeground(NOTIFICATION_ID, notification, type)
                 }
-                startForeground(NOTIFICATION_ID, notification, type)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
+                Build.VERSION.SDK_INT >= 29 && isPlaying ->
+                    startForeground(
+                        NOTIFICATION_ID, notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                    )
+                else -> startForeground(NOTIFICATION_ID, notification)
             }
         } catch (t: Throwable) {
-            // Some OEM builds refuse special-use services; the service still runs
-            // in the background until the system decides otherwise.
+            // Some OEM builds refuse special-use services; still go foreground the plain
+            // way rather than silently running without the required notification.
+            runCatching { startForeground(NOTIFICATION_ID, notification) }
         }
     }
 
@@ -187,7 +204,7 @@ class EqService : Service() {
     }
 
     override fun onDestroy() {
-        EqCore.player(this).onStateChanged = null
+        EqCore.player(this).removeStateListener(playerStateListener)
         EqCore.stopGlobal()
         DeviceEq.releaseAllSessions()
         releaseWakeLock()

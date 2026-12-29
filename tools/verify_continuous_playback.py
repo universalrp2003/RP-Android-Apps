@@ -33,9 +33,9 @@ def verify(data):
     need('pulse', 'runPipeline(uri)')
     need('pulse', 'if (stopRequested || state != State.FINISHED) break')
     need('pulse', 'PlaybackOrder.next(queue.size, queueIndex, repeatMode, randomMode, played)')
-    if re.search(r'state = State.FINISHED\s+onStateChanged', data['pulse']):
+    if re.search(r'state = State.FINISHED\s+notifyState', data['pulse']):
         raise ValueError('Pulse completion callback runs before decoder cleanup')
-    need('pulse', 'if (!continuous) { state = State.FINISHED; onStateChanged?.invoke(state); break }')
+    need('pulse', 'if (!continuous) { state = State.FINISHED; notifyState(state); break }')
     need('radio_service', 'player?.pauseAtEndOfMediaItems = local && !prefs.getBoolean("continuous", true)')
     need('pulse_ui', 'ActivityResultContracts.OpenMultipleDocuments()')
     # 1.13: a folder is picked once instead of ticking songs one by one, and the slider really seeks.

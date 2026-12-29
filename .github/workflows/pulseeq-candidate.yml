@@ -1,0 +1,143 @@
+name: PulseEQ signed candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    # Only the inputs this job uses: a wider path list would rebuild this signed
+    # candidate for unrelated tool or test changes (the whole test suite it also
+    # gates is Repository checks' job, on every pull request).
+    paths:
+      - "equalizer/**"
+      - "shared/**"
+      - "tools/verify_apps_localization.py"
+      - "tools/verify_browser_update_policy.py"
+      - "tools/verify_continuous_playback.py"
+      - "tools/write_candidate_receipt.py"
+      - "tools/verify_release_permission_delta.py"
+      - "releases/pulseeq-*.md"
+      - ".github/workflows/pulseeq-candidate.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pulseeq-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[pulseeq-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-pulseeq')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[equalizer-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-equalizer') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with:
+          distribution: temurin
+          java-version: '17'
+          problem-matcher: true
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with:
+          gradle-version: '9.3.1'
+      - name: Source gates
+        run: |
+          python3 tools/verify_continuous_playback.py
+          python3 -m unittest discover -s tools/tests -p test_continuous_playback.py
+          python3 tools/verify_apps_localization.py
+          python3 tools/verify_browser_update_policy.py
+      - name: Unit tests and signed release APK
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :equalizer:testDebugUnitTest :equalizer:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/pulseeq-build.log"
+      - name: Inspect browser-only APK capabilities and write candidate receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find equalizer/build/outputs/apk/release -maxdepth 1 -name '*.apk')
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected exactly one release APK; refusing to inspect nothing or guess."
+            exit 1
+          fi
+          python3 tools/verify_browser_update_policy.py --apk "${apks[0]}"
+          python3 tools/write_candidate_receipt.py equalizer
+      - name: Verify identity, signer and permission delta against 1.14
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          apk=equalizer/build/outputs/apk/release/equalizer-release.apk
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/pulseeq-badging.txt"
+          grep -Fq "package: name='com.universalrp.pulseeq' versionCode='16' versionName='1.15'" "$RUNNER_TEMP/pulseeq-badging.txt"
+          ! grep -q application-debuggable "$RUNNER_TEMP/pulseeq-badging.txt"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/pulseeq-signature.txt"
+          grep -Fq '7366d76dc5a9032424f032f1530f661366d880af37657374f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/pulseeq-signature.txt" || grep -Fq '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/pulseeq-signature.txt"
+          mkdir "$RUNNER_TEMP/previous-pulseeq"
+          gh release download pulseeq-v1.14 --pattern PulseEQ-v1.14.apk --dir "$RUNNER_TEMP/previous-pulseeq"
+          echo '720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b  '"$RUNNER_TEMP/previous-pulseeq/PulseEQ-v1.14.apk" | sha256sum --check
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-pulseeq/PulseEQ-v1.14.apk" > "$RUNNER_TEMP/previous-signer.txt"
+          grep -Fq '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/previous-signer.txt"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/previous-pulseeq/PulseEQ-v1.14.apk" > "$RUNNER_TEMP/previous-badging.txt"
+          python3 tools/verify_release_permission_delta.py --candidate-badging "$RUNNER_TEMP/pulseeq-badging.txt" --previous-badging "$RUNNER_TEMP/previous-badging.txt" | tee "$RUNNER_TEMP/permission-delta.txt"
+          grep -Fxq 'EVIDENCE-REQUIRED: no' "$RUNNER_TEMP/permission-delta.txt"
+      - name: Stage the exact candidate bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/pulseeq-release"
+          mkdir -p "$stage"
+          cp equalizer/build/outputs/apk/release/equalizer-release.apk "$stage/PulseEQ-v1.15.apk"
+          printf '%s  %s\n' "$(sha256sum "$stage/PulseEQ-v1.15.apk" | cut -d' ' -f1)" "PulseEQ-v1.15.apk" > "$stage/PulseEQ-v1.15.apk.sha256"
+          cp equalizer/build/outputs/apk/release/candidate-info.txt "$stage/"
+          ls -la "$stage"
+          cat "$stage/candidate-info.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          p = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pulseeq-release/PulseEQ-v1.15.apk'
+          data = p.read_bytes()
+          print('::notice title=PulseEQ candidate receipt::' + json.dumps({'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: PulseEQ-1.15-candidate
+          path: |
+            ${{ runner.temp }}/pulseeq-release/PulseEQ-v1.15.apk
+            ${{ runner.temp }}/pulseeq-release/PulseEQ-v1.15.apk.sha256
+            ${{ runner.temp }}/pulseeq-release/candidate-info.txt
+          retention-days: 30
+      - name: Bounded real failures
+        if: failure()
+        shell: python
+        run: |
+          import pathlib,xml.etree.ElementTree as ET
+          for file in pathlib.Path('equalizer/build/test-results').rglob('TEST-*.xml'):
+              root=ET.parse(file).getroot()
+              for case in root.findall('testcase'):
+                  for f in case.findall('failure')+case.findall('error'):
+                      print('::error title=PulseEQ regression::'+(case.get('name','')+': '+f.get('message','')+' '+(f.text or '')[:450]).replace('%','%25').replace('\n','%0A'))
+          # A compile failure leaves no test report, and restricted log clients cannot read
+          # the raw log, so name the failing task and its first lines here. Bounded on purpose.
+          import os
+          log=pathlib.Path(os.environ['RUNNER_TEMP'])/'pulseeq-build.log'
+          if log.is_file():
+              lines=log.read_text(errors='replace').splitlines()
+              shown=0
+              for i,line in enumerate(lines):
+                  if line.startswith('e: ') or 'What went wrong' in line or (line.startswith('> Task') and line.endswith('FAILED')):
+                      print('::error title=PulseEQ build::'+' | '.join(l.strip() for l in lines[i:i+6])[:700].replace('%','%25'))
+                      shown+=1
+                      if shown>=12:break

@@ -1,6 +1,7 @@
 package com.universalrp.pulseeq.audio
 
 import android.media.audiofx.Equalizer
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ln
 
@@ -56,6 +57,7 @@ object DeviceEq {
     // ------------------------------------------------------------------ global
 
     /** Tries to attach one equalizer to the whole output mix. Never throws. */
+    @Synchronized
     fun attachGlobal(): Boolean {
         releaseGlobal()
         return try {
@@ -75,6 +77,7 @@ object DeviceEq {
         }
     }
 
+    @Synchronized
     fun releaseGlobal() {
         try {
             globalEq?.enabled = false
@@ -93,6 +96,7 @@ object DeviceEq {
     // -------------------------------------------------------------- sessions
 
     /** Called when a player announces an audio session. */
+    @Synchronized
     fun attachSession(sessionId: Int) {
         if (sessionId <= 0 || sessionEqs.containsKey(sessionId)) return
         try {
@@ -107,6 +111,7 @@ object DeviceEq {
         }
     }
 
+    @Synchronized
     fun detachSession(sessionId: Int) {
         val eq = sessionEqs.remove(sessionId) ?: return
         try {
@@ -122,6 +127,7 @@ object DeviceEq {
         cooperatingSessions = sessionEqs.size
     }
 
+    @Synchronized
     fun releaseAllSessions() {
         val ids = sessionEqs.keys.toList()
         ids.forEach { detachSession(it) }
@@ -136,6 +142,7 @@ object DeviceEq {
     // ------------------------------------------------------------------ apply
 
     /** Pushes the current curve into every attached effect. Safe to call often. */
+    @Synchronized
     fun applyCurve(gains: List<Float>, preampDb: Float, bypass: Boolean) {
         currentGains = List(Bands.COUNT) { index ->
             EqSettingsCodec.sanitizeGain(gains.getOrNull(index) ?: 0f)
@@ -195,7 +202,7 @@ object DeviceEq {
                 val hz = eq.getCenterFreq(b.toShort()) / 1000f
                 if (hz >= 1000f) {
                     val k = hz / 1000f
-                    if (abs(k - k.toInt()) < 0.05f) "${k.toInt()}k" else "%.1fk".format(k)
+                    if (abs(k - k.toInt()) < 0.05f) "${k.toInt()}k" else String.format(Locale.ROOT, "%.1fk", k)
                 } else {
                     hz.toInt().toString()
                 }

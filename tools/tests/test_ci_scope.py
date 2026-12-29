@@ -70,7 +70,7 @@ class RuleTest(unittest.TestCase):
     def test_a_single_app_marker_keeps_only_that_apps_workflows(self):
         message = "PulseEQ 1.15: stop the background timer [pulseeq-115-only]"
         kept = sorted(name for name in ci_scope.GUARDS if ci_scope.starts(name, message))
-        self.assertEqual(kept, ["app-candidates.yml", "build-apk.yml"])
+        self.assertEqual(kept, ["app-candidates.yml", "build-apk.yml", "pulseeq-candidate.yml"])
         message = "SMS Guard 1.1.27 candidate [smsguard-1127-only]"
         kept = sorted(name for name in ci_scope.GUARDS if ci_scope.starts(name, message))
         self.assertEqual(kept, ["smsguard-release.yml", "smsguard-test-apk.yml"])
@@ -83,7 +83,7 @@ class RuleTest(unittest.TestCase):
 
     def test_a_publish_marker_scopes_the_run_too(self):
         cases = {
-            "Publish PulseEQ 1.15 [publish-pulseeq]": ["app-candidates.yml", "build-apk.yml"],
+            "Publish PulseEQ 1.15 [publish-pulseeq]": ["app-candidates.yml", "build-apk.yml", "pulseeq-candidate.yml"],
             "Publish Live Guard 3.20 [publish-liveguard]": ["build-apk.yml"],
             "Publish SMS Guard 1.1.27 [publish-smsguard]": ["smsguard-release.yml", "smsguard-test-apk.yml"],
             "Publish Expense Tracker 1.2 [publish-expensetracker]": ["expensetracker-release.yml"],

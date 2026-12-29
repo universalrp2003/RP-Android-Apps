@@ -1,17 +1,25 @@
 package com.universalrp.pulseeq.audio
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import java.nio.ByteOrder
 import java.nio.ByteBuffer
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -49,6 +57,47 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     /** A seek the audio thread has not applied yet, in milliseconds; -1 when there is none. */
     private val seekRequestMs = AtomicLong(-1L)
 
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    /** The focus request held while playing; built lazily on API 26+. */
+    private var audioFocusRequest: AudioFocusRequest? = null
+
+    /**
+     * True only while the current pause is because another app took the sound briefly.
+     * A regain of focus resumes playback only for this kind of pause, so a pause the
+     * user asked for is never undone by the system handing focus back.
+     */
+    @Volatile
+    private var pausedByTransientFocusLoss = false
+
+    /**
+     * Headphones unplugged or Bluetooth disconnected while playing: the sound has
+     * nowhere sensible to go, so playback pauses instead of continuing on the loudspeaker.
+     */
+    private val noisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) pause()
+        }
+    }
+
+    @Volatile
+    private var noisyReceiverRegistered = false
+
+    private val onAudioFocusChange = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> pauseForFocusLoss(transient = false)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pauseForFocusLoss(transient = true)
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (pausedByTransientFocusLoss) {
+                    pausedByTransientFocusLoss = false
+                    resumePlayback()
+                }
+            }
+            // AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK: playback continues unchanged; there is
+            // no ducking gain stage and none was asked for.
+        }
+    }
+
     /**
      * Position shown by the transport. A seek that is still waiting for the audio thread is
      * reported straight away, so the slider stays where the finger left it.
@@ -63,9 +112,25 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     var errorMessage: String? = null
         private set
 
-    /** Called from the audio thread; the UI copies what it needs. */
-    @Volatile
-    var onStateChanged: ((State) -> Unit)? = null
+    /**
+     * State listeners (UI, foreground service, ...). Several owners may listen at once:
+     * registering replaces nothing, and each owner removes only its own listener, so the
+     * UI and the service can never silence each other. Called from the audio thread;
+     * listeners copy what they need. Safe to add or remove from any thread.
+     */
+    private val stateListeners = CopyOnWriteArraySet<(State) -> Unit>()
+
+    fun addStateListener(listener: (State) -> Unit) {
+        stateListeners.add(listener)
+    }
+
+    fun removeStateListener(listener: (State) -> Unit) {
+        stateListeners.remove(listener)
+    }
+
+    private fun notifyState(newState: State) {
+        stateListeners.forEach { it(newState) }
+    }
 
     private var worker: Thread? = null
     private val pauseLock = Object()
@@ -148,37 +213,50 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         queuePrefs.edit().putString("uris", org.json.JSONArray(queue.map { it.toString() }).toString()).putInt("index", queueIndex).apply()
     }
     private fun startWorker() {
+        // The sound output is ours only while we hold audio focus: ask before anything plays.
+        if (!requestAudioFocus()) {
+            fail("Another app is using the sound right now. Please try again.")
+            return
+        }
+        registerNoisyReceiver()
         stopRequested = false
         paused = false
+        pausedByTransientFocusLoss = false
         errorMessage = null
         worker = Thread({
-            val played = mutableSetOf(queueIndex)
-            while (!stopRequested) {
-                val uri = currentUri ?: break
-                pendingUri = uri
-                title = readTitle(uri)
-                seekRequestMs.set(-1L)
-                decodedPositionMs = 0L
-                durationMs = 0L
-                runPipeline(uri)
-                if (stopRequested || state != State.FINISHED) break
-                // A pause/focus loss at the file boundary must not start the next track.
-                if (paused) {
-                    state = State.PAUSED
-                    onStateChanged?.invoke(state)
-                    synchronized(pauseLock) { while (paused && !stopRequested) pauseLock.wait(120) }
+            try {
+                val played = mutableSetOf(queueIndex)
+                while (!stopRequested) {
+                    val uri = currentUri ?: break
+                    pendingUri = uri
+                    title = readTitle(uri)
+                    seekRequestMs.set(-1L)
+                    decodedPositionMs = 0L
+                    durationMs = 0L
+                    runPipeline(uri)
+                    if (stopRequested || state != State.FINISHED) break
+                    // A pause/focus loss at the file boundary must not start the next track.
+                    if (paused) {
+                        state = State.PAUSED
+                        notifyState(state)
+                        synchronized(pauseLock) { while (paused && !stopRequested) pauseLock.wait(120) }
+                    }
+                    if (stopRequested) break
+                    if (!continuous) { state = State.FINISHED; notifyState(state); break }
+                    if (randomMode && repeatMode == 2 && played.size >= queue.size) {
+                        played.clear()
+                        played.add(queueIndex)
+                    }
+                    val next = com.universalrp.updates.PlaybackOrder.next(queue.size, queueIndex, repeatMode, randomMode, played)
+                    if (next < 0) { notifyState(state); break }
+                    queueIndex = next
+                    played.add(next)
+                    persistQueue()
                 }
-                if (stopRequested) break
-                if (!continuous) { state = State.FINISHED; onStateChanged?.invoke(state); break }
-                if (randomMode && repeatMode == 2 && played.size >= queue.size) {
-                    played.clear()
-                    played.add(queueIndex)
-                }
-                val next = com.universalrp.updates.PlaybackOrder.next(queue.size, queueIndex, repeatMode, randomMode, played)
-                if (next < 0) { onStateChanged?.invoke(state); break }
-                queueIndex = next
-                played.add(next)
-                persistQueue()
+            } finally {
+                // Natural finish, error or stop: release the sound output and the
+                // noisy-watch here as well as in stop(), so focus is never left held.
+                runCatching { releaseAudioSession() }
             }
         }, "pulseeq-player").also { it.start() }
     }
@@ -188,18 +266,52 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     fun play(uri: Uri) { playQueue(listOf(uri)) }
 
     fun pause() {
-        if (state != State.PLAYING) return
+        if (state != State.PLAYING) {
+            // Already paused by a transient focus loss: the user is pausing for real, so
+            // a later regain of focus must not restart playback behind their back.
+            if (pausedByTransientFocusLoss) releaseAudioSession()
+            return
+        }
+        releaseAudioSession()
         paused = true
         state = State.PAUSED
-        onStateChanged?.invoke(state)
+        notifyState(state)
+    }
+
+    /**
+     * Pauses because another app took the sound. A permanent loss releases the audio
+     * session; a transient one keeps the focus request, so the regain of focus can
+     * resume exactly this pause and no other (see [pausedByTransientFocusLoss]).
+     */
+    private fun pauseForFocusLoss(transient: Boolean) {
+        if (state != State.PLAYING) return
+        if (transient) {
+            pausedByTransientFocusLoss = true
+        } else {
+            releaseAudioSession()
+        }
+        paused = true
+        state = State.PAUSED
+        notifyState(state)
     }
 
     fun resume() {
         if (state != State.PAUSED) return
+        // A user pause released the focus session, so ask for the sound again; while
+        // another app still holds it, staying paused is the honest answer.
+        if (!requestAudioFocus()) return
+        pausedByTransientFocusLoss = false
+        registerNoisyReceiver()
+        resumePlayback()
+    }
+
+    /** The shared tail of a resume: wake the audio thread and report PLAYING. */
+    private fun resumePlayback() {
+        if (state != State.PAUSED) return
         paused = false
         synchronized(pauseLock) { pauseLock.notifyAll() }
         state = State.PLAYING
-        onStateChanged?.invoke(state)
+        notifyState(state)
     }
 
     /**
@@ -225,6 +337,7 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     }
 
     fun stop(notify: Boolean = true) {
+        releaseAudioSession()
         stopRequested = true
         paused = false
         synchronized(pauseLock) { pauseLock.notifyAll() }
@@ -240,7 +353,66 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         decodedPositionMs = 0L
         durationMs = 0L
         title = ""
-        if (notify) onStateChanged?.invoke(state)
+        if (notify) notifyState(state)
+    }
+
+    // ---------------------------------------------------- audio focus + noisy
+
+    /** Asks the system for the sound output; true only when granted outright. */
+    private fun requestAudioFocus(): Boolean {
+        val result = if (Build.VERSION.SDK_INT >= 26) {
+            val request = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(onAudioFocusChange)
+                .build()
+                .also { audioFocusRequest = it }
+            audioManager.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(onAudioFocusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        }
+        return result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun abandonAudioFocus() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            audioFocusRequest?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { audioManager.abandonAudioFocus(onAudioFocusChange) }
+        }
+    }
+
+    private fun registerNoisyReceiver() {
+        if (noisyReceiverRegistered) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                noisyReceiver,
+                IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            noisyReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterNoisyReceiver() {
+        if (!noisyReceiverRegistered) return
+        noisyReceiverRegistered = false
+        runCatching { context.unregisterReceiver(noisyReceiver) }
+    }
+
+    /** Releases the sound output and the noisy-watch: user pause, stop and finish. */
+    private fun releaseAudioSession() {
+        pausedByTransientFocusLoss = false
+        abandonAudioFocus()
+        unregisterNoisyReceiver()
     }
 
     // ------------------------------------------------------------- pipeline
@@ -383,7 +555,7 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                         }
                         if (!paused) {
                             state = State.PLAYING
-                            onStateChanged?.invoke(state)
+                            notifyState(state)
                         }
                     }
 
@@ -640,7 +812,7 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     private fun fail(message: String) {
         errorMessage = message
         state = State.ERROR
-        onStateChanged?.invoke(state)
+        notifyState(state)
     }
 
     private fun readTitle(uri: Uri): String {
