@@ -19,6 +19,7 @@ class ExternalEqService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var registered = false
     private var global: Equalizer? = null
+    private var lastAppliedKey: List<Any?>? = null
     private var globalResult = "Global mix not requested"
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -29,7 +30,7 @@ class ExternalEqService : Service() {
             } else if (intent.action == AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION && id !in effects && effects.size < 32) {
                 runCatching { effects[id] = Equalizer(0, id) }
             }
-            apply()
+            apply(force = true)
         }
     }
     override fun onBind(intent: Intent?) = null
@@ -64,12 +65,20 @@ class ExternalEqService : Service() {
                 "Global mix attached; Android may still bypass it for some outputs"
             } catch (_: Exception) { "This phone blocks global output effects; compatible sessions only" }
         }
-        apply()
+        apply(force = true)
         return START_NOT_STICKY
     }
-    private fun apply() {
-        val gains = AudioFx.effectiveGains()
+    private fun apply(force: Boolean = false) {
         val s = AudioFx.settings
+        val ownPlayback = PlayerBus.state.value.isPlaying
+        val key = listOf<Any?>(s, ownPlayback, effects.keys.toSet(), global != null)
+        // Without this, the 1-second poll re-runs every binder call (band
+        // levels for every session) even when nothing changed. Poll ticks
+        // skip when the key matches; broadcast open/close events and start
+        // commands force an immediate re-apply.
+        if (!force && key == lastAppliedKey) return
+        lastAppliedKey = key
+        val gains = AudioFx.effectiveGains()
         fun configure(eq: Equalizer): Boolean = runCatching {
             if (!eq.hasControl()) return@runCatching false
             val range = eq.bandLevelRange
@@ -81,7 +90,6 @@ class ExternalEqService : Service() {
             eq.enabled = s.enabled
             true
         }.getOrDefault(false)
-        val ownPlayback = PlayerBus.state.value.isPlaying
         val hasGlobal = if (ownPlayback) {
             runCatching { global?.enabled = false }
             false // Avoid applying both the global curve and our own session curve.
@@ -97,6 +105,7 @@ class ExternalEqService : Service() {
         if (registered) unregisterReceiver(receiver)
         effects.values.forEach { runCatching { it.release() } }
         effects.clear()
+        lastAppliedKey = null
         runCatching { global?.release() }
         running.value = false
         status.value = "Other-app EQ stopped"

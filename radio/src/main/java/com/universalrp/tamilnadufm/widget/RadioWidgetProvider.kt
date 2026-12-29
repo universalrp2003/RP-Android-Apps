@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.widget.RemoteViews
 import com.universalrp.tamilnadufm.MainActivity
 import com.universalrp.tamilnadufm.R
@@ -90,12 +91,17 @@ class RadioWidgetProvider : AppWidgetProvider() {
 
         private fun serviceIntent(context: Context, action: String, requestCode: Int): PendingIntent {
             val intent = Intent(context, PlaybackService::class.java).setAction(action)
-            return PendingIntent.getService(
-                context,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            // A plain getService PendingIntent cannot start playback from the
+            // home screen on Android 12+ while the app is closed (background
+            // service-start limits). getForegroundService is the widget path;
+            // PlaybackService is a media3 MediaSessionService, which promotes
+            // to foreground with its media notification once playback starts.
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(context, requestCode, intent, flags)
+            } else {
+                PendingIntent.getService(context, requestCode, intent, flags)
+            }
         }
 
         private fun openAppIntent(context: Context): PendingIntent {

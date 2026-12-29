@@ -362,7 +362,10 @@ object AudioFx {
 
     // -------------------------------------------------------------------- codec
 
-    private fun encode(values: List<Float>): String = values.joinToString(",") { "%.2f".format(it) }
+    // Locale.US pins '.' as the decimal separator: the default locale would
+    // write commas here and corrupt the comma-separated gains on decode.
+    private fun encode(values: List<Float>): String =
+        values.joinToString(",") { String.format(java.util.Locale.US, "%.2f", it) }
 
     private fun decode(raw: String?): List<Float> {
         if (raw.isNullOrBlank()) return List(Bands.COUNT) { 0f }

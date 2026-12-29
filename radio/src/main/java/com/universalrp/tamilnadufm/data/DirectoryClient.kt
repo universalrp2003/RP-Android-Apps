@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,6 +19,9 @@ import java.net.URLEncoder
  * made straight from the phone: no server in the middle.
  */
 object DirectoryClient {
+
+    /** Hard cap on one directory response; anything larger is not a station list. */
+    private const val MAX_BODY_BYTES = 2 * 1024 * 1024
 
     private val mirrors = listOf(
         "https://de1.api.radio-browser.info",
@@ -79,12 +83,16 @@ object DirectoryClient {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 5_000
             readTimeout = 8_000
-            setRequestProperty("User-Agent", "RameshRadio/1.1 (Android)")
+            // Never silently follow redirects (they can bounce to unexpected
+            // places, including across protocols); a redirecting mirror just
+            // fails over to the next one via the caller's catch.
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "RameshRadio/1.34 (Android)")
             setRequestProperty("Accept", "application/json")
         }
         try {
             if (connection.responseCode !in 200..299) throw IOException("Directory HTTP ${connection.responseCode}")
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val body = String(readCapped(connection), Charsets.UTF_8)
             val array = JSONArray(body)
             val stations = ArrayList<RadioStation>(array.length())
             for (i in 0 until array.length()) {
@@ -109,6 +117,24 @@ object DirectoryClient {
         } finally {
             runCatching { connection.disconnect() }
         }
+    }
+
+    /** Streams the body with a byte counter and refuses anything past
+     * [MAX_BODY_BYTES] instead of trusting the network with unbounded memory. */
+    private fun readCapped(connection: HttpURLConnection): ByteArray {
+        val buffer = ByteArray(16 * 1024)
+        val out = ByteArrayOutputStream()
+        connection.inputStream.use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (out.size() + read > MAX_BODY_BYTES) {
+                    throw IOException("Directory response exceeds the 2 MiB cap")
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toByteArray()
     }
 
     /** Maps a directory hit onto one of our categories, for chip filtering. */
