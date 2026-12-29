@@ -56,10 +56,10 @@ class SiteMirrorBudgetTest(unittest.TestCase):
             self.assertTrue(tag in current or asset in VERIFIED_ASSETS,
                             f'{tag} is neither the current release of an app nor a byte-checked historical pin')
         # Secret Message and Speech Recognition are deliberately direct-to-GitHub; every other current app keeps its APK mirror.
-        direct_github = {'secret-message-v1.3.0', 'rp-speech-recognition-engine-v0.11'}
+        direct_github = {'secret-message-v1.3.1', 'rp-speech-recognition-engine-v0.11'}
         self.assertEqual(current - direct_github, mirrored_tags)
-        self.assertIn('releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk', SITE)
-        self.assertIn("current_names.discard('Secret-Message-v1.3.0.apk')", VERIFIER)
+        self.assertIn('releases/download/secret-message-v1.3.1/Secret-Message-v1.3.1.apk', SITE)
+        self.assertIn("current_names.discard('Secret-Message-v1.3.1.apk')", VERIFIER)
         # Every asset the live verifier fetches from the Pages mirror must actually be mirrored;
         # a stale current pin here is what 404ed the 24 December 2026 deploy (Smart-Gallery-v0.10).
         verifier_current = set(re.findall(r"current_names\.add\('([^']+\.apk)'\)", VERIFIER))

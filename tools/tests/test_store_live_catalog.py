@@ -202,11 +202,11 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
         live_secret = next(a for a in current['apps'] if a['id'] == 'secretmessage')
-        self.assertEqual((bundled_secret['version'], live_secret['version']), ('1.1.3', '1.3.0'))
+        self.assertEqual((bundled_secret['version'], live_secret['version']), ('1.1.3', '1.3.1'))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_secret[key], live_secret[key])
         self.assertEqual((live_secret['size'], live_secret['sha256']),
-                         (78801832, '5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31'))
+                         (40597933, '9b495320492bdc18c7435ee7f03b5226eda4c6e06c1373b3709711008ff02c3d'))
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
         self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.34'))
@@ -326,7 +326,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertEqual(app['url'],f'https://github.com/universalrp2003/RP-Android-Apps/releases/download/{tag}/{asset}')
             self.assertIn(f'data-name="{asset}" data-sha="{app["sha256"]}"',site)
             receipt = f'("{tag}", "{asset}", {app["size"]}, "{app["sha256"]}")'
-            if tag == 'secret-message-v1.3.0':
+            if tag == 'secret-message-v1.3.1':
                 self.assertNotIn(receipt, pages)
                 self.assertIn(f'releases/download/{tag}/{asset}', site)
             else:
@@ -368,14 +368,17 @@ class GalleryCatalogTest(unittest.TestCase):
                        releaseUrl=gallery["releaseUrl"].replace("v0.10", "v0.12"))
         secret = next(a for a in expected if a["id"] == "secretmessage")
         self.assertEqual(secret["version"], "1.2.0")  # shipped Store fallback remains immutable
-        secret.update(version="1.3.0", size=78801832, sha256="5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
-                      url=secret["url"].replace("1.2.0", "1.3.0"),
-                      releaseUrl=secret["releaseUrl"].replace("v1.2.0", "v1.3.0"))
+        secret.update(version="1.3.1", size=40597933, sha256="9b495320492bdc18c7435ee7f03b5226eda4c6e06c1373b3709711008ff02c3d",
+                      url=secret["url"].replace("1.2.0", "1.3.1"),
+                      releaseUrl=secret["releaseUrl"].replace("v1.2.0", "v1.3.1"))
         # Honest-catalog corrections: live feeds mark Secret Message and Phone to Phone
         # not-offline-only (network chat/calls plus the daily update check); the shipped
         # Store fallback snapshot keeps its original flag.
         secret["offlineOnly"] = False
         phone = next(a for a in expected if a["id"] == "phonetophone")
+        phone.update(version="1.3.7", size=74763386, sha256="2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768",
+                     url=phone["url"].replace("1.3.6", "1.3.7"),
+                     releaseUrl=phone["releaseUrl"].replace("v1.3.6", "v1.3.7"))
         phone["offlineOnly"] = False
         disabler = next(a for a in expected if a["id"] == "appdisabler")
         pin = json.loads((ROOT / "docs/appdisabler-0.5.6-publication-authorization.json").read_text())

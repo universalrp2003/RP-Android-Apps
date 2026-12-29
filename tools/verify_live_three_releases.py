@@ -105,10 +105,10 @@ def main():
     current_names = {app['url'].rsplit('/', 1)[-1] for app in json.loads((ROOT/'site/catalog-v2.json').read_text())['apps']}
     # Secret Message is a separately managed app with a large signed APK; its page links directly
     # to the immutable GitHub release rather than duplicating the APK on Pages.
-    current_names.discard('Secret-Message-v1.3.0.apk')
-    checks.append(('Secret-Message-v1.3.0.apk', {'bytes': 78801832, 'apk_sha256': '5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk'}))
-    current_names.add('Phone-to-Phone-v1.3.6.apk')
-    checks.append(('Phone-to-Phone-v1.3.6.apk', {'bytes': 113115827, 'apk_sha256': '0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.6/Phone-to-Phone-v1.3.6.apk'}))
+    current_names.discard('Secret-Message-v1.3.1.apk')
+    checks.append(('Secret-Message-v1.3.1.apk', {'bytes': 40597933, 'apk_sha256': '9b495320492bdc18c7435ee7f03b5226eda4c6e06c1373b3709711008ff02c3d', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.1/Secret-Message-v1.3.1.apk'}))
+    current_names.add('Phone-to-Phone-v1.3.7.apk')
+    checks.append(('Phone-to-Phone-v1.3.7.apk', {'bytes': 74763386, 'apk_sha256': '2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.7/Phone-to-Phone-v1.3.7.apk'}))
     # Store 0.14, 0.15 and 0.16 stay byte-checked from their immutable GitHub releases; 0.17 is the mirrored current build.
     checks.append(('Tamilan-Store-v0.14.apk', json.loads((ROOT/'docs/tamilan-store-0.14-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))

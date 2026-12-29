@@ -60,7 +60,7 @@ jobs:
               ("live-guard-v3.22", "CleanSweep-v3.22.apk", 2892852, "a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3"),
               ("tamilan-store-v0.33", "Tamilan-Store-v0.33.apk", 1385111, "3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
-              ("phone-to-phone-v1.3.6", "Phone-to-Phone-v1.3.6.apk", 113115827, "0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b"),
+              ("phone-to-phone-v1.3.7", "Phone-to-Phone-v1.3.7.apk", 74763386, "2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768"),
               ("sms-guard-v1.1.28", "SMS-Guard-v1.1.28.apk", 1901697, "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4"),
               ("vasanthi-ai-v1.1.6", "Vasanthi-AI-v1.1.6.apk", 45794346, "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829"),
               ("oor-arivippu-v1.1.26", "Oor-Arivippu-v1.1.26.apk", 12941104, "96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c"),
@@ -119,7 +119,7 @@ jobs:
           test -s site/apks/Weekly-Money-v1.7.apk
           test -s site/apks/Tamilan-Store-v0.33.apk
           test -s site/apks/Voice-Notes-v1.3.4.apk
-          test -s site/apks/Phone-to-Phone-v1.3.6.apk
+          test -s site/apks/Phone-to-Phone-v1.3.7.apk
           test -s site/apks/SMS-Guard-v1.1.28.apk
           test -s site/apks/Vasanthi-AI-v1.1.6.apk
           test -s site/apks/Oor-Arivippu-v1.1.26.apk

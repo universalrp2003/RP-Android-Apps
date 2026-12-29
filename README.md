@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Phone to Phone 1.3.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.7) · 2026-12-29
+- [Secret Message 1.3.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.1) · 2026-12-29
 - [Smart Gallery 0.12](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.12) · 2026-12-29
-- [Smart File Manager 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.11) · 2026-12-29
-- [RP Voice Engine 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.11) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -114,15 +114,15 @@ Disable selected system apps with Shizuku. Disabling essential services can brea
 
 Exchange private messages. No independent security review: do not rely on it for personal safety.<br>சுயாதீனப் பாதுகாப்பு ஆய்வு செய்யப்படவில்லை. பாதுகாப்புக்கு இதை நம்ப வேண்டாம்.
 
-**[Download APK · 1.3.0](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk)** · 78.8 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0) · [Source](secretmessage/wifi-test/)
+**[Download APK · 1.3.1](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.1/Secret-Message-v1.3.1.apk)** · 40.6 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.1) · [Source](secretmessage/wifi-test/)
 
 ### Phone to Phone (தொலைபேசி முதல் தொலைபேசி வரை)
 
 Connect two phones directly for communication.<br>இரு கைபேசிகளை இணைத்துத் தொடர்புகொள்ளலாம்.
 
-**[Download APK · 1.3.6](https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.6/Phone-to-Phone-v1.3.6.apk)** · 113.1 MB · Android 10+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-phone-to-phone) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.6) · [Source](secretmessage/phone-to-phone/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/phone-to-phone-guide.html)
+**[Download APK · 1.3.7](https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.7/Phone-to-Phone-v1.3.7.apk)** · 74.8 MB · Android 10+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-phone-to-phone) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.7) · [Source](secretmessage/phone-to-phone/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/phone-to-phone-guide.html)
 
 </details>
 

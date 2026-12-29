@@ -21,7 +21,7 @@ object AboutLinks {
         "PulseEQ — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.14",
         "RP Vocal Remover Studio (இசை மட்டும் வேண்டும்) — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16",
         "Oor Arivippu — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.26",
-        "Secret Message — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0",
+        "Secret Message — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.1",
         "Voice Notes — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4",
         "Vasanthi AI — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6",
         "Elderly Launcher — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8",
