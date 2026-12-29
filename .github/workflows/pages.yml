@@ -67,7 +67,7 @@ jobs:
               ("daily-vault-v0.5", "DailyVault-v0.5.apk", 11712552, "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55"),
               ("elderly-launcher-v1.8", "Elderly-Launcher-v1.8.apk", 11538139, "6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c"),
               ("ramesh-radio-v1.35", "Ramesh-Radio-v1.35.apk", 2774741, "f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4"),
-              ("pulseeq-v1.14", "PulseEQ-v1.14.apk", 12231329, "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b"),
+              ("pulseeq-v1.15", "PulseEQ-v1.15.apk", 1449946, "8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70"),
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
               ("tvguard-v1.5.13", "Android-TV-Guard-v1.5.13.apk", 10605585, "58a2c02d59ed12d5315201337e006fab0e3baf9db048840cf171028c55223cae"),
               ("rp-voice-engine-v0.11", "RP-Voice-Engine-v0.11.apk", 26910366, "8967ccc19c483af5ecc05ff07ec68966ef1b5158fb9eee0beb20013f1f4a3259"),
@@ -126,7 +126,7 @@ jobs:
           test -s site/apks/DailyVault-v0.5.apk
           test -s site/apks/Elderly-Launcher-v1.8.apk
           test -s site/apks/Ramesh-Radio-v1.35.apk
-          test -s site/apks/PulseEQ-v1.14.apk
+          test -s site/apks/PulseEQ-v1.15.apk
           test -s site/apks/RP-Vocal-Remover-Studio-v0.1.16.apk
 
       - name: Build live official Store catalog from public release metadata

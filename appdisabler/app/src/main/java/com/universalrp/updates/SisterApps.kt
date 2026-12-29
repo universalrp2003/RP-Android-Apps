@@ -74,11 +74,12 @@ object SisterApps {
             name = "PulseEQ",
             tamilName = "பல்ஸ்இக்யூ",
             tagPrefix = "pulseeq",
-            // 1.14 (LED spectrum removed, named saved curves, "This song's sound") was published
-            // on 14 December 2026 after the owner's phone and TV test; its release asset digest
-            // was read from the release API.
+            // 1.15 (audio focus and headphone-unplug handling, listener and device-effect
+            // race fixes, foreground-service type fix) was published on 29 December 2026
+            // from the exact signed CI candidate; its release asset digest was read from
+            // the release API. No phone or TV install of these exact bytes is recorded.
             version = "1.15",
-            publishedVersion = "1.14",
+            publishedVersion = "1.15",
             packageName = "com.universalrp.pulseeq",
             aboutLabel = "PulseEQ — GitHub release",
         ),

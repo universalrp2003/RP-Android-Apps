@@ -24,7 +24,7 @@ class CatalogGenerationTest(unittest.TestCase):
         # Honest-catalog corrections in generate(): these two apps use the network, so live
         # feeds must not inherit the frozen snapshot's offlineOnly flag (see build_store_catalog).
         for app in expected['apps']:
-            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard'):
+            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'pulseeq'):
                 app['offlineOnly'] = False
         self.assertEqual(expected, module.generate(self.snapshot, self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):
@@ -197,7 +197,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((next(a for a in bundled if a['id'] == 'animalvoice')['version'], sounds['version']), ('0.22', '0.23'))
         self.assertEqual((sounds['size'], sounds['sha256']),
                          (52813729, 'a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6'))
-        dynamic_ids = ('radio', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard')
+        dynamic_ids = ('radio', 'pulseeq', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard')
         self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', 'dailycollection', 'filemanager', *dynamic_ids)],
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
@@ -207,6 +207,13 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertEqual(bundled_secret[key], live_secret[key])
         self.assertEqual((live_secret['size'], live_secret['sha256']),
                          (40597933, '9b495320492bdc18c7435ee7f03b5226eda4c6e06c1373b3709711008ff02c3d'))
+        bundled_pulse = next(a for a in bundled if a['id'] == 'pulseeq')
+        live_pulse = next(a for a in current['apps'] if a['id'] == 'pulseeq')
+        self.assertEqual((bundled_pulse['version'], live_pulse['version']), ('1.14', '1.15'))
+        for key in ('id', 'name', 'tamilName', 'packageName'):
+            self.assertEqual(bundled_pulse[key], live_pulse[key])
+        self.assertEqual((live_pulse['size'], live_pulse['sha256'], live_pulse['offlineOnly']),
+                         (1449946, '8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70', False))
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
         self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.35'))
@@ -361,6 +368,14 @@ class GalleryCatalogTest(unittest.TestCase):
         self.assertEqual(kurippu["version"], "1.4")  # shipped Store fallback remains immutable
         kurippu.update(version="1.5", size=receipt["bytes"], sha256=receipt["apk_sha256"],
                        url=receipt["url"], releaseUrl=receipt["release_url"])
+        pulseeq = next(app for app in expected if app["id"] == "pulseeq")
+        receipt = json.loads((ROOT/"docs/pulseeq/approved-1.15.json").read_text())
+        self.assertEqual(pulseeq["version"], "1.14")  # shipped Store fallback remains immutable
+        pulseeq.update(version="1.15", size=receipt["bytes"], sha256=receipt["apk_sha256"],
+                       url=receipt["url"], releaseUrl=receipt["release_url"])
+        # Honest-catalog correction: live feeds mark PulseEQ not-offline-only (daily
+        # release-metadata check over INTERNET); the shipped fallback keeps its flag.
+        pulseeq["offlineOnly"] = False
         tv = next(a for a in expected if a["id"] == "tvguard")
         receipt = json.loads((ROOT/"docs/tvguard-v1.5.13-publication-receipt.json").read_text())
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],

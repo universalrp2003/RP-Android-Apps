@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:14], ['app-kurippu', 'app-ramesh-radio', 'app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message', 'app-smart-gallery', 'app-smart-file-manager', 'app-voiceengine', 'app-announcer', 'app-tamilan-keyboard', 'app-speechengine', 'app-sms-guard', 'app-live-guard'])
+        self.assertEqual(ids[:14], ['app-pulseeq', 'app-kurippu', 'app-ramesh-radio', 'app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message', 'app-smart-gallery', 'app-smart-file-manager', 'app-voiceengine', 'app-announcer', 'app-tamilan-keyboard', 'app-speechengine', 'app-sms-guard'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
@@ -137,7 +137,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
             localization.verify_newest_first(shuffled, shuffled_ids)
         # And moving a middle card above the newest one must be rejected too.
         pristine = site
-        middle = pristine.index('<!-- PulseEQ -->')
+        middle = pristine.index('<!-- Kurippu -->')
         end = pristine.index('</article>', middle) + len('</article>')
         block = pristine[middle:end]
         reordered = pristine[:middle] + pristine[end:]
@@ -148,7 +148,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
             r'<h2 id="(app-[^"]+)"',
             re.search(r'aria-label="25 regular Android applications">(.*?)</section>', reordered, re.S)[1],
         )
-        self.assertEqual(ids2[0], 'app-pulseeq')
+        self.assertEqual(ids2[0], 'app-kurippu')
         with self.assertRaises(ValueError):
             localization.verify_newest_first(reordered, ids2)
 

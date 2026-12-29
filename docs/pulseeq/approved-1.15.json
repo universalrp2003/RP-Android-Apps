@@ -8,5 +8,12 @@
   "artifact_digest": "sha256:3fe1081f07bb1aedbeb10ef0e5defbaf814d0b97d391ba98082ce13d5b53c601",
   "apk_sha256": "8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70",
   "bytes": 1449946,
-  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "release_id": 503069270,
+  "asset_id": 967670684,
+  "checksum_asset_id": 967670683,
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.15/PulseEQ-v1.15.apk",
+  "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.15",
+  "published_at": "2026-12-29T21:45:25Z",
+  "publisher_run": 52620444905
 }

@@ -719,7 +719,7 @@ def verify_about_links() -> None:
             'tagPrefix = "sms-guard"', 'version = "1.1.26"',
             'tagPrefix = "live-guard"', 'publishedVersion = "3.22"',
             'tagPrefix = "ramesh-radio"', 'version = "1.35"',
-            'tagPrefix = "pulseeq"', 'version = "1.15"', 'publishedVersion = "1.14"',
+            'tagPrefix = "pulseeq"', 'version = "1.15"', 'publishedVersion = "1.15"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
             'tagPrefix = "oor-arivippu"', 'version = "1.1.26"',
             'tagPrefix = "secret-message"', 'version = "1.3.1"',

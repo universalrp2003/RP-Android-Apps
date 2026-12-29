@@ -50,14 +50,15 @@ def generate(snapshot, releases):
         # Honest-catalog corrections (owner, 2026-12-29): the frozen bundled snapshot predates
         # these apps' network use, so live feeds must not inherit its offlineOnly flag —
         # Smart File Manager transfers over local Wi-Fi, System App Disabler makes a daily
-        # read-only HTTPS update check, Secret Message / Phone to Phone reach each other
+        # read-only HTTPS update check, PulseEQ checks release metadata daily over
+        # INTERNET, Secret Message / Phone to Phone reach each other
         # over the network (relay or direct Wi-Fi) with a daily update check, TV Guard
         # hosts a local web transfer server on the home network, and RP Voice Engine
         # declares INTERNET and downloads voice data (missing override found by the
         # TV Guard 1.5.13 sweep regeneration, 2026-12-29). Committed
         # site/catalog-v*.json carry the same values; without this override the Pages
         # regeneration silently reverts them to true.
-        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine'):
+        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq'):
             entry['offlineOnly'] = False
         apps.append(entry)
     return dict(snapshot, apps=apps, updated=updated)

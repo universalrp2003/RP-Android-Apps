@@ -1,3 +1,8 @@
+## PulseEQ 1.15
+
+- [PulseEQ-v1.15.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.15/PulseEQ-v1.15.apk): 1,449,946 bytes; SHA-256 `8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70`; code 16. [Authorization](pulseeq/approved-1.15.json)
+- Published without rebuilding from signed candidate run 52619258371 by publisher run 52620444905, after verify-only run 52620310914. The exact bytes passed the publisher's run, artifact, receipt, signer and badging assertions, plus CI unit tests and the 1.14 to 1.15 permission-delta check in the candidate lane. No phone or TV install of this exact build is recorded.
+
 ## Kurippu 1.5
 
 - [Kurippu-v1.5.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.5/Kurippu-v1.5.apk): 1,206,530 bytes; SHA-256 `67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c`; code 12. [Authorization](kurippu/approved-1.5.json)
