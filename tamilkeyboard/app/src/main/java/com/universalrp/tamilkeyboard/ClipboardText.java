@@ -21,8 +21,21 @@ public final class ClipboardText {
     /** The system clipboard holds nothing usable: empty, null, or a non-text clip. */
     public static final String NOTHING = "📋 none";
 
+    /** Shown instead of the plaintext when the system clip is marked sensitive (Android 13+). */
+    public static final String SENSITIVE = "📋 ••••";
+
     /** How much of a long clip is shown on the key. The full text is still what gets pasted. */
     public static final int LABEL_CHARS = 18;
+
+    /**
+     * The key label for a clip, or {@link #NOTHING} when there is nothing to paste. A sensitive
+     * clip shows only the mask: the preview never reveals it, but tap-to-paste still works.
+     */
+    public static String pasteLabel(String clip, boolean sensitive) {
+        if (clip == null || clip.isEmpty()) return NOTHING;
+        if (sensitive) return SENSITIVE;
+        return pasteLabel(clip);
+    }
 
     /** The key label for a clip, or {@link #NOTHING} when there is nothing to paste. */
     public static String pasteLabel(String clip) {

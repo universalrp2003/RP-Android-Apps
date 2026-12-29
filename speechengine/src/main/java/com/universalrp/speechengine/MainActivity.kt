@@ -17,8 +17,6 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
-    private var engine: OfflineRecognizer? = null // worker thread only
-    private var loaded = "-"
     @Volatile private var session = 0
     @Volatile private var stop = false
     private lateinit var status: TextView
@@ -47,7 +45,7 @@ class MainActivity : Activity() {
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(audio.size*2).build()
             player=track
-            val pcm=ShortArray(audio.size){(audio[it]*32768).toInt().toShort()}
+            val pcm=ShortArray(audio.size){(audio[it]*32767f).toInt().coerceIn(-32768,32767).toShort()}
             check(track.write(pcm,0,pcm.size)==pcm.size)
             track.play()
         } catch(e:RuntimeException){player?.release();player=null;status.text="Playback unavailable"}
@@ -100,7 +98,7 @@ class MainActivity : Activity() {
             text=value; isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(teal)
             minHeight=dp(54);setOnClickListener { click() };body.addView(this)
         }
-        label("RP IDEAS    /    OFFLINE   •   0.9",13).setTextColor(teal)
+        label("RP IDEAS    /    OFFLINE   •   ${runCatching { packageManager.getPackageInfo(packageName,0).versionName }.getOrNull() ?: "—"}",13).setTextColor(teal)
         label("Speech Recognition",28)
         val nav=LinearLayout(this);root.addView(nav)
         val sections=List(4){ index -> LinearLayout(this).apply {
@@ -238,7 +236,7 @@ class MainActivity : Activity() {
         for(i in 0 until language.childCount)language.getChildAt(i).isEnabled=true
     }
     override fun onPause(){ if(busy)reset("Stopped • audio discarded");clearClip();super.onPause() }
-    override fun onDestroy(){worker.execute { engine?.release();engine=null };worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){worker.shutdown();super.onDestroy()}
 
     private fun record(replay:FloatArray?=null, overrideLimit:Int?=null){
         if(replay==null)clearClip() else {player?.release();player=null}
@@ -268,27 +266,15 @@ class MainActivity : Activity() {
                 require(audio.any { abs(it)>0.002f }){"No microphone signal • check Android microphone access"}
                 ui { action.isEnabled=false;level.progress=0;status.text="Transcribing on this phone…" }
                 val start=SystemClock.elapsedRealtime()
-                if(engine==null || loaded!=key){
-                    engine?.release();engine=null
-                    val model=if(size=="indic") OfflineModelConfig(
-                        nemo=OfflineNemoEncDecCtcModelConfig(model="indic/indicconformer-ta-int8-matmul.onnx"),
-                        tokens="indic/indicconformer-ta-tokens.txt",numThreads=3
-                    ) else OfflineModelConfig(whisper=OfflineWhisperModelConfig(
-                        encoder="whisper/$size-encoder.int8.onnx",decoder="whisper/$size-decoder.int8.onnx",language=lang),
-                        tokens="whisper/$size-tokens.txt",modelType="whisper",numThreads=3)
-                    engine=OfflineRecognizer(assets,OfflineRecognizerConfig(modelConfig=model));loaded=key
-                }
                 if(session!=id)return@execute
-                val recognizer=checkNotNull(engine)
-                val ready=SystemClock.elapsedRealtime()
-                val stream=recognizer.createStream()
-                val result=try {
+                // Shared process-wide cache: never a second model copy beside InlineService's.
+                val decoded=RecognizerCache.decode(assets,lang,audio){ stream ->
                     if(size!="indic")stream.setOption("max_tokens_per_second",limit.toString())
-                    stream.acceptWaveform(audio,16000);recognizer.decode(stream);recognizer.getResult(stream)
-                } finally { stream.release() }
-                val elapsed=SystemClock.elapsedRealtime()-ready
+                }
+                val ready=start+decoded.loadMs
+                val elapsed=decoded.decodeMs
                 ui {
-                    val raw=result.text.trim()
+                    val raw=decoded.text
                     val words=if(useLatin) MixedText.format(raw) else raw
                     val text=if(addPeriod && words.isNotBlank() && words.last() !in ".!?…") "$words." else words
                     val loop=Review.suspicious(raw)
@@ -305,7 +291,7 @@ class MainActivity : Activity() {
                     }
                     val peak=audio.maxOf { abs(it) }
                     val signal=when { peak>=0.999f -> "Peak near clipping"; peak<0.03f -> "Low signal"; else -> "Signal OK" }
-                    stats.text="$signal • $size • Audio ${audio.size/16} ms • Load ${ready-start} ms • Decode $elapsed ms • ${result.lang}"
+                    stats.text="$signal • $size • Audio ${audio.size/16} ms • Load ${ready-start} ms • Decode $elapsed ms • ${decoded.lang}"
                     reset(if(loop) "Repeated output • retry in Lab" else if(replay!=null) "Compared • see Lab" else if(text.isBlank())"No words detected" else "Done • review and edit below")
                 }
             } catch(e:Exception){ui {

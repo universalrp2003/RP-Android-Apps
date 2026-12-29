@@ -22,4 +22,30 @@ class VoiceTest {
  }
  @Test fun bilingual(){assertEquals(listOf(true,false,true),segments("வணக்கம் Amy தமிழ்",false,true).map{it.first});assertEquals("டாப்போ Tapology",pronounce("Tapo Tapology","Tapo=டாப்போ"))}
  @Test fun format(){assertArrayEquals(byteArrayOf(-1,127,0,0),pcm(floatArrayOf(1f,0f),22050,1f))}
+ @Test fun pcmEdgeCases(){
+    assertEquals(0,pcm(FloatArray(0),22050,1f).size)
+    assertEquals(0,pcm(floatArrayOf(0.5f),0,1f).size)
+    assertEquals(0,pcm(floatArrayOf(0.5f),-16000,1f).size)
+    // High pitch shortens the output; the first sample is still the first input sample.
+    val high=pcm(floatArrayOf(0.5f,0.5f),22050,1.4f)
+    assertEquals(2,high.size)
+    assertEquals(16384,high[0].toInt() and 0xFF or ((high[1].toInt() and 0xFF) shl 8))
+    // Pitch is coerced to the supported band instead of producing garbage lengths.
+    assertEquals(high.size,pcm(floatArrayOf(0.5f,0.5f),22050,2f).size)
+    // Out-of-range samples clamp instead of wrapping the 16-bit output.
+    assertArrayEquals(byteArrayOf(-1,127,1,-128),pcm(floatArrayOf(2f,-2f),22050,1f))
+ }
+ @Test fun mixedClockAndRupee(){
+    val combined=spokenWithEnglishClock("Meeting at 21:05, fee \u20B9500",false)
+    assertTrue(combined,combined.contains("9 oh 5 PM"))
+    assertTrue(combined,combined.contains("ஐந்நூறு"))
+    assertTrue(combined,combined.contains("ரூபாய்"))
+    assertFalse(combined,combined.contains("\u20B9"))
+    assertFalse(combined,combined.contains("500"))
+    assertFalse(combined,combined.contains("\uE000"))
+    val two=spokenWithEnglishClock("9:00 to 17:30 costs \u20B9100 only",false)
+    assertTrue(two,two.contains("9 AM"))
+    assertTrue(two,two.contains("5 30 PM"))
+    assertTrue(two,two.contains("நூறு"))
+ }
 }

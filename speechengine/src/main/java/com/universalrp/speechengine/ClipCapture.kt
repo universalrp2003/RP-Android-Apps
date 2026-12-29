@@ -45,7 +45,12 @@ internal fun Context.captureClip(
     val pcm=AudioFormat.ENCODING_PCM_16BIT
     val min=AudioRecord.getMinBufferSize(16000,mono,pcm)
     check(min>0){"16 kHz microphone unavailable"}
-    val recorder=AudioRecord(MediaRecorder.AudioSource.MIC,16000,mono,pcm,maxOf(min,8192))
+    // VOICE_RECOGNITION enables platform noise/echo handling where available; fall back to MIC.
+    var recorder=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,mono,pcm,maxOf(min,8192))
+    if(recorder.state!=AudioRecord.STATE_INITIALIZED){
+        recorder.release()
+        recorder=AudioRecord(MediaRecorder.AudioSource.MIC,16000,mono,pcm,maxOf(min,8192))
+    }
     try {
         check(recorder.state==AudioRecord.STATE_INITIALIZED){"Microphone not ready"}
         recorder.startRecording()

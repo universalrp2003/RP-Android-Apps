@@ -18,7 +18,7 @@ final class TamilLayout {
     static Syllable lastSyllable(String before) {
         if (before == null) return null;
         Syllable best = null;
-        String[][] bases = {CONSONANTS[0], CONSONANTS[1], CONSONANTS[2], CONSONANTS[3], {"ஶ"}};
+        String[][] bases = {CONSONANTS[0], CONSONANTS[1], CONSONANTS[2], CONSONANTS[3]};
         for (String[] row : bases) for (String base : row) {
             for (String sign : new String[]{"", "்", "ா", "ி", "ீ", "ு", "ூ", "ெ", "ே", "ை", "ொ", "ோ", "ௌ", "ொ", "ோ", "ௌ"}) {
                 String form = base + sign;

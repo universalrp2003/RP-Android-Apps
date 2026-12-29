@@ -52,11 +52,12 @@ class DataCheck:Activity(){
 
 // Each utterance uses one output format even when neighbouring voices have different native rates.
 fun pcm(samples:FloatArray,hz:Int,pitch:Float):ByteArray {
+    if(samples.isEmpty() || hz<=0) return ByteArray(0)
     val step=hz*variablePitch(pitch)/22050.0
     val bytes=ByteArray(2*(samples.size/step).toInt())
     for(i in 0 until bytes.size/2){
-        val pos=i*step;val k=pos.toInt();val next=minOf(k+1,samples.lastIndex)
-        val value=((samples[k]+(samples[next]-samples[k])*(pos-k)).coerceIn(-1.0,1.0)*32767).roundToInt()
+        val pos=i*step;val k=pos.toInt().coerceIn(0,samples.lastIndex);val next=minOf(k+1,samples.lastIndex)
+        val value=((samples[k]+(samples[next]-samples[k])*(pos-k).coerceIn(0.0,1.0)).coerceIn(-1.0,1.0)*32767).roundToInt()
         bytes[2*i]=value.toByte();bytes[2*i+1]=(value shr 8).toByte()
     }
     return bytes
@@ -104,8 +105,16 @@ class Engine:TextToSpeechService(){
     override fun onGetVoices()=available().map { Voice(it.id,Locale.forLanguageTag(it.localeTag),Voice.QUALITY_NORMAL,Voice.LATENCY_NORMAL,false,emptySet()) }.toMutableList()
     override fun onGetDefaultVoiceNameFor(lang:String?,country:String?,variant:String?)=tamilCode(lang)?.let{preferred(it)?.id}
     override fun onIsValidVoiceName(voiceName:String?)=if(available().any{it.id==voiceName})T.SUCCESS else T.ERROR
-    override fun onLoadVoice(voiceName:String?)=onIsValidVoiceName(voiceName)
+    override fun onLoadVoice(voiceName:String?)=onIsValidVoiceName(voiceName).also{
+        if(it==T.SUCCESS) available().firstOrNull{pack->pack.id==voiceName}?.let{pack->current=pack.ta}
+    }
     override fun onStop(){stopped=true}
+    override fun onTrimMemory(level:Int){
+        super.onTrimMemory(level)
+        if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
+            synchronized(this){ models.values.forEach{it.second.release()};models.clear();previews.clear() }
+        }
+    }
     @Synchronized override fun onDestroy(){models.values.forEach{it.second.release()};models.clear();super.onDestroy()}
     @Synchronized override fun onSynthesizeText(request:SynthesisRequest,callback:SynthesisCallback){
         stopped=false
@@ -116,13 +125,18 @@ class Engine:TextToSpeechService(){
             val auto=settings.getBoolean("auto",true)
             val tamilNumbers=useTamilNumbers(original,selected.ta,auto,settings.getBoolean("numbers",true)) && preferred(true)!=null
             val englishTime=settings.getInt("clock",0)==2 && preferred(false)!=null && englishClock(original)!=original
-            val text=if(englishTime)englishClock(original) else if(tamilNumbers)spokenTamil(original,settings.getBoolean("casual",false)) else original
+            val text=when{
+                englishTime && tamilNumbers->spokenWithEnglishClock(original,settings.getBoolean("casual",false))
+                englishTime->englishClock(original)
+                tamilNumbers->spokenTamil(original,settings.getBoolean("casual",false))
+                else->original
+            }
             if(callback.start(22050,AudioFormat.ENCODING_PCM_16BIT,1)!=T.SUCCESS)return
             for((ta,chunk) in segments(text,selected.ta || tamilNumbers,auto || englishTime)){
                 if(stopped)return
                 val pack=if(ta==selected.ta)selected else preferred(ta)?:selected
                 val old=models[pack.ta]
-                val engine=if(old?.first==pack.id)old.second else {
+                val engine=if(old?.first==pack.id && SherpaVoiceManager.isInstalled(this,old.first))old.second else {
                     models.remove(pack.ta)?.second?.release()
                     SherpaOnnxTtsEngine.create(this,pack).also{models[pack.ta]=pack.id to it}
                 }

@@ -2,8 +2,11 @@ package com.universalrp.tamilkeyboard;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Small, deliberately conservative offline suggestions; never learns or persists user text. */
 public final class SuggestionEngine {
@@ -14,8 +17,13 @@ public final class SuggestionEngine {
         }
     }
     private final List<String> english, tamil;
+    // Hash copies for O(1) exact-match lookups on the IME thread; the frequency-ordered
+    // lists above stay for prefix scans and one-edit spelling offers.
+    private final Set<String> englishSet, tamilSet;
     public SuggestionEngine(List<String> english, List<String> tamil) {
         this.english = english; this.tamil = tamil;
+        this.englishSet = english == null ? Collections.<String>emptySet() : new HashSet<>(english);
+        this.tamilSet = tamil == null ? Collections.<String>emptySet() : new HashSet<>(tamil);
     }
     static boolean isWord(int cp) {
         int t = Character.getType(cp);
@@ -41,7 +49,7 @@ public final class SuggestionEngine {
     /** Exact offline dictionary match, never a guessed completion or spelling correction. */
     boolean isCompleteWord(String word, boolean ta) {
         if (word == null || word.isEmpty() || word.codePointCount(0, word.length()) > 32) return false;
-        return (ta ? tamil : english).contains(normalized(word));
+        return (ta ? tamilSet : englishSet).contains(normalized(word));
     }
     // True for a single insert/delete/replace or adjacent transposition, measured in code points.
     static boolean oneEdit(String a, String b) {
@@ -87,7 +95,7 @@ public final class SuggestionEngine {
                 if (out.size() == 3) return out;
             }
         }
-        if (key.codePointCount(0, key.length()) >= 3 && !dictionary.contains(key)) {
+        if (key.codePointCount(0, key.length()) >= 3 && !(ta ? tamilSet : englishSet).contains(key)) {
             for (String candidate : dictionary) {
                 if (oneEdit(key, candidate)) {
                     String display = ta ? candidate : caseMatch(candidate, word);

@@ -66,7 +66,27 @@ fun useTamilNumbers(text:String, tamilVoice:Boolean, auto:Boolean, enabled:Boole
     return numericOnly || tamilVoice || (auto && text.any { it.code in 0xb80..0xbff })
 }
 
-fun englishClock(text:String)=Regex("""(?i)(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*(AM|PM))?(?![\d:])""").replace(text){m->
+private val clockPattern=Regex("""(?i)(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*(AM|PM))?(?![\d:])""")
+
+/**
+ * English clock first, then Tamil numbers for everything else. The spoken English clock
+ * phrase is placeholder-protected so spokenTamil never re-converts its digits
+ * ("9 oh 5 PM" must not become Tamil words).
+ */
+fun spokenWithEnglishClock(text:String, casual:Boolean=false):String {
+    val spoken=mutableListOf<String>()
+    val marker="\uE000CLOCK\uE001"
+    val marked=clockPattern.replace(text){ m ->
+        spoken += englishClock(m.value)
+        marker
+    }
+    if(spoken.isEmpty()) return spokenTamil(text,casual)
+    val converted=spokenTamil(marked,casual)
+    var index=0
+    return Regex(Regex.escape(marker)).replace(converted){ spoken[index++] }
+}
+
+fun englishClock(text:String)=clockPattern.replace(text){m->
     val (h,min,sec,ap)=m.destructured
     val hour=h.toInt()
     if(ap.isNotEmpty() && hour !in 1..12)return@replace m.value

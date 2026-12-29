@@ -36,6 +36,18 @@ public class SuggestionEngineTest {
         assertEquals("தமிழ் ", engine.suggest("தமிழ் தமிழ் ", true).get(0).replacement);
         assertTrue(engine.suggest("one two ", false).isEmpty());
     }
+    @Test public void exactMatchUsesSetLookupWithDuplicateEntries() {
+        // Duplicate dictionary entries must not change exact-match behaviour (set-backed).
+        SuggestionEngine dup = new SuggestionEngine(
+            Arrays.asList("hello", "hello", "world"), Arrays.asList("தமிழ்", "தமிழ்"));
+        assertTrue(dup.isCompleteWord("hello", false));
+        assertTrue(dup.isCompleteWord("HELLO", false));
+        assertTrue(dup.isCompleteWord("தமிழ்", true));
+        assertFalse(dup.isCompleteWord("hell", false));
+        assertFalse(dup.isCompleteWord("hello", true));
+        // A known word gets completions only; the one-edit path stays closed for it.
+        assertTrue(dup.suggest("hell", false).stream().anyMatch(s -> s.replacement.equals("hello")));
+    }
     @Test public void noSuggestionsOnBlankOrVeryLongWord() {
         assertTrue(engine.suggest("", false).isEmpty());
         assertTrue(engine.suggest("a".repeat(33), false).isEmpty());

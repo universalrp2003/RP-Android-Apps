@@ -13,6 +13,18 @@ public class ClipboardTextTest {
         assertTrue(ClipboardText.isPasteable("Rp"));
     }
 
+    @Test public void aSensitiveClipIsMaskedOnTheKeyButStillPasteable() {
+        assertEquals(ClipboardText.SENSITIVE, ClipboardText.pasteLabel("secret otp 482913", true));
+        assertEquals("📋 ••••", ClipboardText.SENSITIVE);
+        // Not sensitive: the usual one-line preview.
+        assertTrue(ClipboardText.pasteLabel("hello", false).startsWith("📋 h"));
+        // Nothing to paste stays nothing, sensitive or not.
+        assertEquals(ClipboardText.NOTHING, ClipboardText.pasteLabel(null, true));
+        assertEquals(ClipboardText.NOTHING, ClipboardText.pasteLabel("", true));
+        // Masking is display-only: the text itself is still pasteable.
+        assertTrue(ClipboardText.isPasteable("482913"));
+    }
+
     @Test public void aLongClipIsShortenedOnTheKeyButPastedInFull() {
         String longClip = "0123456789abcdefghijklmnopqrstuvwxyz";
         String label = ClipboardText.pasteLabel(longClip);

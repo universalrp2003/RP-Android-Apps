@@ -1,5 +1,6 @@
 package com.universalrp.speechengine
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.*
@@ -15,28 +16,9 @@ class InlineService : android.app.Service() {
     // the serialized worker owns all native access including expiry and release.
     private companion object {
         val worker = Executors.newSingleThreadScheduledExecutor()
-        // Serializes every recognizer decode (live partials and the final decode) so the
-        // shared engine is never used concurrently; partials are best-effort snapshots.
+        // Serializes live partial snapshots; the final decode runs on the same serialized
+        // worker below. The recognizer itself lives in the shared RecognizerCache.
         val partialWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "RpSpeechPartial") }
-        val engineLock = Any()
-        var engine: OfflineRecognizer? = null
-        var language: String? = null
-        var expiry: java.util.concurrent.ScheduledFuture<*>? = null
-
-        fun releaseModel() {
-            synchronized(engineLock) {
-                expiry?.cancel(false)
-                expiry = null
-                engine?.release()
-                engine = null
-                language = null
-            }
-        }
-
-        fun scheduleExpiry() {
-            expiry?.cancel(false)
-            expiry = worker.schedule({ releaseModel() }, 120, java.util.concurrent.TimeUnit.SECONDS)
-        }
     }
     @Volatile private var session=0
     @Volatile private var stop=false
@@ -59,40 +41,15 @@ class InlineService : android.app.Service() {
 
     override fun onTrimMemory(level:Int) {
         super.onTrimMemory(level)
-        worker.execute { releaseModel() }
-    }
-
-    // Caller must hold engineLock. Loads (or reloads) the offline model for lang.
-    private fun ensureEngineLocked(lang:String) {
-        val size=if(lang=="ta") "indic" else "tiny"
-        if(engine == null || language != lang) {
-            releaseModel()
-            val model=if(size=="indic") OfflineModelConfig(
-                nemo=OfflineNemoEncDecCtcModelConfig(model="indic/indicconformer-ta-int8-matmul.onnx"),
-                tokens="indic/indicconformer-ta-tokens.txt",numThreads=3
-            ) else OfflineModelConfig(whisper=OfflineWhisperModelConfig(
-                encoder="whisper/$size-encoder.int8.onnx",decoder="whisper/$size-decoder.int8.onnx",language=lang),
-                tokens="whisper/$size-tokens.txt",modelType="whisper",numThreads=3)
-            engine=OfflineRecognizer(applicationContext.assets,OfflineRecognizerConfig(modelConfig=model))
-            language = lang
+        // Only genuine memory pressure unloads the model; minor trim signals keep it warm.
+        if(level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            worker.execute { RecognizerCache.release() }
         }
     }
 
-    // Serialized on engineLock: live partial snapshots and the final decode share one engine.
-    private fun decodeWithEngine(lang:String, audio:FloatArray): String {
-        synchronized(engineLock) {
-            ensureEngineLocked(lang)
-            val recognizer=checkNotNull(engine)
-            val stream=recognizer.createStream()
-            try {
-                stream.acceptWaveform(audio,16000)
-                recognizer.decode(stream)
-                val text=recognizer.getResult(stream).text.trim()
-                scheduleExpiry()
-                return text
-            } finally { stream.release() }
-        }
-    }
+    // Live partial snapshots and the final decode share the one cached engine.
+    private fun decodeWithEngine(lang:String, audio:FloatArray): String =
+        RecognizerCache.decode(applicationContext.assets, lang, audio).text
 
     private fun start(client:Messenger,lang:String) {
         val id=++session
@@ -136,7 +93,7 @@ class InlineService : android.app.Service() {
                                     lastPartial=text
                                     sendPartial(text)
                                 }
-                            } catch(_:Exception){ releaseModel() }
+                            } catch(_:Exception){ RecognizerCache.release() }
                         }
                     })
                 if(id!=session)return@execute
@@ -146,11 +103,16 @@ class InlineService : android.app.Service() {
                 val raw=partialWorker.submit(Callable<String> { decodeWithEngine(lang,audio) }).get().trim()
                 if(raw.isBlank() || Review.suspicious(raw)){send(6,"Please try again");return@execute}
                 val prefs=getSharedPreferences("MainActivity",MODE_PRIVATE)
-                val words=if(lang=="ta" && prefs.getBoolean("latin",false)) MixedText.format(raw) else raw
+                // Taught corrections (same "corrections" store as the Teach tab) apply before
+                // Latin formatting, so keyboard dictation learns the same fixes.
+                val personal=getSharedPreferences("corrections",MODE_PRIVATE).all
+                    .filterValues { it is String }.mapValues { it.value as String }
+                val taught=Review.suggest(raw,personal)
+                val words=if(lang=="ta" && prefs.getBoolean("latin",false)) MixedText.format(taught) else taught
                 send(5,if(lang=="ta" && prefs.getBoolean("period",true) && words.last() !in ".!?…") "$words." else words)
             } catch(_:CallInterrupted){
                 send(6,"Call detected • recording discarded")
-            } catch(_:Exception){releaseModel();send(6,"Voice typing unavailable. Check microphone access.")}
+            } catch(_:Exception){RecognizerCache.release();send(6,"Voice typing unavailable. Check microphone access.")}
         }
     }
 }
