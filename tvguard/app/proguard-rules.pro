@@ -67,3 +67,20 @@
 -keep class com.universalrp.tvguard.web.HubRemote { *; }
 -keep class com.universalrp.tvguard.web.HubShell { *; }
 -keep class com.universalrp.tvguard.web.LocalWebTransferServer { *; }
+
+# Same family, proven for App Disabler 2026-12-22 (runs
+# 51102104785/51104668254) and for TV Guard 2026-12-29 (signed
+# candidate run 52563760068 died on androidx.collection
+# mutableIntObjectMapOf): applymapping rewrites test references
+# to candidate-obfuscated names, but members the app itself does
+# not use shrink away. lifecycle/savedstate ride along because
+# createAndroidComposeRule drives the activity through exactly
+# those trees; the concurrent trees are the ListenableFuture
+# bridge compose-test code resolves. Mirrors the complete proven
+# set in appdisabler/app/proguard-rules.pro - adding one tree per
+# candidate run just burns a run per tree.
+-keep class androidx.collection.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keep class androidx.savedstate.** { *; }
+-keep class com.google.common.util.concurrent.** { *; }
+-keep class androidx.concurrent.** { *; }
