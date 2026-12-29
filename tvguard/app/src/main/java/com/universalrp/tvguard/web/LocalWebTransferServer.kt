@@ -796,6 +796,10 @@ object LocalWebTransferServer {
         var temp: File? = null
         try {
             require(contentLength > 0) { "Content-Length required" }
+            // A low-storage TV box must not be fillable by one upload: hard cap, plus
+            // enough free space afterwards for the temp copy and the published file.
+            require(contentLength <= 512L * 1024 * 1024) { "Upload exceeds the 512 MB limit" }
+            require(getDownloadsDir().usableSpace > contentLength * 2 + 64L * 1024 * 1024) { "Not enough free space for this upload" }
             val limited = ContentLengthInputStream(input, contentLength)
             var filename = queryParams["filename"] ?: queryParams["file"] ?: "upload_${System.currentTimeMillis()}"
             val multipart = contentType.contains("multipart/form-data", ignoreCase = true)

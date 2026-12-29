@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -88,10 +89,11 @@ object NetworkQualityMonitor {
             jitterMs = null
         }
 
-        // Gateway ping (local router)
-        val gatewayPing = measureTcpLatency("192.168.1.1", 80, 1000)
-            ?: measureTcpLatency("192.168.0.1", 80, 1000)
-            ?: measureTcpLatency("192.168.10.1", 80, 1000)
+        // Gateway ping: the active network's real IPv4 default gateway (routers are not
+        // always at 192.168.1.1); that address is only the last-resort fallback.
+        val gateway = cm?.getLinkProperties(activeNetwork)?.routes
+            ?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
+        val gatewayPing = measureTcpLatency(gateway ?: "192.168.1.1", 80, 1000)
 
         val quality = when {
             !isConnected -> "Offline"

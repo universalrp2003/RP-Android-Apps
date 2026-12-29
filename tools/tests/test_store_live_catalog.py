@@ -24,7 +24,7 @@ class CatalogGenerationTest(unittest.TestCase):
         # Honest-catalog corrections in generate(): these two apps use the network, so live
         # feeds must not inherit the frozen snapshot's offlineOnly flag (see build_store_catalog).
         for app in expected['apps']:
-            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone'):
+            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard'):
                 app['offlineOnly'] = False
         self.assertEqual(expected, module.generate(self.snapshot, self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):
@@ -360,6 +360,9 @@ class GalleryCatalogTest(unittest.TestCase):
         receipt = json.loads((ROOT/"docs/tvguard-v1.5.12-publication-receipt.json").read_text())
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],
                   url=receipt["url"], releaseUrl=receipt["release_url"])
+        # Honest-catalog correction: live feeds mark TV Guard not-offline-only (local web
+        # transfer server on the home network); the shipped Store fallback keeps its flag.
+        tv["offlineOnly"] = False
         gallery = next(a for a in expected if a["id"] == "smartgallery")
         authorization = json.loads((ROOT / "docs/smart-gallery-v0.12-publication-authorization.json").read_text())
         self.assertEqual(gallery["version"], "0.10")  # shipped Store fallback remains immutable
