@@ -341,11 +341,11 @@ class GalleryCatalogTest(unittest.TestCase):
         pin = json.loads((ROOT/"docs/tamilan-keyboard-1.21-publication-receipt.json").read_text())
         keyboard.update(version=pin["version"], size=pin["bytes"], url=pin["url"], sha256=pin["apk_sha256"], releaseUrl=pin["release_url"])
         sms = next(a for a in expected if a["id"] == "smsguard")
-        receipt = json.loads((ROOT/"docs/sms-guard-1.1.27-publication-receipt.json").read_text())
+        receipt = json.loads((ROOT/"docs/sms-guard-1.1.28-publication-receipt.json").read_text())
         self.assertEqual(sms["version"], "1.1.26")  # shipped Store fallback remains immutable
-        sms.update(version="1.1.27", size=receipt["bytes"], sha256=receipt["sha256"],
-                   url=sms["url"].replace("1.1.26", "1.1.27"),
-                   releaseUrl=sms["releaseUrl"].replace("1.1.26", "1.1.27"))
+        sms.update(version="1.1.28", size=receipt["bytes"], sha256=receipt["sha256"],
+                   url=sms["url"].replace("1.1.26", "1.1.28"),
+                   releaseUrl=sms["releaseUrl"].replace("1.1.26", "1.1.28"))
         radio = next(a for a in expected if a["id"] == "radio")
         receipt = json.loads((ROOT/"docs/ramesh-radio-v1.34-publication-receipt.json").read_text())
         radio.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["sha256"],

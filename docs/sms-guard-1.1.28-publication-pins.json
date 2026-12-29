@@ -1,0 +1,16 @@
+{
+  "app": "SMS Guard",
+  "version": "1.1.28",
+  "version_code": 34,
+  "source_sha": "44536e4af8fdce5ffe2ea7d09b98ed95d1de578b",
+  "candidate_run_id": 52428748373,
+  "artifact_id": 18104854065,
+  "asset": "SMS-Guard-v1.1.28.apk",
+  "bytes": 1901697,
+  "sha256": "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4",
+  "signer_sha256": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "previous_asset_sha256": "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac",
+  "permission_delta": "No permissions added or removed (INTERNET retained for the Link Scanner); android:usesCleartextTraffic=false added in 1.1.28.",
+  "candidate_validation": "Owner phone-tested the signed test build from run 52428748373 and approved publication on 2026-12-29; CI passed unit tests, lint, signing and emulator checks. Published bytes are a separate workflow build (run 52430356134); installed hash not independently measured.",
+  "rebuilt_for_promotion": true
+}
