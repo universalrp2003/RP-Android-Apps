@@ -1,0 +1,38 @@
+{
+  "apk_bytes": 26910366,
+  "apk_name": "RP-Voice-Engine-v0.10.apk",
+  "apk_sha256": "db02ea325ae03916bee0a54a81828189107d87b539a9032b44a0f26c9359e8a3",
+  "artifact_id": 18114387622,
+  "artifact_name": "RP-Voice-Engine-0.10",
+  "artifact_sha256": "861a49a48540bc562b030039a7d1ba449b1042561562bb7d3c1723ecb4896fd2",
+  "authorization": "Owner instructed fixing RP Voice Engine and publishing 0.10 everywhere on 2026-12-29; no physical-device test of this candidate was made.",
+  "bundle": [
+    "RP-Voice-Engine-v0.10.apk",
+    "RP-Voice-Engine-v0.10.apk.sha256",
+    "permissions.txt",
+    "badging.txt"
+  ],
+  "candidate_job": 162251776709,
+  "candidate_run": 52445181565,
+  "device_summary": "No physical-device test of the 0.10 candidate was made before publication. The owner instructed publication everywhere on 2026-12-29 after CI verified the same-source build (unit tests, lint and release signing in the candidate run); the installed file hash was not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-voice-engine-v0.10.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.voiceengine",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical-device test of this exact RP Voice Engine 0.10 candidate was made. The owner instructed publication everywhere on 2026-12-29. Verification was by CI only (unit tests, lint where configured, release signing, and emulator exercise where the candidate workflow provides it); the installed file hash was not independently measured. Not reported either way: on-device behaviour of the new fixes.",
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "run": 52445181565,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "b1e58780b9715ab0f4e08dfcdaf202b70f37f3e0",
+  "steps": [
+    "Check and sign voice engine only"
+  ],
+  "tag": "rp-voice-engine-v0.10",
+  "title": "RP Voice Engine 0.10",
+  "version": "0.10",
+  "version_code": 10,
+  "workflow": ".github/workflows/voiceengine-candidate.yml"
+}
