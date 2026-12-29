@@ -33,6 +33,11 @@
 
 - [Smart-Gallery-v0.11.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.11/Smart-Gallery-v0.11.apk): 8,815,115 bytes; SHA-256 `c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce`; code 11. Published 2026-12-24T05:06:01Z (release 495648520, asset 932464263) by run 51514584710 (dispatch on `main` at `1644724b`), after verify-only run 51514513581. Exact candidate bytes from run 51511075341 (artifact 17737004678, source `1229e21497a60e635d70b899097e5faf7129c141`), published without rebuilding; the published asset digest matches the candidate. The owner device-tested these exact bytes on one phone on 24 December 2026 (Play Protect passed; Settings shows 0.11 after the hardcoded-version fix; scroll retention fixed after the first candidate's device test). Authorization record: `docs/smart-gallery-v0.11-publication-authorization.json`; notes: `releases/smart-gallery-v0.11.md`.
 
+## Ramesh Radio 1.35
+
+- [Ramesh-Radio-v1.35.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.35/Ramesh-Radio-v1.35.apk): 2,774,741 bytes; SHA-256 `f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4`; code 35. [Receipt](ramesh-radio-v1.35-publication-receipt.json)
+- Published without rebuilding from signed candidate run 52581734839 by promotion run 52584614400. No physical-phone test of this exact build is recorded.
+
 ## Ramesh Radio 1.34
 
 - [Ramesh-Radio-v1.34.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.34/Ramesh-Radio-v1.34.apk): 15,248,932 bytes; SHA-256 `1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774`; code 34. [Receipt](ramesh-radio-v1.34-publication-receipt.json)
