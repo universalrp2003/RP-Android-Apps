@@ -1,0 +1,47 @@
+{
+  "apk_bytes": 26910366,
+  "apk_name": "RP-Voice-Engine-v0.11.apk",
+  "apk_sha256": "8967ccc19c483af5ecc05ff07ec68966ef1b5158fb9eee0beb20013f1f4a3259",
+  "artifact_id": 18118013130,
+  "artifact_name": "RP-Voice-Engine-0.11",
+  "artifact_sha256": "324ac20c68a8261e63ef414c9619253060908d1e15564752c97afbcca1b6aea0",
+  "asset_id": 963250488,
+  "authorization": "Owner instructed verifying and updating every About page and publishing RP Voice Engine 0.11 on 2026-12-29; no physical-device test of this candidate was made.",
+  "bundle": [
+    "RP-Voice-Engine-v0.11.apk",
+    "RP-Voice-Engine-v0.11.apk.sha256",
+    "permissions.txt",
+    "badging.txt"
+  ],
+  "bytes": 26910366,
+  "candidate_job": 162283838773,
+  "candidate_run": 52459234338,
+  "device_summary": "No physical-device test of the 0.11 candidate was made before publication. The owner instructed verifying and updating every About page on 2026-12-29 after CI verified the same-source build (unit tests, lint and release signing in the candidate run); the installed file hash was not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-voice-engine-v0.11.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.voiceengine",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical-device test of this exact RP Voice Engine 0.11 candidate was made. The owner instructed verifying and updating every About page on 2026-12-29. Verification was by CI only (unit tests, lint, release signing, and emulator exercise where the candidate workflow provides it); the installed file hash was not independently measured. Not reported either way: on-device behaviour of the About-screen changes.",
+  "physical_phone_tested": false,
+  "published_at": "2026-12-29T06:20:55Z",
+  "publisher_run": 52463470289,
+  "rebuilt": false,
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "release_id": 501956220,
+  "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.11",
+  "run": 52459234338,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "8cec84e4fdf4668fe2e00b7a3cf2acfd828d2786",
+  "steps": [
+    "Check and sign voice engine only"
+  ],
+  "tag": "rp-voice-engine-v0.11",
+  "title": "RP Voice Engine 0.11",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.11/RP-Voice-Engine-v0.11.apk",
+  "version": "0.11",
+  "version_code": 11,
+  "workflow": ".github/workflows/voiceengine-candidate.yml"
+}

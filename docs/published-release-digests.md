@@ -910,6 +910,18 @@ SMS Guard 1.1.18 / code 24 (`SMS-Guard-v1.1.18.apk`) was published by [run 45380
 
 `RP-Voice-Engine-v0.10.apk` · 26,910,366 bytes · SHA-256 `db02ea325ae03916bee0a54a81828189107d87b539a9032b44a0f26c9359e8a3` · [verified publication](rp-voice-engine-v0.10-publication-receipt.json) · exact candidate (run 52445181565, artifact 18114387622) promoted by [run 52450962513](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52450962513); no physical-device test of this build — the owner instructed publication everywhere on 2026-12-29.
 
+## Tamilan Keyboard 1.23 · 29 December 2026
+
+`Tamilan-Keyboard-v1.23.apk` · 927,578 bytes · SHA-256 `e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535` · [verified publication](tamilan-keyboard-1.23-publication-receipt.json) · exact candidate (run 52459231078 attempt 2, artifact 18119047858) promoted by [run 52463466712](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52463466712); no physical-device test of this build — the owner instructed verifying and updating every About page on 2026-12-29. This release adds the 8 missing website apps to the About page and removes 2 dead links.
+
+## RP Smart Announcer 0.15 · 29 December 2026
+
+`RP-Smart-Announcer-v0.15.apk` · 1,921,868 bytes · SHA-256 `9fc81bba7f0bae9e7ddaaae8a87592b1d828ea5970fe4d5ece0a7a1c25e2a123` · [verified publication](rp-smart-announcer-0.15-publication-receipt.json) · exact candidate (run 52459237457, artifact 18117894773) promoted by [run 52463473828](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52463473828); no physical-device test of this build — the owner instructed verifying and updating every About page on 2026-12-29. About and home header now show the installed version instead of a hardcoded older number.
+
+## RP Voice Engine 0.11 · 29 December 2026
+
+`RP-Voice-Engine-v0.11.apk` · 26,910,366 bytes · SHA-256 `8967ccc19c483af5ecc05ff07ec68966ef1b5158fb9eee0beb20013f1f4a3259` · [verified publication](rp-voice-engine-v0.11-publication-receipt.json) · exact candidate (run 52459234338, artifact 18118013130) promoted by [run 52463470289](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52463470289); no physical-device test of this build — the owner instructed verifying and updating every About page on 2026-12-29. About title now shows the installed version instead of a hardcoded older number.
+
 SMS Guard 1.1.27 / code 33 was published from the exact candidate artifact without rebuilding ([promotion run 50498284732](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/50498284732)). GitHub reports 12,788,209 bytes and SHA-256 `07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac`. The owner reports the offered candidate works; the installed APK hash was not independently measured.
 
 ### RP Voice Engine 0.9 (20 December 2026)

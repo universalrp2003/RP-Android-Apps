@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
-- [RP Voice Engine 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.10) · 2026-12-29
-- [RP Speech Recognition Engine 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.11) · 2026-12-29
-- [Tamilan Keyboard 1.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.22) · 2026-12-29
+- [RP Voice Engine 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.11) · 2026-12-29
+- [RP Smart Announcer 0.15](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.15) · 2026-12-29
+- [Tamilan Keyboard 1.23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.23) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -32,8 +32,8 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 Type Tamil or English. For voice typing, install the speech engine below.<br>தமிழிலும் ஆங்கிலத்திலும் தட்டச்சு செய்யலாம். குரல் தட்டச்சுக்கு அடுத்த செயலியையும் நிறுவவும்.
 
-**[Download APK · 1.22](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.22/Tamilan-Keyboard-v1.22.apk)** · 0.9 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.22) · [Source](tamilkeyboard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tamilan-keyboard-guide.html)
+**[Download APK · 1.23](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.23/Tamilan-Keyboard-v1.23.apk)** · 0.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.23) · [Source](tamilkeyboard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tamilan-keyboard-guide.html)
 
 ### RP Speech Recognition Engine (குரல் தட்டச்சு)
 
@@ -46,15 +46,15 @@ Turn speech into text offline. Choose Tamil or English and allow microphone acce
 
 Read text aloud offline. This is the text-to-speech engine, not the dictation app.<br>எழுத்துகளைக் குரலில் கேட்கலாம்.
 
-**[Download APK · 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.10/RP-Voice-Engine-v0.10.apk)** · 26.9 MB · Android 8.0+ · ARM64<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.10) · [Source](voiceengine/)
+**[Download APK · 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.11/RP-Voice-Engine-v0.11.apk)** · 26.9 MB · Android 8.0+ · ARM64<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.11) · [Source](voiceengine/)
 
 ### RP Smart Announcer (அறிவிப்பான்)
 
 Hear spoken alerts without looking at the screen.<br>அறிவிப்புகளைக் குரலில் கேட்கலாம்.
 
-**[Download APK · 0.14](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.14/RP-Smart-Announcer-v0.14.apk)** · 1.9 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-announcer) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.14) · [Source](announcer/)
+**[Download APK · 0.15](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.15/RP-Smart-Announcer-v0.15.apk)** · 1.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-announcer) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.15) · [Source](announcer/)
 
 ### Vasanthi AI (என்னைச் சுற்றி)
 
