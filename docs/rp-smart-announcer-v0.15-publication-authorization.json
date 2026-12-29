@@ -1,0 +1,38 @@
+{
+  "apk_bytes": 1921868,
+  "apk_name": "RP-Smart-Announcer-v0.15.apk",
+  "apk_sha256": "9fc81bba7f0bae9e7ddaaae8a87592b1d828ea5970fe4d5ece0a7a1c25e2a123",
+  "artifact_id": 18117894773,
+  "artifact_name": "RP-Smart-Announcer-0.15",
+  "artifact_sha256": "d8a3fb97fbd834c9f6df366dc7b2b145feab33218ad476b9166fcff119f7ee63",
+  "authorization": "Owner instructed verifying and updating every About page and publishing RP Smart Announcer 0.15 on 2026-12-29; no physical-device test of this candidate was made.",
+  "bundle": [
+    "RP-Smart-Announcer-v0.15.apk",
+    "RP-Smart-Announcer-v0.15.apk.sha256",
+    "permissions.txt"
+  ],
+  "candidate_job": 162283849409,
+  "candidate_run": 52459237457,
+  "device_summary": "No physical-device test of the 0.15 candidate was made before publication. The owner instructed verifying and updating every About page on 2026-12-29 after CI verified the same-source build (unit tests, lint and release signing in the candidate run); the installed file hash was not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-smart-announcer-v0.15.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.announcer",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical-device test of this exact RP Smart Announcer 0.15 candidate was made. The owner instructed verifying and updating every About page on 2026-12-29. Verification was by CI only (unit tests, lint, release signing, and emulator exercise where the candidate workflow provides it); the installed file hash was not independently measured. Not reported either way: on-device behaviour of the About-screen changes.",
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.INTERNET"
+  ],
+  "run": 52459237457,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "8cec84e4fdf4668fe2e00b7a3cf2acfd828d2786",
+  "steps": [
+    "Check and sign announcer only"
+  ],
+  "tag": "rp-smart-announcer-v0.15",
+  "title": "RP Smart Announcer 0.15",
+  "version": "0.15",
+  "version_code": 15,
+  "workflow": ".github/workflows/announcer-candidate.yml"
+}

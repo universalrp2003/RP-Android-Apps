@@ -1,0 +1,35 @@
+{
+  "apk_bytes": 927578,
+  "apk_name": "Tamilan-Keyboard-v1.23.apk",
+  "apk_sha256": "e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535",
+  "artifact_id": 18119047858,
+  "artifact_name": "tamilan-keyboard-1.1-signed-release-candidate",
+  "artifact_sha256": "6998737f3bf76c7b16fbc750ad9eef0c0cddfa21ee0b49caab5401741401a562",
+  "authorization": "docs/tamilan-keyboard-v1.23-publication-authorization.json",
+  "bundle": [
+    "Tamilan-Keyboard-v1.23.apk",
+    "Tamilan-Keyboard-v1.23.apk.sha256",
+    "verification.json"
+  ],
+  "device_summary": "No physical-device test of the 1.23 candidate was made before publication. The owner instructed verifying and updating every About page on 2026-12-29 after CI verified the same-source build (unit tests, lint, release signing and Android-emulator editor exercise in the candidate run); the installed file hash was not independently measured.",
+  "job": "build",
+  "notes": "releases/tamilan-keyboard-v1.23.md",
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "physical_device_test": false,
+  "run": 52459231078,
+  "source": "8cec84e4fdf4668fe2e00b7a3cf2acfd828d2786",
+  "steps": [
+    "Test and build keyboard candidate",
+    "Verify package and permissions",
+    "Check key rendering on Android 10",
+    "Exercise Tamil input in an actual Android editor",
+    "Download and verify existing public keyboard for upgrade test",
+    "Exercise signed release APK in an Android editor",
+    "Stage release bundle for exact publication"
+  ],
+  "tag": "tamilan-keyboard-v1.23",
+  "title": "Tamilan Keyboard 1.23",
+  "version": "1.23",
+  "version_code": 33,
+  "workflow": ".github/workflows/tamil-keyboard-debug-candidate.yml"
+}
