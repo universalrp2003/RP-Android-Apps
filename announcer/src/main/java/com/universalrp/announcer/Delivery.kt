@@ -66,7 +66,14 @@ internal class Delivery(val ctx:Context,val stop:()->Unit){
 
 internal val speechAudio=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
 internal fun AudioManager.privateRoute():Boolean {
-    if(Build.VERSION.SDK_INT<33)return false
+    if(Build.VERSION.SDK_INT<33){
+        // Android 12 and below cannot query routes per audio attributes: fall back to
+        // connected wired/USB/Bluetooth output devices so the headset switch never
+        // silently blocks all speech.
+        val headsetTypes=mutableSetOf(AudioDeviceInfo.TYPE_WIRED_HEADSET,AudioDeviceInfo.TYPE_WIRED_HEADPHONES,AudioDeviceInfo.TYPE_USB_HEADSET,AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        if(Build.VERSION.SDK_INT>=31)headsetTypes+=AudioDeviceInfo.TYPE_BLE_HEADSET
+        return runCatching{getDevices(AudioManager.GET_DEVICES_OUTPUTS).any{it.type in headsetTypes}}.getOrDefault(false)
+    }
     return runCatching {
         val routes=getAudioDevicesForAttributes(speechAudio)
         routes.isNotEmpty() && routes.all{it.type in setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET,AudioDeviceInfo.TYPE_WIRED_HEADPHONES,AudioDeviceInfo.TYPE_USB_HEADSET,AudioDeviceInfo.TYPE_BLE_HEADSET,AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)}

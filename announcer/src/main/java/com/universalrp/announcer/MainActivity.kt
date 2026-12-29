@@ -27,6 +27,17 @@ class MainActivity:ComponentActivity(){
                 })
         }
     }
+    private fun openBatterySettings(){
+        val tries=listOf(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            Intent("android.settings.BATTERY_SAVING_SETTINGS"),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName"))
+        )
+        for(intent in tries){if(runCatching{startActivity(intent)}.isSuccess)return}
+    }
+    private fun openAppDetails(){
+        runCatching{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName")))}
+    }
     private val backup=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri!=null)state.value=runCatching{checkNotNull(contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use{it.write(exportRules())};"Settings exported"}.getOrDefault("Export failed")
     }
@@ -123,7 +134,7 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.13")
+            Text("RP Smart Announcer • 0.14")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
@@ -143,12 +154,24 @@ class MainActivity:ComponentActivity(){
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
             if(granted && !online)Text("If retry fails, open Notification access and switch Announcer off and on. On HyperOS allow background autostart and unrestricted battery use.")
             GuideButton(ta,3)
+            var keepAliveOpen by remember{mutableStateOf(false)}
+            TextButton({keepAliveOpen=!keepAliveOpen}){Text(tr("Keep listener running (Battery / Autostart)","பின்னணி கேட்பவரை இயக்கத்தில் வை (பேட்டரி / ஆட்டோஸ்டார்ட்)"))}
+            if(keepAliveOpen){
+                Text(tr("Some phones (Xiaomi/HyperOS, Realme, Oppo, Vivo) kill background listeners. In App info allow Autostart/background run and set Battery to Unrestricted / No restrictions, then reopen Notification access and switch Announcer off and on.",
+                        "சில கைபேசிகள் (Xiaomi/HyperOS, Realme, Oppo, Vivo) பின்னணி கேட்பவரை நிறுத்திவிடும். செயலி விவரத்தில் ஆட்டோஸ்டார்ட்/பின்னணி இயக்கத்தை அனுமதித்து பேட்டரியை 'கட்டுப்பாடு இல்லை' என வைக்கவும். பின் அறிவிப்பு அணுகலை மீண்டும் திறந்து Announcer-ஐ ஆஃப்/ஆன் செய்யவும்."))
+                Row{
+                    OutlinedButton({openBatterySettings()}){Text(tr("Battery settings","பேட்டரி அமைப்புகள்"))}
+                    OutlinedButton({openAppDetails()}){Text(tr("App info (Autostart)","செயலி விவரம் (ஆட்டோஸ்டார்ட்)"))}
+                }
+            }
             routing()
             toggle("summary","Quiet hours count with next eligible non-camera alert")
-            if(android.os.Build.VERSION.SDK_INT>=33){
-                toggle("privateRoute","Require Android headset media route • includes previews")
-                Text("Checks before playback. Bluetooth speakers can appear as headsets. Android can reroute speech.")
-            }
+            toggle("privateRoute",tr("Require headset route • includes previews","ஹெட்செட் வழி தேவை • முன்னோட்டங்களும் சேரும்"))
+            Text(if(android.os.Build.VERSION.SDK_INT>=33)
+                tr("Android 13+: the exact media route is checked before playback. Bluetooth speakers can appear as headsets. Android can reroute speech.",
+                   "Android 13+: சரியான ஊடக வழி வாசிப்பதற்கு முன் சரிபார்க்கப்படும். புளூடூத் ஸ்பீக்கர்கள் ஹெட்செட்டாகத் தெரியலாம். Android வழியை மாற்றலாம்.")
+                else tr("Android 12 and below: connected wired/USB/Bluetooth output devices are checked before playback.",
+                        "Android 12 மற்றும் கீழ்: இணைக்கப்பட்ட வயர்/USB/புளூடூத் வெளியீட்டுச் சாதனங்கள் வாசிப்பதற்கு முன் சரிபார்க்கப்படும்."))
             Text("Settings only • plaintext includes names and phrases. Restore replaces rules and pauses speech. Use trusted files only.")
             Row{TextButton({backup.launch("Announcer.json")}){Text("Export")};TextButton({restore.launch(arrayOf("application/json","text/plain"))}){Text("Restore")}}
             choices("stopWhen",tr("During speech","வாசிக்கும்போது"),listOf(tr("Continue","தொடர்"),tr("Stop on wake","திரை ஒளிர்ந்தால் நிறுத்து"),tr("Stop on unlock","பூட்டைத் திறந்தால் நிறுத்து")),0)

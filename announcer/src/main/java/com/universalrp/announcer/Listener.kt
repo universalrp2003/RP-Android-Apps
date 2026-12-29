@@ -2,6 +2,7 @@ package com.universalrp.announcer
 
 import android.app.Notification
 import android.content.Context
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.*
 import android.service.notification.*
@@ -18,8 +19,25 @@ class Speaker(private val ctx:Context,private val result:((String)->Unit)?=null)
     private val tts=TextToSpeech(ctx){ready=it==TextToSpeech.SUCCESS}
     private var current=""
     private val main=Handler(Looper.getMainLooper())
+    private var focusRequest:AudioFocusRequest?=null
+    private fun requestFocus(manager:AudioManager){
+        if(Build.VERSION.SDK_INT>=26){
+            abandonFocus(manager)
+            val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(speechAudio)
+                .setOnAudioFocusChangeListener{ }
+                .build()
+            focusRequest=request
+            manager.requestAudioFocus(request)
+        }
+    }
+    private fun abandonFocus(manager:AudioManager?=null){
+        val request=focusRequest?:return
+        focusRequest=null
+        if(Build.VERSION.SDK_INT>=26)runCatching{(manager?:ctx.getSystemService(AudioManager::class.java))?.abandonAudioFocusRequest(request)}
+    }
     private val completion=Completion(ctx.applicationContext){id,status->main.post{
-        if(current==id){current="";result?.invoke(status)?:run{state.value=status}}
+        if(current==id){current="";abandonFocus();result?.invoke(status)?:run{state.value=status}}
     }}
     init{tts.setOnUtteranceProgressListener(completion)}
     fun say(slot:Int,event:Event,automatic:Boolean=false):String {
@@ -46,6 +64,8 @@ class Speaker(private val ctx:Context,private val result:((String)->Unit)?=null)
         val id=java.util.UUID.randomUUID().toString()
         current=id
         completion.register(id,app,text,ta)
+        // Duck other audio (music/podcasts) transiently while speaking; released on completion/stop.
+        requestFocus(manager)
         if(tts.speak(text,TextToSpeech.QUEUE_ADD,params,id)==TextToSpeech.SUCCESS)return "Queued for speech"
         completion.onError(id);return "TTS error"
     }
@@ -54,7 +74,7 @@ class Speaker(private val ctx:Context,private val result:((String)->Unit)?=null)
         val languages = tts.voices.orEmpty().filterNot { it.isNetworkConnectionRequired }.map { it.locale.language }
         return listOf("ta", "en").joinToString(" • ") { "$it: " + if(it in languages) "✓" else "—" }
     }
-    fun stop(){current="";completion.clear();tts.stop()}
+    fun stop(){current="";completion.clear();abandonFocus();tts.stop()}
     fun close(){stop();tts.shutdown()}
 }
 class Listener:NotificationListenerService(){
@@ -80,7 +100,10 @@ class Listener:NotificationListenerService(){
     private val photos=mutableMapOf<String,Runnable>()
     private val handler=Handler(Looper.getMainLooper())
     private val pending=mutableMapOf<Int,Runnable>()
-    private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
+    private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->
+        // UI/display-only toggles must not cut active speech or wipe camera cooldowns (gate/bursts).
+        if(key?.substringBefore(":") !in setOf("ta","panel","diagnostics","review","expiry","limit"))reset()
+    }
     private fun reset(){delivery.clear();if(!prefs.getBoolean("diagnostics",false))diagnostics.value=emptyList();handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();bursts.clear();gate=Gate();voice?.stop()}
     override fun onListenerConnected(){connected.value=true;refreshMonitor();state.value="Connected";voice?.close();delivery.clear();voice=Speaker(this){delivery.finished(it)};prefs.registerOnSharedPreferenceChangeListener(changes)}
     override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"

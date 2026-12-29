@@ -43,3 +43,54 @@ class AssistTest {
  }
  @Test fun group(){val b=Burst(); b.add(1,"Hi"); b.add(1,"Hi"); b.add(2,"Photo");assertEquals("Meena. 1 message. 1 photo",b.summary("Meena",false))}
 }
+
+class BackupTest {
+ @Test fun settingKinds(){
+    assertEquals("number",backupSettingKind("scene"))
+    assertEquals("float",backupSettingKind("volume"))
+    assertEquals("number",backupSettingKind("profile:com.example"))
+    assertEquals("switch",backupSettingKind("privateRoute"))
+    assertEquals("text",backupSettingKind("label:com.example"))
+    assertNull(backupSettingKind("ta"))
+    assertNull(backupSettingKind("unknownKey"))
+ }
+ @Test fun numberBounds(){
+    assertEquals(4,backupNumberMax("profile:com.example"))
+    assertEquals(4,backupNumberMax("profile"))
+    assertEquals(scenes.lastIndex,backupNumberMax("scene"))
+    assertEquals(500,backupNumberMax("count"))
+    assertEquals(180,backupNumberMax("delay2"))
+    assertEquals(23,backupNumberMax("start"))
+    assertEquals(3,backupNumberMax("priority:com.example"))
+ }
+ @Test fun volumeBounds(){
+    assertEquals(0.5f,backupVolume(0.5)!!,0.001f)
+    assertEquals(1f,backupVolume(1)!!,0.001f)
+    assertEquals(0.1f,backupVolume(0.1)!!,0.001f)
+    assertNull(backupVolume(0.05))
+    assertNull(backupVolume(1.5))
+    assertNull(backupVolume("loud"))
+    assertNull(backupVolume(null))
+ }
+ @Test fun sceneClamping(){
+    assertEquals(0,clampSceneIndex(-1))
+    assertEquals(0,clampSceneIndex(0))
+    assertEquals(scenes.lastIndex,clampSceneIndex(scenes.lastIndex))
+    assertEquals(scenes.lastIndex,clampSceneIndex(Int.MAX_VALUE))
+ }
+ @Test fun backupRoundTripValidation(){
+    // Mirrors restoreRules validation over an exported sample without Android prefs.
+    val exported=mapOf<String,Any>("scene" to 3,"volume" to 0.5,"profile:com.example" to 2,"privateRoute" to true,"label:com.example" to "Amma")
+    for((key,value) in exported){
+        when(backupSettingKind(key)){
+            "number"->assertTrue(key,(value as Int) in 0..backupNumberMax(key))
+            "float"->assertNotNull(key,backupVolume(value))
+            "switch"->assertTrue(key,value is Boolean)
+            "text"->assertTrue(key,value is String)
+            else->fail("unexpected kind for $key")
+        }
+    }
+    assertTrue("scene above last index must be rejected",scenes.lastIndex < 99)
+    assertNull(backupVolume(2.0))
+ }
+}

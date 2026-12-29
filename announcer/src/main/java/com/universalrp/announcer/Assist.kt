@@ -15,8 +15,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 val scenes=listOf("Normal","Home","Driving","Office","Sleeping","Headphones","Silent")
 val tamilScenes=listOf("வழக்கம்","வீடு","பயணம்","அலுவலகம்","தூக்கம்","ஹெட்போன்","அமைதி")
 fun Context.isCamera(pkg:String) = pkg==TAPO || prefs.getBoolean("cameraOnly:$pkg",false)
+/** Stored scene indexes must never escape the list bounds, whatever older versions wrote. */
+internal fun clampSceneIndex(scene:Int)=scene.coerceIn(0,scenes.lastIndex)
 fun Context.sceneOK(pkg:String):Boolean {
-    val scene=prefs.getInt("scene",0)
+    val scene=clampSceneIndex(prefs.getInt("scene",0))
     if(scene==0)return true
     return sceneAllows(scene,prefs.getBoolean("scene$scene:$pkg",false),isCamera(pkg),
         prefs.getInt("priority:$pkg",if(pkg==TAPO)2 else 1),prefs.getBoolean("family:$pkg",false),
@@ -25,9 +27,9 @@ fun Context.sceneOK(pkg:String):Boolean {
 @Composable fun Scenes(ta:Boolean,pkg:String="") {
     val ctx=LocalContext.current
     val names=if(ta)tamilScenes else scenes
-    var scene by remember { mutableIntStateOf(ctx.prefs.getInt("scene",0)) }
+    var scene by remember { mutableIntStateOf(clampSceneIndex(ctx.prefs.getInt("scene",0))) }
     DisposableEffect(ctx) {
-        val change=android.content.SharedPreferences.OnSharedPreferenceChangeListener { p,k -> if(k=="scene") scene=p.getInt(k,0) }
+        val change=android.content.SharedPreferences.OnSharedPreferenceChangeListener { p,k -> if(k=="scene") scene=clampSceneIndex(p.getInt(k,0)) }
         ctx.prefs.registerOnSharedPreferenceChangeListener(change)
         onDispose {ctx.prefs.unregisterOnSharedPreferenceChangeListener(change)}
     }
@@ -42,7 +44,7 @@ fun Context.sceneOK(pkg:String):Boolean {
             },{Text(name)})
         }
     }
-    if(pkg.isEmpty()) Text((if(ta) listOf("வழக்கமான விதிகள்","குடும்ப விதியுள்ள செயலிகள், கேமராக்கள் மற்றும் தேர்ந்தவை","உயர் முன்னுரிமை மற்றும் தேர்ந்தவை","அவசரம் மற்றும் தேர்ந்தவை","தேர்ந்த கேமராக்கள் மட்டும்","Android 13+ ஹெட்போன் ஒலி வழி மட்டும்","தானியங்கி வாசிப்பு இல்லை") else listOf("Usual rules","Family-enabled apps, cameras and selected apps","High priority and selected apps","Urgent priority and selected apps","Selected cameras only","Android 13+ headset route required","No automatic speech"))[scene])
+    if(pkg.isEmpty()) Text((if(ta) listOf("வழக்கமான விதிகள்","குடும்ப விதியுள்ள செயலிகள், கேமராக்கள் மற்றும் தேர்ந்தவை","உயர் முன்னுரிமை மற்றும் தேர்ந்தவை","அவசரம் மற்றும் தேர்ந்தவை","தேர்ந்த கேமராக்கள் மட்டும்","ஹெட்செட் வழி தேவை (Android 13+ சரியான வழி; பழைய Android இணைந்த சாதனங்களைச் சரிபார்க்கும்)","தானியங்கி வாசிப்பு இல்லை") else listOf("Usual rules","Family-enabled apps, cameras and selected apps","High priority and selected apps","Urgent priority and selected apps","Selected cameras only","Headset route required (Android 13+ exact route; older Android checks connected devices)","No automatic speech"))[scene])
 }
 
 // Only a visible, explicitly armed screen may receive one sample. Never persist the sample.
