@@ -1,7 +1,7 @@
 package com.universalrp.updates
 
 /**
- * One list, all sixteen RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
+ * One list, all twenty-six RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
  *
  * Every app's About screen renders this shared directory so adding or bumping an app
  * keeps every app in sync automatically.
@@ -194,6 +194,76 @@ object SisterApps {
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
         ),
         SisterApp(
+            id = "phonetophone",
+            name = "Phone to Phone",
+            tamilName = "தொலைபேசி முதல் தொலைபேசி வரை",
+            tagPrefix = "phone-to-phone",
+            version = "1.3.6",
+            publishedVersion = "1.3.6",
+            packageName = "com.rpideas.phonetophone",
+            aboutLabel = "Phone to Phone (தொலைபேசி தொடர்பு) — GitHub release",
+        ),
+        SisterApp(
+            id = "kurippu",
+            name = "Kurippu · Note",
+            tamilName = "குறிப்பு",
+            tagPrefix = "kurippu",
+            version = "1.4",
+            publishedVersion = "1.4",
+            packageName = "com.universalrp.kurippu",
+            aboutLabel = "Kurippu Note (குறிப்பு) — GitHub release",
+        ),
+        SisterApp(
+            id = "tamilkeyboard",
+            name = "Tamilan Keyboard",
+            tamilName = "தமிழன் விசைப்பலகை",
+            tagPrefix = "tamilan-keyboard",
+            version = "1.22",
+            publishedVersion = "1.22",
+            packageName = "com.universalrp.tamilkeyboard.experimental",
+            aboutLabel = "Tamilan Keyboard (தமிழன் விசைப்பலகை) — GitHub release",
+        ),
+        SisterApp(
+            id = "smartgallery",
+            name = "Smart Gallery",
+            tamilName = "ஸ்மார்ட் கேலரி",
+            tagPrefix = "smart-gallery",
+            version = "0.11",
+            publishedVersion = "0.11",
+            packageName = "com.universalrp.smartgallery",
+            aboutLabel = "Smart Gallery (ஸ்மார்ட் கேலரி) — GitHub release",
+        ),
+        SisterApp(
+            id = "announcer",
+            name = "RP Smart Announcer",
+            tamilName = "அறிவிப்பான்",
+            tagPrefix = "rp-smart-announcer",
+            version = "0.14",
+            publishedVersion = "0.14",
+            packageName = "com.universalrp.announcer",
+            aboutLabel = "RP Smart Announcer (அறிவிப்பான்) — GitHub release",
+        ),
+        SisterApp(
+            id = "voiceengine",
+            name = "RP Voice Engine",
+            tamilName = "குரல்",
+            tagPrefix = "rp-voice-engine",
+            version = "0.10",
+            publishedVersion = "0.10",
+            packageName = "com.universalrp.voiceengine",
+            aboutLabel = "RP Voice Engine (குரல்) — GitHub release",
+        ),
+        SisterApp(
+            id = "speechengine",
+            name = "RP Speech Recognition Engine",
+            tamilName = "குரல் தட்டச்சு",
+            tagPrefix = "rp-speech-recognition-engine",
+            version = "0.11",
+            publishedVersion = "0.11",
+            packageName = "com.universalrp.speechengine",
+            aboutLabel = "RP Speech Recognition Engine (குரல் தட்டச்சு) — GitHub release",
+        ),
+        SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
             tagPrefix = "tamilan-store", version = "0.33", publishedVersion = "0.33",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
@@ -209,7 +279,7 @@ object SisterApps {
         "Legacy Mirror Repository" to LEGACY_MIRROR_URL,
     )
 
-    /** `label to url` for all sixteen RP Ideas Android apps. */
+    /** `label to url` for all twenty-six RP Ideas Android apps. */
     fun releaseLinks(): List<Pair<String, String>> =
         all.map { it.aboutLabel to releaseUrl(it) }
 

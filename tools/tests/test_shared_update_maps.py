@@ -33,9 +33,14 @@ IDS_PAIR = re.compile(r'"([A-Za-z0-9-]+)"\s+to\s+"([a-z]+)"')
 SISTER_ID = re.compile(r'\bid\s*=\s*"([a-z]+)"')
 
 # Apps absent from the shared notice: Disabler uses a module-local catalog adapter, Store
-# owns its update flow, the two notebook apps use their own catalog checks, and RP Astrology
-# (joined the public catalogue at 0.8.6) has no self-update notice wired yet.
-EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney", "dailycollection", "rpastrology"}
+# owns its update flow, the two notebook apps use their own catalog checks, RP Astrology
+# (joined the public catalogue at 0.8.6) has no self-update notice wired yet, and the seven
+# standalone-module apps (Announcer, Voice/Speech engines, Smart Gallery, Kurippu, Tamilan
+# Keyboard, Phone to Phone) joined the SisterApps About directory in the 2026-12-29 About
+# sync without wiring the shared AppUpdates notice.
+EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney", "dailycollection", "rpastrology",
+                             "announcer", "voiceengine", "speechengine", "smartgallery",
+                             "kurippu", "tamilkeyboard", "phonetophone"}
 
 
 def asset_prefixes():

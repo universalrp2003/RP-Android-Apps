@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.universalrp.voiceengine"
         ndk { abiFilters.add("arm64-v8a") }
-        versionCode = 10
-        versionName = "0.10"
+        versionCode = 11
+        versionName = "0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Signing comes from the convention plugin. Release minification is

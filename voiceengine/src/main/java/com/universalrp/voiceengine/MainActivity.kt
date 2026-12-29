@@ -64,7 +64,7 @@ class MainActivity:ComponentActivity(){
     }
     @Composable private fun About(tamil:Boolean){
         fun text(en:String,ta:String)=if(tamil)ta else en
-        Text("RP Voice Engine • 0.9",style=MaterialTheme.typography.titleLarge)
+        Text("RP Voice Engine • "+runCatching{packageManager.getPackageInfo(packageName,0).versionName}.getOrNull().orEmpty(),style=MaterialTheme.typography.titleLarge)
         Text(text("Created by","உருவாக்கியவர்")+" • Rameshprathap R – RP Ideas")
         Text(text("Download a Tamil or English voice from the Voices tab. Select this engine in Android text-to-speech settings. Read shared text or TXT files offline. Adjust speed, pitch and pronunciation. Voice packs have separate licences; see Settings.","குரல்கள் பகுதியில் தமிழ் அல்லது ஆங்கிலக் குரலைப் பதிவிறக்கவும். Android குரல் அமைப்பில் இந்த இயந்திரத்தைத் தேர்ந்தெடுக்கவும். பகிர்ந்த உரை மற்றும் TXT கோப்புகளை இணையமின்றி வாசிக்கலாம்."))
         Text("GPL-3.0 • Android 8+ • ARM64")

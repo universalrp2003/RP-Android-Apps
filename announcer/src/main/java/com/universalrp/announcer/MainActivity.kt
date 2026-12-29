@@ -74,7 +74,7 @@ class MainActivity:ComponentActivity(){
     }
     @Composable private fun About(tamil:Boolean){
         fun text(en:String,ta:String)=if(tamil)ta else en
-        Text("RP Smart Announcer • 0.13",style=MaterialTheme.typography.titleLarge)
+        Text("RP Smart Announcer • "+runCatching{packageManager.getPackageInfo(packageName,0).versionName}.getOrNull().orEmpty(),style=MaterialTheme.typography.titleLarge)
         Text(text("Created by","உருவாக்கியவர்")+" • Rameshprathap R – RP Ideas")
         Text(text("Grant notification access, choose apps in Apps and start announcements. Set screen rules, quiet hours, family reading modes and Tapo camera aliases. Stop clears pending speech but does not revoke Android access. Review is optional. Sensitive filters can miss private text.","அறிவிப்பு அணுகலை வழங்கி, செயலிகளைத் தேர்ந்து வாசிப்பைத் தொடங்கவும். திரை, அமைதி நேரம், குடும்பம் மற்றும் கேமரா விதிகளை அமைக்கலாம். நிறுத்தினாலும் Android அனுமதி நீங்காது. தனிப்பட்ட தகவல்கள் வாசிக்கப்படலாம்."))
         Text("GPL-3.0 • Android 8+")
@@ -134,7 +134,7 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.14")
+            Text("RP Smart Announcer • "+runCatching{packageManager.getPackageInfo(packageName,0).versionName}.getOrNull().orEmpty())
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
