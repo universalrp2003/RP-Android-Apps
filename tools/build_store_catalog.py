@@ -46,7 +46,15 @@ def generate(snapshot, releases):
         old = old + (0,) * (4-len(old))
         if tuple(map(int, version.split('.'))) + (0,) * (4-len(version.split('.'))) < old:
             raise ValueError('Refusing catalog rollback')
-        apps.append(dict(app, version=version, url=asset['browser_download_url'], size=asset['size'], sha256=asset['digest'][7:], releaseUrl=f'https://github.com/{REPO}/releases/tag/{release["tag_name"]}'))
+        entry = dict(app, version=version, url=asset['browser_download_url'], size=asset['size'], sha256=asset['digest'][7:], releaseUrl=f'https://github.com/{REPO}/releases/tag/{release["tag_name"]}')
+        # Honest-catalog corrections (owner, 2026-12-29): the frozen bundled snapshot predates
+        # these apps' network use, so live feeds must not inherit its offlineOnly flag —
+        # Smart File Manager transfers over local Wi-Fi and System App Disabler makes a daily
+        # read-only HTTPS update check. Committed site/catalog-v9..v13 carry the same values;
+        # without this override the Pages regeneration silently reverts them to true.
+        if app['id'] in ('filemanager', 'appdisabler'):
+            entry['offlineOnly'] = False
+        apps.append(entry)
     return dict(snapshot, apps=apps, updated=updated)
 
 def write_catalogs(result, directory):
