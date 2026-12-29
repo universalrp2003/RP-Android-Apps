@@ -377,7 +377,7 @@ class GalleryCatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual([a["version"] for a in current["apps"][-4:-2]], ["0.10", "0.7"])
             latest = json.loads((ROOT/"site/catalog-v13.json").read_text())
-            self.assertEqual([a["version"] for a in latest["apps"][-4:-2]], ["0.13", "0.9"])
+            self.assertEqual([a["version"] for a in latest["apps"][-4:-2]], ["0.14", "0.9"])
             module.write_catalogs(latest, directory)
             for v in (9, 10, 11, 12, 13):
                 name = f'catalog-v{v}.json'

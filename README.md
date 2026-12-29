@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [RP Smart Announcer 0.14](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.14) · 2026-12-29
 - [SMS Guard 1.1.28](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.28) · 2026-12-29
 - [Live Guard 3.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22) · 2026-12-29
-- [Tamilan Store 0.33](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33) · 2026-12-28
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -53,8 +53,8 @@ Read text aloud offline. This is the text-to-speech engine, not the dictation ap
 
 Hear spoken alerts without looking at the screen.<br>அறிவிப்புகளைக் குரலில் கேட்கலாம்.
 
-**[Download APK · 0.13](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.13/RP-Smart-Announcer-v0.13.apk)** · 8.0 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-announcer) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.13) · [Source](announcer/)
+**[Download APK · 0.14](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.14/RP-Smart-Announcer-v0.14.apk)** · 1.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-announcer) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.14) · [Source](announcer/)
 
 ### Vasanthi AI (என்னைச் சுற்றி)
 

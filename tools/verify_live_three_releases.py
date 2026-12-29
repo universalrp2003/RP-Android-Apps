@@ -116,9 +116,9 @@ def main():
     # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
     current_names.add('Daily-Collection-v1.0.apk')
     current_names.add('RP-Voice-Engine-v0.9.apk')
-    current_names.add('RP-Smart-Announcer-v0.13.apk')
+    current_names.add('RP-Smart-Announcer-v0.14.apk')
     checks.append(('RP-Voice-Engine-v0.9.apk', {'bytes': 34379314, 'apk_sha256': 'd43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.9/RP-Voice-Engine-v0.9.apk'}))
-    checks.append(('RP-Smart-Announcer-v0.13.apk', {'bytes': 7984873, 'apk_sha256': '1b1caa216706687641772d6b7d2dec30875d33273519ef5df0b39b2ea16b316d', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.13/RP-Smart-Announcer-v0.13.apk'}))
+    checks.append(('RP-Smart-Announcer-v0.14.apk', {'bytes': 1921868, 'apk_sha256': 'd9baca11f089f535a28534e2f6b97c3bd81e7268dc9a2e8f5af60a4cb184db4f', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.14/RP-Smart-Announcer-v0.14.apk'}))
     current_names.add('Smart-Gallery-v0.11.apk')
     checks.append(('Smart-Gallery-v0.11.apk', {'bytes': 8815115, 'apk_sha256': 'c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.11/Smart-Gallery-v0.11.apk'}))
     current_names.add('Smart-File-Manager-v0.10.apk')
