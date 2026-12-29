@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -140,6 +141,21 @@ fun ShieldTab(
         item {
             SectionCard(palette = palette) {
                 Text("⏳ ${ui.pendingQueueTitle} (${pendingItems.size})", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
+                val unverifiedInboxCount = remember(inboxLinkEntries) {
+                    inboxLinkEntries
+                        .filter { it.second.verdict == LinkVerdict.PENDING_OFFLINE || it.second.verdict == LinkVerdict.PENDING_INTERNET_OFF }
+                        .map { it.second.originalUrl }
+                        .distinct()
+                        .size
+                }
+                if (unverifiedInboxCount > 0) {
+                    Text(
+                        "🔎 ${ui.unverifiedInboxLinksTitle} ($unverifiedInboxCount)",
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 if (pendingItems.isEmpty()) {
                     Text(ui.pendingQueueEmpty, color = palette.safeGreen, fontSize = 13.sp)
                 } else {
@@ -160,12 +176,25 @@ fun ShieldTab(
             }
         }
 
-        // 3. Interactive 6-Scenario Live Shield & Anti-Spoof Test Lab
+        // 3. Interactive 6-Scenario Live Shield & Anti-Spoof Test Lab (collapsed by default)
         item {
+            var labExpanded by remember { mutableStateOf(false) }
             SectionCard(palette = palette) {
-                Text("🧪 ${ui.liveTestLabTitle}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.accent)
-                Text(ui.liveTestLabSubtitle, color = palette.textMuted, fontSize = 12.5.sp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { labExpanded = !labExpanded },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("🧪 ${ui.liveTestLabTitle}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.accent)
+                        Text(ui.liveTestLabSubtitle, color = palette.textMuted, fontSize = 12.5.sp)
+                    }
+                    Text(if (labExpanded) "▲" else "▼", color = palette.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
 
+                if (labExpanded) {
                 val scenarios = listOf(
                     1 to ui.testSafeLinkBtn,
                     2 to ui.testScamApkBtn,
@@ -194,6 +223,7 @@ fun ShieldTab(
                     ) {
                         Text(out, color = palette.textPrimary, fontSize = 12.sp, lineHeight = 18.sp)
                     }
+                }
                 }
             }
         }
@@ -454,6 +484,14 @@ fun ShieldTab(
                     )
                     Text(link.originalUrl, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text(if (prefs.tamil) link.reasonTa else link.reasonEn, color = palette.textMuted, fontSize = 12.sp)
+                    if (link.verdict == LinkVerdict.PENDING_OFFLINE || link.verdict == LinkVerdict.PENDING_INTERNET_OFF) {
+                        OutlinedButton(
+                            onClick = { vm.verifySingleUrlInteractive(link.originalUrl) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("🔁 ${ui.rescanLinkBtn}", fontSize = 12.5.sp)
+                        }
+                    }
                 }
             }
         }

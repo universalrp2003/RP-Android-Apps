@@ -29,7 +29,6 @@ UNDECLARED = {
     ":cleaner",          # Live Guard — see the custom-AI-endpoint bug in the investigation doc
     ":equalizer",
     ":oorarivippu",
-    ":smsguard",
     ":voicenotes",
     ":expensetracker",
     ":vasanthi",

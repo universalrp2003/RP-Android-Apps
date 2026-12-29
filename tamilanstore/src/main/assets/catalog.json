@@ -13,7 +13,7 @@
       "sha256": "e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.26",
       "category": "privacy",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "SMS filtering and blocking stay on this phone; no message content leaves the device.",
       "whatsNewTa": "குறுஞ்செய்தி வடிப்பான் மற்றும் தடுப்பு கைபேசியிலேயே இருக்கும்; செய்தி உள்ளடக்கம் வெளியே செல்லாது."
     },
