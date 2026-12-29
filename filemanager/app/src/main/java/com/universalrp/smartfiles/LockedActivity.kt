@@ -1,6 +1,7 @@
 package com.universalrp.smartfiles
 
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -26,9 +27,16 @@ abstract class LockedActivity : FragmentActivity() {
     private var leftAt: Long? = null
     private var requestedSetting: Boolean? = null
 
+    /** While the biometric lock is on, keep this app's screens out of screenshots and Recent Apps previews. */
+    private fun updateSecureFlag() {
+        if (Hub.store.biometricLock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enabled = Hub.store.biometricLock
+        updateSecureFlag()
         locked = enabled
         prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -37,6 +45,7 @@ abstract class LockedActivity : FragmentActivity() {
                 requestedSetting?.let {
                     enabled = it
                     Hub.store.biometricLock = it
+                    updateSecureFlag()
                 }
                 requestedSetting = null
                 locked = false
@@ -55,6 +64,7 @@ abstract class LockedActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         enabled = Hub.store.biometricLock
+        updateSecureFlag()
         val elapsed = leftAt?.let { android.os.SystemClock.elapsedRealtime() - it }
         locked = enabled && (elapsed == null || elapsed >= Hub.store.lockSeconds * 1000L)
         leftAt = null

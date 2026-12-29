@@ -8,8 +8,9 @@ android {
     namespace = "com.universalrp.smartfiles"
     defaultConfig {
         applicationId = "com.universalrp.smartfiles"
-        versionCode = 10
-        versionName = "0.10"
+        versionCode = 11
+        versionName = "0.11"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }

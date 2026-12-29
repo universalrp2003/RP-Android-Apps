@@ -371,6 +371,11 @@ class GalleryCatalogTest(unittest.TestCase):
         disabler.update(version="0.5.6", size=9011472, sha256=pin["apk_sha256"],
                         url=disabler["url"].replace("0.5.5", "0.5.6"),
                         releaseUrl=disabler["releaseUrl"].replace("v0.5.5", "v0.5.6"))
+        fm = next(a for a in expected if a["id"] == "filemanager")
+        # Honest-catalog correction (owner, 2026-12-29): live feeds mark Smart File Manager
+        # not-offline-only (local Wi-Fi transfer + daily release check); the shipped Store
+        # fallback snapshot keeps its original flag.
+        fm["offlineOnly"] = False
         self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.11")
         self.assertEqual(live["apps"][-1]["sha256"], "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce")

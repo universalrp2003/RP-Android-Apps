@@ -26,8 +26,8 @@ private const val REPO = "https://github.com/universalrp2003/RP-Android-Apps"
         "இலவச திறந்த மூலச் செயலி · GPLv3\nஇணைய அனுமதி இல்லை · விளம்பரம் இல்லை · கண்காணிப்பு இல்லை"),
         style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(12.dp))
-    Text(tr("Your photos, videos and text recognition stay on this device. No account, analytics or uploads. Sharing sends files to the app you choose. Website links open in your browser.",
-        "படங்கள், காணொளிகள் மற்றும் உரை அறிதல் சாதனத்திலேயே இருக்கும். கணக்கு, பகுப்பாய்வு, பதிவேற்றம் இல்லை. பகிர்வில் தேர்ந்த செயலிக்குக் கோப்பு செல்லும். இணைப்புகள் உலாவியில் திறக்கும்."))
+    Text(tr("Your photos, videos and text recognition stay on this device. No account, analytics or uploads. Sharing sends files to the app you choose. Website links open in your browser. While vault media is unlocked, screenshots and Recent Apps previews are blocked.",
+        "படங்கள், காணொளிகள் மற்றும் உரை அறிதல் சாதனத்திலேயே இருக்கும். கணக்கு, பகுப்பாய்வு, பதிவேற்றம் இல்லை. பகிர்வில் தேர்ந்த செயலிக்குக் கோப்பு செல்லும். இணைப்புகள் உலாவியில் திறக்கும். வால்ட் ஊடகம் திறந்திருக்கும்போது திரைப்படங்களும் (screenshot) சமீபத்திய செயலிகள் முன்னோட்டமும் தடுக்கப்படும்."))
 }
 
 @Composable private fun Link(label:String, url:String) {
