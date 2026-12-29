@@ -247,15 +247,15 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.22",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.22/Tamilan-Keyboard-v1.22.apk",
-      "size": 927370,
-      "sha256": "596475c3e4cedfe514f24c721601c38cc502904166431880f8a80356bf965917",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.22",
+      "version": "1.23",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.23/Tamilan-Keyboard-v1.23.apk",
+      "size": 927578,
+      "sha256": "e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.23",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "Select All uses the editor's select-all (safe fallback). Sensitive clips are masked but still paste; copies marked sensitive. Faster lookups, ஸ்ரீ added. Not phone-tested…",
-      "whatsNewTa": "எல்லாத் தேர்வு இனி எடிட்டரின் சொந்த செயலைப் பயன்படுத்தும். சென்சிட்டிவ் கிளிப்புகள் மறைக்கப்படும், ஒட்டுதல் தொடரும். வேகமான தேடல்கள், ஸ்ரீ சேர்ந்தது. கைபேசியில் சோதிக்கப்படவில்லை…"
+      "whatsNewEn": "About now lists every current app — 8 added, 2 dead links removed. All 26 apps in every About screen. Not phone-tested…",
+      "whatsNewTa": "பற்றி இனி எல்லா செயலிகளையும் பட்டியலிடும் — 8 சேர்ந்தன, 2 இறந்த இணைப்புகள் நீங்கின. கைபேசியில் சோதிக்கப்படவில்லை…"
     },
     {
       "id": "phonetophone",
@@ -322,15 +322,15 @@
       "name": "RP Smart Announcer",
       "tamilName": "அறிவிப்பான்",
       "packageName": "com.universalrp.announcer",
-      "version": "0.14",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.14/RP-Smart-Announcer-v0.14.apk",
+      "version": "0.15",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.15/RP-Smart-Announcer-v0.15.apk",
       "size": 1921868,
-      "sha256": "d9baca11f089f535a28534e2f6b97c3bd81e7268dc9a2e8f5af60a4cb184db4f",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.14",
+      "sha256": "9fc81bba7f0bae9e7ddaaae8a87592b1d828ea5970fe4d5ece0a7a1c25e2a123",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.15",
       "category": "audio",
       "offlineOnly": true,
-      "whatsNewEn": "Lock-screen Stop/Mute now work instantly, speech ducks other audio, and display toggles no longer reset camera cooldowns. Headset route now works on Android 12 and below; backup includes scene and volume. Android 8+. Optional broad notification access is required for announcements. Select trusted apps only.",
-      "whatsNewTa": "பூட்டுத் திரையில் Stop/Mute இனி உடனடியாக வேலை செய்யும், வாசிப்பின்போது பிற ஒலி குறையும், காட்சி அமைப்புகள் கேமரா cooldown-களை மீட்டமைக்காது. ஹெட்செட் வழி Android 12-க்குக் கீழும் வேலை செய்யும்; காப்புப்பிரதியில் scene மற்றும் volume சேரும். Android 8+. அறிவிப்புகளுக்கு விருப்பமான பரந்த அறிவிப்பு அணுகல் தேவை. நம்பகமான செயலிகளை மட்டும் தேர்வு செய்யவும்."
+      "whatsNewEn": "About and home header now show the real installed version (About said 0.13 in 0.14). All 26 apps listed. Not phone-tested…",
+      "whatsNewTa": "பற்றியும் முகப்புத் தலைப்பும் இனி உண்மையான பதிப்பைக் காட்டும் (0.14-இல் பற்றி 0.13 என்றது). கைபேசியில் சோதிக்கப்படவில்லை…"
     }
   ]
 }

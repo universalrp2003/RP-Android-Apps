@@ -338,7 +338,7 @@ class GalleryCatalogTest(unittest.TestCase):
         guard.update(version=receipt["version"], size=receipt["bytes"], url=receipt["url"],
                      sha256=receipt["apk_sha256"], releaseUrl=guard["releaseUrl"].replace("v3.19", "v3.22"))
         keyboard = next(a for a in expected if a["id"] == "tamilkeyboard")
-        pin = json.loads((ROOT/"docs/tamilan-keyboard-1.22-publication-receipt.json").read_text())
+        pin = json.loads((ROOT/"docs/tamilan-keyboard-1.23-publication-receipt.json").read_text())
         keyboard.update(version=pin["version"], size=pin["bytes"], url=pin["url"], sha256=pin["apk_sha256"], releaseUrl=pin["release_url"])
         sms = next(a for a in expected if a["id"] == "smsguard")
         receipt = json.loads((ROOT/"docs/sms-guard-1.1.28-publication-receipt.json").read_text())
@@ -377,7 +377,7 @@ class GalleryCatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual([a["version"] for a in current["apps"][-4:-2]], ["0.10", "0.7"])
             latest = json.loads((ROOT/"site/catalog-v13.json").read_text())
-            self.assertEqual([a["version"] for a in latest["apps"][-4:-2]], ["0.14", "0.10"])
+            self.assertEqual([a["version"] for a in latest["apps"][-4:-2]], ["0.15", "0.11"])
             module.write_catalogs(latest, directory)
             for v in (9, 10, 11, 12, 13):
                 name = f'catalog-v{v}.json'
