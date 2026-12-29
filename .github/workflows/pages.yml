@@ -69,7 +69,7 @@ jobs:
               ("ramesh-radio-v1.34", "Ramesh-Radio-v1.34.apk", 15248932, "1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774"),
               ("pulseeq-v1.14", "PulseEQ-v1.14.apk", 12231329, "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b"),
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
-              ("tvguard-v1.5.12", "Android-TV-Guard-v1.5.12.apk", 12086119, "929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b"),
+              ("tvguard-v1.5.13", "Android-TV-Guard-v1.5.13.apk", 10605585, "58a2c02d59ed12d5315201337e006fab0e3baf9db048840cf171028c55223cae"),
               ("rp-voice-engine-v0.11", "RP-Voice-Engine-v0.11.apk", 26910366, "8967ccc19c483af5ecc05ff07ec68966ef1b5158fb9eee0beb20013f1f4a3259"),
               ("rp-smart-announcer-v0.15", "RP-Smart-Announcer-v0.15.apk", 1921868, "9fc81bba7f0bae9e7ddaaae8a87592b1d828ea5970fe4d5ece0a7a1c25e2a123"),
               ("smart-gallery-v0.12", "Smart-Gallery-v0.12.apk", 8795056, "6840ea24867c975f201045eb4dce6237e61836b5a6b6acf11daeacaab39c05d7"),
@@ -108,7 +108,7 @@ jobs:
           test -s site/apks/Kurippu-v1.4.apk
           test -s site/apks/Daily-Collection-v1.0.apk
           test -s site/apks/CleanSweep-v3.22.apk
-          test -s site/apks/Android-TV-Guard-v1.5.12.apk
+          test -s site/apks/Android-TV-Guard-v1.5.13.apk
           test -s site/apks/RP-Voice-Engine-v0.11.apk
           test -s site/apks/RP-Smart-Announcer-v0.15.apk
           test -s site/apks/Smart-Gallery-v0.12.apk

@@ -148,7 +148,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "tvguard", name = "Android TV Guard (டிவி காவலன்)", tamilName = "டிவி காவலன்",
-            tagPrefix = "tvguard", version = "1.5.12", publishedVersion = "1.5.12",
+            tagPrefix = "tvguard", version = "1.5.13", publishedVersion = "1.5.13",
             packageName = "com.universalrp.tvguard",
             aboutLabel = "Android TV Guard (டிவி காவலன்) — Android TV release",
         ),

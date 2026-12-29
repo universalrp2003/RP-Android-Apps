@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Android TV Guard 1.5.13](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.13) · 2026-12-29
 - [System App Disabler 0.6.0](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.6.0) · 2026-12-29
 - [Phone to Phone 1.3.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.7) · 2026-12-29
-- [Secret Message 1.3.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.1) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -100,8 +100,8 @@ Track mobile and Wi-Fi usage and hear daily briefings.<br>இணையப் ப
 
 Remote-friendly TV launcher and file hub; System App Disabler is a separate optional app.<br>ரிமோட்டால் இயக்கக்கூடிய டிவி முகப்பும் கோப்பு மையமும்; செயலி முடக்கி தனியான விருப்பச் செயலி.
 
-**[Download APK · 1.5.12](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.12/Android-TV-Guard-v1.5.12.apk)** · 12.1 MB · Android TV 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12) · [Source](tvguard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tv-guard-guide.html)
+**[Download APK · 1.5.13](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.13/Android-TV-Guard-v1.5.13.apk)** · 10.6 MB · Android TV 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.13) · [Source](tvguard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tv-guard-guide.html)
 
 ### System App Disabler (சிஸ்டம் செயலி முடக்கி)
 

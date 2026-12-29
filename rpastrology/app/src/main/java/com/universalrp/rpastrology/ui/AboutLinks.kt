@@ -26,7 +26,7 @@ object AboutLinks {
         "Vasanthi AI — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6",
         "Elderly Launcher — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8",
         "தினக்கணக்கு / DailyVault — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5",
-        "Android TV Guard (டிவி காவலன்) — Android TV release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12",
+        "Android TV Guard (டிவி காவலன்) — Android TV release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.13",
         "System App Disabler (சிஸ்டம் செயலி முடக்கி) — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6",
         "வார வசூல் / Weekly Money — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7",
         "தின வசூல் / Daily Collection — GitHub release" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0",
