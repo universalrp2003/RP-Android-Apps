@@ -11,6 +11,7 @@ on:
           - appdisabler
           - appdisabler056
           - tvguard
+          - filemanager011
           - filemanager010
           - smartgallery08
           - keyboard114
@@ -37,6 +38,7 @@ on:
           - voiceengine08
           - voiceengine07
           - smartgallery010
+          - smartgallery012
           - smartgallery011
           - smartgallery09
           - filemanager

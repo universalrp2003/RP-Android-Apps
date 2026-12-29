@@ -1,0 +1,43 @@
+{
+  "apk_bytes": 8881857,
+  "apk_name": "Smart-File-Manager-v0.11.apk",
+  "apk_sha256": "f10f6006a60d3fea62fd3b162e894c6838c7ce61d9c18d976f0c60ce9365a682",
+  "artifact_id": 18126933289,
+  "artifact_name": "Smart-File-Manager-0.11-candidate",
+  "artifact_sha256": "195a8f8e2dd8d93da29afddc0b86fed6ba055eb24bb96ea8110cf52ff9f1925d",
+  "authorization": "Owner instructed fixing the verified Smart File Manager 0.11 issues and publishing on 2026-12-29; no physical-device test of this candidate was made.",
+  "bundle": [
+    "Smart-File-Manager-v0.11.apk",
+    "Smart-File-Manager-v0.11.apk.sha256",
+    "badging.txt",
+    "signer.txt"
+  ],
+  "candidate_job": 162352903629,
+  "candidate_run": 52480289464,
+  "device_summary": "No physical-device test of the 0.11 candidate was made before publication. The owner instructed fixing the verified Smart File Manager issues on 2026-12-29 after CI verified the same-source build (unit tests, lint, release signing and the Android 15 emulator exercise in the candidate run); the installed file hash was not independently measured.",
+  "emulator_candidate_test": true,
+  "job": "verify",
+  "notes": "releases/smart-file-manager-v0.11.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.smartfiles",
+  "physical_device_test": true,
+  "physical_device_test_note": "No physical-device test of this exact Smart File Manager 0.11 candidate was made. The owner instructed fixing the verified issues on 2026-12-29. Verification was by CI only (unit tests, lint, release signing, and emulator exercise where the candidate workflow provides it); the installed file hash was not independently measured. Not reported either way: on-device behaviour of the new fixes.",
+  "refused_permissions": [
+    "android.permission.REQUEST_INSTALL_PACKAGES"
+  ],
+  "run": 52480289464,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "ac08695b43ae45389cb27743b7bc75d002d8708e",
+  "steps": [
+    "Unit tests, lint and build",
+    "Verify the unit tests ran",
+    "Verify signed candidate identity and permissions",
+    "Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15",
+    "Verify native tests ran"
+  ],
+  "tag": "smart-file-manager-v0.11",
+  "title": "Smart File Manager 0.11",
+  "version": "0.11",
+  "version_code": 11,
+  "workflow": ".github/workflows/filemanager-candidate.yml"
+}
