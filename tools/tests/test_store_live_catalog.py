@@ -20,7 +20,13 @@ class CatalogGenerationTest(unittest.TestCase):
         self.assertEqual('2030-01-02', module.generate(self.snapshot, self.releases)['updated'])
 
     def test_exact_public_metadata(self):
-        self.assertEqual(self.snapshot,module.generate(self.snapshot,self.releases))
+        expected = copy.deepcopy(self.snapshot)
+        # Honest-catalog corrections in generate(): these two apps use the network, so live
+        # feeds must not inherit the frozen snapshot's offlineOnly flag (see build_store_catalog).
+        for app in expected['apps']:
+            if app['id'] in ('filemanager', 'appdisabler'):
+                app['offlineOnly'] = False
+        self.assertEqual(expected, module.generate(self.snapshot, self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):
         for field,value in [('digest',None),('browser_download_url','https://evil.example/app.apk')]:
             releases=copy.deepcopy(self.releases);releases[0]['assets'][0][field]=value
