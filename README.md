@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Live Guard 3.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22) · 2026-12-29
 - [Tamilan Store 0.33](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33) · 2026-12-28
 - [RP Astrology 0.8.14](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.14) · 2026-12-28
-- [Tamilan Keyboard 1.21](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.21) · 2026-12-25
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -93,8 +93,8 @@ Hear incoming messages in Tamil or English and check suspicious SMS.<br>கு�
 
 Track mobile and Wi-Fi usage and hear daily briefings.<br>இணையப் பயன்பாட்டைக் கண்காணிக்கலாம்.
 
-**[Download APK · 3.21](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk)** · 14.9 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-live-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.21) · [Source](cleaner/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html)
+**[Download APK · 3.22](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.22/CleanSweep-v3.22.apk)** · 2.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-live-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22) · [Source](cleaner/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html)
 
 ### Android TV Guard (டிவி காவலன்)
 
