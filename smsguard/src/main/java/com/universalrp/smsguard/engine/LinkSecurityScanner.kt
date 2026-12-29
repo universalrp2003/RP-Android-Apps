@@ -215,10 +215,24 @@ object LinkSecurityScanner {
      * (169.254.0.0/16, fe80::/10), any-local and multicast destinations are
      * never valid targets for an SMS link probe.
      */
-    internal fun isBlockedAddress(address: InetAddress): Boolean =
-        address.isLoopbackAddress || address.isSiteLocalAddress ||
+    internal fun isBlockedAddress(address: InetAddress): Boolean {
+        if (address.isLoopbackAddress || address.isSiteLocalAddress ||
             address.isLinkLocalAddress || address.isAnyLocalAddress ||
-            address.isMulticastAddress
+            address.isMulticastAddress) {
+            return true
+        }
+        // Java's isSiteLocalAddress does NOT cover IPv6 unique-local fc00::/7
+        // (and link-local fe80::/10 handling varies), so check the raw prefix too.
+        val bytes = address.address
+        if (bytes.size == 16) {
+            val b0 = bytes[0].toInt() and 0xFF
+            val b1 = bytes[1].toInt() and 0xFF
+            if (b0 and 0xFE == 0xFC) return true // fc00::/7 unique-local
+            if (b0 == 0xFF) return true // ff00::/8 multicast
+            if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return true // fe80::/10 link-local
+        }
+        return false
+    }
 
     internal fun anyBlockedAddress(addresses: Array<InetAddress>): Boolean =
         addresses.any { isBlockedAddress(it) }
