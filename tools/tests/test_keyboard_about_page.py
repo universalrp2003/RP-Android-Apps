@@ -1,5 +1,6 @@
 """Keyboard About is offline and links to each current website app, not typing data."""
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -14,8 +15,12 @@ class KeyboardAboutTest(unittest.TestCase):
         site = (ROOT / 'site/index.html').read_text()
         website = set(re.findall(r'<h2 id="app-([a-z-]+)"', site))
         self.assertEqual(len(slugs), len(set(slugs)))
-        # This immutable Keyboard release predates Phone to Phone, Daily Collection, Smart File Manager, Gallery and Announcer.
-        self.assertEqual(website - set(slugs) - {'tamilan-keyboard'}, {'phone-to-phone', 'daily-collection', 'smart-file-manager', 'smart-gallery', 'announcer', 'voiceengine', 'speechengine', 'rpastrology'})
+        # Every current website app must be listed in the Keyboard About page, and every
+        # listed slug must resolve to a real website anchor (no missing apps, no dead links).
+        # This is the standing guard the owner asked for: a new app on the website fails here
+        # until the About list includes it.
+        self.assertEqual(website - set(slugs) - {'tamilan-keyboard'}, set())
+        self.assertEqual(set(slugs) - website, set())
         self.assertIn('tamilan-keyboard', website)
         self.assertIn('https://universalrp2003.github.io/RP-Android-Apps/', source)
         self.assertIn('https://github.com/universalrp2003/RP-Android-Apps', source)
@@ -44,3 +49,29 @@ class KeyboardAboutTest(unittest.TestCase):
         self.assertIn('About and guide / அறிமுகம் மற்றும் வழிகாட்டி', service)
         self.assertIn('new Intent(this, AboutActivity.class)', service)
         self.assertIn('guide.setOnClickListener(v -> openAbout())', setup)
+
+class AboutPagesStayCurrentTest(unittest.TestCase):
+    def test_apps_about_doc_covers_every_current_app(self):
+        # docs/apps-about.md is linked as the setup/about guide from the website cards and
+        # from in-app About screens. Every app in the live catalog (plus Tamilan Store, which
+        # cannot list itself in the catalog) must have a section there; a new app that is
+        # missing here fails the gate until its section is added.
+        doc = (ROOT / 'docs/apps-about.md').read_text()
+        catalog = json.loads((ROOT / 'site/catalog-v13.json').read_text())
+        names = [a['name'] for a in catalog['apps']] + ['Tamilan Store']
+        for name in names:
+            with self.subTest(app=name):
+                self.assertIn('## ' + name, doc)
+
+    def test_announcer_and_voice_about_titles_read_the_installed_version(self):
+        # Both About screens once shipped a hardcoded older version in the title
+        # (Announcer said 0.13 in 0.14; Voice Engine said 0.9 in 0.10). Titles must derive
+        # the version from the installed package, like the Speech Engine header and the
+        # Smart Gallery About screen already do.
+        for path in ('announcer/src/main/java/com/universalrp/announcer/MainActivity.kt',
+                     'voiceengine/src/main/java/com/universalrp/voiceengine/MainActivity.kt',
+                     'speechengine/src/main/java/com/universalrp/speechengine/MainActivity.kt'):
+            with self.subTest(file=path):
+                source = (ROOT / path).read_text()
+                self.assertNotRegex(source, r'Text\("[^"]*• \d+\.\d+')
+                self.assertIn('getPackageInfo(packageName,0).versionName', source)

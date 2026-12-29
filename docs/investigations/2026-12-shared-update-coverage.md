@@ -71,7 +71,12 @@ parsed from Python, which does not require a compiler. That is follow-up 1, and 
 1. ~~A Python test that reads both Kotlin maps~~ — **done** in this pass:
    `tools/tests/test_shared_update_maps.py`. It asserts the two maps name the same apps, that every
    app in `assetPrefixes` is a real `SisterApps` id, that exactly `appdisabler`, `tamilanstore` and
-   `weeklymoney` are excluded from the shared path, and that no asset prefix embeds a
+   `weeklymoney` are excluded from the shared path. Update (2026-12-29): the seven
+   standalone-module apps — `announcer`, `voiceengine`, `speechengine`, `smartgallery`,
+   `kurippu`, `tamilkeyboard`, `phonetophone` — were added to the SisterApps About
+   directory only (every public release is now listed in every app's About screen);
+   they still have no shared self-update notice wired, so they join the excluded set
+   above. No asset prefix embeds a
    version (since `expectedAssetName` appends `-v<version>.apk`). Dropping one entry from either map
    now fails the suite instead of silently muting update notices for that app.
 2. **Decide the version-shape contract** between Kotlin and Python (item 2 above): pick one

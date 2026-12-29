@@ -7,8 +7,8 @@ android {
     namespace = "com.universalrp.announcer"
     defaultConfig {
         applicationId = "com.universalrp.announcer"
-        versionCode = 14
-        versionName = "0.14"
+        versionCode = 15
+        versionName = "0.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }

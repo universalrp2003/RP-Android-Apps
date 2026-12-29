@@ -23,13 +23,9 @@ class ReadmeTableMatchesPublicReleasesTest(unittest.TestCase):
         rows = row.findall(README)
         self.assertEqual(25, len(rows), 'the README directory lists the twenty-five regular apps')
         apps = self.sister_apps()
-        self.assertEqual(19, len(apps))
-        # These five public apps are in the live catalog but not yet in the shared
-        # SisterApps directory bundled by the original suite.
-        catalog = json.loads((ROOT/'site/catalog-v13.json').read_text())
-        for entry in catalog['apps']:
-            if entry['id'] in ('speechengine', 'voiceengine', 'announcer', 'smartgallery', 'kurippu', 'tamilkeyboard', 'phonetophone'):
-                apps[entry['id']] = (entry['releaseUrl'].rsplit('/', 1)[-1].rsplit('-v', 1)[0], entry['version'])
+        # The shared SisterApps directory now lists every public app, including the seven
+        # standalone-module apps (Speech/Voice engines, Announcer, Smart Gallery, Kurippu,
+        # Tamilan Keyboard, Phone to Phone) that were previously supplied from the catalog.
         self.assertEqual(26, len(apps))
         seen = set()
         for title, version, url, tag, asset in rows:

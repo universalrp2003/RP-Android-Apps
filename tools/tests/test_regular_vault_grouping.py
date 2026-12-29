@@ -13,7 +13,8 @@ class RegularVaultGroupingTest(unittest.TestCase):
         self.assertIn('dailyvault', ids[:-1])
         self.assertIn('tvguard', ids[:-1])
         self.assertIn('appdisabler', ids[:-1])
-        self.assertEqual(len(ids[:-1]), 18)
+        # All 25 regular apps plus the separate Store = 26 directory entries.
+        self.assertEqual(len(ids[:-1]), 25)
         self.assertIn('$RELEASE_BASE/tamilan-store-v0.27', source)
         self.assertIn('$RELEASE_BASE/daily-vault-v0.5', source)
         site = (ROOT/'site/index.html').read_text()
