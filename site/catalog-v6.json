@@ -247,15 +247,15 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.21",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.21/Tamilan-Keyboard-v1.21.apk",
-      "size": 927038,
-      "sha256": "b398ab7d76bb9a800ec9b91436f29193c21a1987a91bd17eb10a4eaef5b60615",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.21",
+      "version": "1.22",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.22/Tamilan-Keyboard-v1.22.apk",
+      "size": 927370,
+      "sha256": "596475c3e4cedfe514f24c721601c38cc502904166431880f8a80356bf965917",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.22",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "Android 8+. Large keypad opens automatically in number and phone fields. For inline dictation install RP Speech Recognition Engine 0.7 and grant it microphone access. The keyboard…",
-      "whatsNewTa": "எண் உள்ளீட்டில் பெரிய எண் விசைகள் தானாகத் திறக்கும். குரல் தட்டச்சுக்கு RP Speech Recognition Engine 0.7 தேவை. இந்தப் பதிப்பு நேரடி கைப்பேசியில் சோதிக்கப்படவில்லை."
+      "whatsNewEn": "Select All uses the editor's select-all (safe fallback). Sensitive clips are masked but still paste; copies marked sensitive. Faster lookups, ஸ்ரீ added. Not phone-tested…",
+      "whatsNewTa": "எல்லாத் தேர்வு இனி எடிட்டரின் சொந்த செயலைப் பயன்படுத்தும். சென்சிட்டிவ் கிளிப்புகள் மறைக்கப்படும், ஒட்டுதல் தொடரும். வேகமான தேடல்கள், ஸ்ரீ சேர்ந்தது. கைபேசியில் சோதிக்கப்படவில்லை…"
     }
   ]
 }

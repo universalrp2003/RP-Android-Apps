@@ -51,7 +51,7 @@ jobs:
 
           RELEASES = [
               ("daily-collection-v1.0", "Daily-Collection-v1.0.apk", 7499563, "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3"),
-              ("tamilan-keyboard-v1.21", "Tamilan-Keyboard-v1.21.apk", 927038, "b398ab7d76bb9a800ec9b91436f29193c21a1987a91bd17eb10a4eaef5b60615"),
+              ("tamilan-keyboard-v1.22", "Tamilan-Keyboard-v1.22.apk", 927370, "596475c3e4cedfe514f24c721601c38cc502904166431880f8a80356bf965917"),
               ("kurippu-v1.4", "Kurippu-v1.4.apk", 7302471, "f2a9665f80ca9fbdd8c42a25c80d4e8d9cc7c1f45276f8f0076b558b7b5d69ec"),
               ("animal-sounds-v0.23", "Animal-Sounds-v0.23.apk", 52813729, "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6"),
               ("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a"),
@@ -70,7 +70,7 @@ jobs:
               ("pulseeq-v1.14", "PulseEQ-v1.14.apk", 12231329, "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b"),
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
               ("tvguard-v1.5.12", "Android-TV-Guard-v1.5.12.apk", 12086119, "929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b"),
-              ("rp-voice-engine-v0.9", "RP-Voice-Engine-v0.9.apk", 34379314, "d43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d"),
+              ("rp-voice-engine-v0.10", "RP-Voice-Engine-v0.10.apk", 26910366, "db02ea325ae03916bee0a54a81828189107d87b539a9032b44a0f26c9359e8a3"),
               ("rp-smart-announcer-v0.14", "RP-Smart-Announcer-v0.14.apk", 1921868, "d9baca11f089f535a28534e2f6b97c3bd81e7268dc9a2e8f5af60a4cb184db4f"),
               ("smart-gallery-v0.11", "Smart-Gallery-v0.11.apk", 8815115, "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce"),
               ("smart-file-manager-v0.10", "Smart-File-Manager-v0.10.apk", 18415119, "ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be"),
@@ -104,12 +104,12 @@ jobs:
           test -f site/google07eb97f28234915c.html
           test -f site/sitemap.xml
           test -f site/robots.txt
-          test -s site/apks/Tamilan-Keyboard-v1.21.apk
+          test -s site/apks/Tamilan-Keyboard-v1.22.apk
           test -s site/apks/Kurippu-v1.4.apk
           test -s site/apks/Daily-Collection-v1.0.apk
           test -s site/apks/CleanSweep-v3.22.apk
           test -s site/apks/Android-TV-Guard-v1.5.12.apk
-          test -s site/apks/RP-Voice-Engine-v0.9.apk
+          test -s site/apks/RP-Voice-Engine-v0.10.apk
           test -s site/apks/RP-Smart-Announcer-v0.14.apk
           test -s site/apks/Smart-Gallery-v0.11.apk
           test -s site/apks/Smart-File-Manager-v0.10.apk

@@ -254,8 +254,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.17",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "Android 8+. Large keypad opens automatically in number and phone fields. For inline dictation install RP Speech Recognition Engine 0.7 and grant it microphone access. The keyboard…",
-      "whatsNewTa": "எண் உள்ளீட்டில் பெரிய எண் விசைகள் தானாகத் திறக்கும். குரல் தட்டச்சுக்கு RP Speech Recognition Engine 0.7 தேவை. இந்தப் பதிப்பு நேரடி கைப்பேசியில் சோதிக்கப்படவில்லை."
+      "whatsNewEn": "Select All uses the editor's select-all (safe fallback). Sensitive clips are masked but still paste; copies marked sensitive. Faster lookups, ஸ்ரீ added. Not phone-tested…",
+      "whatsNewTa": "எல்லாத் தேர்வு இனி எடிட்டரின் சொந்த செயலைப் பயன்படுத்தும். சென்சிட்டிவ் கிளிப்புகள் மறைக்கப்படும், ஒட்டுதல் தொடரும். வேகமான தேடல்கள், ஸ்ரீ சேர்ந்தது. கைபேசியில் சோதிக்கப்படவில்லை…"
     },
     {
       "id": "phonetophone",
@@ -344,8 +344,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.7",
       "category": "audio",
       "offlineOnly": true,
-      "whatsNewEn": "Android 8+ ARM64. Select as Android text-to-speech engine after downloading a compatible Tamil or English voice. Explicit downloads require internet; synthesis runs locally…",
-      "whatsNewTa": "குரல் • தமிழ் மற்றும் ஆங்கிலக் குரல்களைப் பதிவிறக்கிய பின் இணையமின்றி உரையை வாசிக்கலாம். அனைத்து கைபேசிகளிலும் சோதிக்கப்படவில்லை. Play Protect எச்சரித்தால் நிறுவ வேண்டாம்…"
+      "whatsNewEn": "Optional voice packs download over HTTPS (SHA-256 verified); synthesis 100% offline once installed. Resampler guards, memory release, English clock + Tamil numbers together…",
+      "whatsNewTa": "குரல் பேக்குகள் விருப்பப்பட்டால் HTTPS-இல் பதிவிறக்கம் (SHA-256 சரிபார்ப்பு); நிறுவிய பின் தொகுப்பு 100% ஆஃப்லைன். எண் மாற்றங்கள், நினைவகப் பாதுகாப்பு…"
     },
     {
       "id": "speechengine",
@@ -359,8 +359,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.7",
       "category": "audio",
       "offlineOnly": true,
-      "whatsNewEn": "Offline Tamil and English dictation for ARM64 Android 8+. Open Speak and allow microphone access once. In Tamilan Keyboard choose a language, tap the mic and pause or tap Stop…",
-      "whatsNewTa": "இணையமின்றி தமிழ் மற்றும் ஆங்கிலத்தில் பேசித் தட்டச்சு செய்யலாம். ஒலிவாங்கி அனுமதி கொடுக்கவும். எல்லா சாதனங்களிலும் சோதிக்கப்படவில்லை."
+      "whatsNewEn": "One shared model cache for app + keyboard dictation — never two models in RAM. Taught corrections now apply in keyboard dictation. Minor memory signals keep it warm. 100% offline…",
+      "whatsNewTa": "செயலியும் விசைப்பலகையும் ஒரே மாதிரி கேஷைப் பகிரும். கற்ற திருத்தங்கள் விசைப்பலகை வாசிப்பிலும் பயன்படும். 100% ஆஃப்லைன். கைபேசியில் சோதிக்கப்படவில்லை…"
     },
     {
       "id": "rpastrology",
