@@ -32,10 +32,6 @@ android {
         applicationId = "com.rpideas.secretmessage"
         minSdk = 26
         targetSdk = 35
-        ndk {
-            // ARM phones/TVs only: strips the unused x86/x86_64 WebRTC native libraries.
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Raise versionCode by one and versionName (1.x.y: y for fixes, x for new features) for every
         // published version, together with EXPECTED_VERSION/EXPECTED_CODE in
@@ -77,6 +73,10 @@ android {
         release {
             // Not shrunk, so JNI and OkHttp behave exactly as in the tested debug build.
             isMinifyEnabled = false
+            // Release APKs carry ARM libraries only: the unused x86/x86_64 WebRTC builds never
+            // run on a phone/TV and roughly halved the download. Debug keeps every ABI so the
+            // x86_64 emulator in CI can still load the native libraries.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 
