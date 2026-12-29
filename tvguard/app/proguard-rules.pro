@@ -84,3 +84,10 @@
 -keep class androidx.savedstate.** { *; }
 -keep class com.google.common.util.concurrent.** { *; }
 -keep class androidx.concurrent.** { *; }
+
+# TvRemoteFocusTest reads activity.homeRequestId directly, so
+# MainActivity's members must keep their real names in the
+# candidate (proven 2026-12-29, signed candidate run 52566029894:
+# NoSuchMethodError getHomeRequestId()I on MainActivity - the
+# class name survived via the manifest, the member did not).
+-keep class com.universalrp.tvguard.ui.MainActivity { *; }
