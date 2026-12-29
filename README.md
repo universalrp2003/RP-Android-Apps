@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [System App Disabler 0.6.0](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.6.0) · 2026-12-29
 - [Phone to Phone 1.3.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.7) · 2026-12-29
 - [Secret Message 1.3.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.1) · 2026-12-29
-- [Smart Gallery 0.12](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.12) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -107,8 +107,8 @@ Remote-friendly TV launcher and file hub; System App Disabler is a separate opti
 
 Disable selected system apps with Shizuku. Disabling essential services can break your device.<br>முக்கிய அமைப்புச் செயலிகளை முடக்கினால் சாதனம் செயலிழக்கலாம்.
 
-**[Download APK · 0.5.6](https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.5.6/System-App-Disabler-v0.5.6.apk)** · 9.0 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-system-app-disabler) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6) · [Source](appdisabler/)
+**[Download APK · 0.6.0](https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.6.0/System-App-Disabler-v0.6.0.apk)** · 9.0 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-system-app-disabler) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.6.0) · [Source](appdisabler/)
 
 ### Secret Message (இரகசிய செய்தி)
 

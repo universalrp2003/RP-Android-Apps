@@ -381,11 +381,11 @@ class GalleryCatalogTest(unittest.TestCase):
                      releaseUrl=phone["releaseUrl"].replace("v1.3.6", "v1.3.7"))
         phone["offlineOnly"] = False
         disabler = next(a for a in expected if a["id"] == "appdisabler")
-        pin = json.loads((ROOT / "docs/appdisabler-0.5.6-publication-authorization.json").read_text())
+        pin = json.loads((ROOT / "docs/appdisabler-0.6.0-publication-authorization.json").read_text())
         self.assertEqual(disabler["version"], "0.5.5")  # shipped Store fallback remains immutable
-        disabler.update(version="0.5.6", size=9011472, sha256=pin["apk_sha256"],
-                        url=disabler["url"].replace("0.5.5", "0.5.6"),
-                        releaseUrl=disabler["releaseUrl"].replace("v0.5.5", "v0.5.6"))
+        disabler.update(version="0.6.0", size=9011468, sha256=pin["apk_sha256"],
+                        url=disabler["url"].replace("0.5.5", "0.6.0"),
+                        releaseUrl=disabler["releaseUrl"].replace("v0.5.5", "v0.6.0"))
         # Honest-catalog correction: live feeds mark System App Disabler not-offline-only
         # (daily read-only HTTPS update check); the shipped Store fallback keeps its flag.
         disabler["offlineOnly"] = False
