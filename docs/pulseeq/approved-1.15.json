@@ -1,0 +1,12 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner instructed fixing the six verified PulseEQ issues (foreground-service type gating, single-slot player listener, cold-start session settings, DeviceEq synchronization and locale formatting, audio focus with headphone-unplug handling, cleartext declaration with the honest offlineOnly catalogue correction) and publishing PulseEQ 1.15 everywhere. The exact candidate bytes passed CI unit tests, browser-update-policy APK inspection, the signed-candidate identity/signer checks and the 1.14 -> 1.15 permission-delta check; no physical-phone or TV test of this exact build is recorded.",
+  "run_id": 52619258371,
+  "run_attempt": 1,
+  "source": "906d50bfa52abc9ae6aa70c08e3dc10bededa118",
+  "artifact_id": 18186552867,
+  "artifact_digest": "sha256:3fe1081f07bb1aedbeb10ef0e5defbaf814d0b97d391ba98082ce13d5b53c601",
+  "apk_sha256": "8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70",
+  "bytes": 1449946,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

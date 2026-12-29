@@ -1,0 +1,37 @@
+name: Publish verified PulseEQ 1.15
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish the exact pinned candidate (off = verify candidate bytes only)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: pulseeq-publish-1-15
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: PulseEQ-1.15-candidate
+          run-id: 52619258371
+          github-token: ${{ github.token }}
+          path: /tmp/pulseeq-release
+      - name: Verify exact signed tested bytes (and publish when requested)
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.publish_release }}" = "true" ]; then
+            python3 tools/publish_pulseeq_1_15.py
+          else
+            python3 tools/publish_pulseeq_1_15.py --verify-only
+          fi
