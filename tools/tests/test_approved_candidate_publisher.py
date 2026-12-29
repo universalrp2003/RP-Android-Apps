@@ -66,10 +66,11 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
         self.assertIn("if 'signerSha256' in receipt and receipt['signerSha256'] != SIGNER:", script)
         self.assertIn('signer_matches != {SIGNER}', script)
-        # The steps are those of the candidate workflow, word for word.
-        workflow = (ROOT / pin['workflow']).read_text()
-        for step in pin['steps']:
-            self.assertIn('- name: ' + step + '\n', workflow)
+        # The 0.5.6 run's steps named the then-public 0.5.1 baseline. The lane has
+        # since moved its baseline to public 0.5.6 (see the 0.6.0 pin), so the
+        # historical step names no longer appear in the workflow; the publisher
+        # checks them against the immutable run record, not the live file.
+        self.assertEqual(pin['steps'][1], 'Download and verify the public 0.5.1 baseline')
 
     def test_appdisabler_060_is_published_without_a_device_test_claim(self):
         pin = publisher.CANDIDATES['appdisabler060']
