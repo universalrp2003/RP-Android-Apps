@@ -1,0 +1,12 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner instructed fixing the four verified calculator/storage issues and publishing Kurippu 1.5 everywhere. The exact candidate bytes passed CI unit tests, lint, signed-build identity checks and the 1.4 -> 1.5 emulator upgrade, including the in-place update preserving notes, totals and calculator history; no physical-phone test of this exact build is recorded.",
+  "run_id": 52591715133,
+  "run_attempt": 1,
+  "source": "40d2e2280b986fb3e096106df1de151eaaa3da7a",
+  "artifact_id": 18175321538,
+  "artifact_digest": "sha256:b832c23a2d9475203179aa98c592154006fbfc89cbcd8e322c22905f80f33ca6",
+  "apk_sha256": "67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c",
+  "bytes": 1206530,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}
