@@ -1,0 +1,39 @@
+{
+  "apk_bytes": 1921868,
+  "apk_name": "RP-Smart-Announcer-v0.14.apk",
+  "apk_sha256": "d9baca11f089f535a28534e2f6b97c3bd81e7268dc9a2e8f5af60a4cb184db4f",
+  "artifact_id": 18109435117,
+  "artifact_name": "RP-Smart-Announcer-0.14",
+  "artifact_sha256": "10e8831b6fa61a081c44392dab13a14e44eb7f07f8b70dcc77c59606b06fd66b",
+  "authorization": "docs/rp-smart-announcer-v0.14-publication-authorization.json",
+  "bundle": [
+    "RP-Smart-Announcer-v0.14.apk",
+    "RP-Smart-Announcer-v0.14.apk.sha256",
+    "permissions.txt"
+  ],
+  "device_summary": "No physical-device test of the 0.14 candidate was made before publication; owner instructed publication everywhere on 2026-12-29. Installed hash not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-smart-announcer-v0.14.md",
+  "package": "com.universalrp.announcer",
+  "physical_device_test": false,
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.INTERNET"
+  ],
+  "run": 52434492545,
+  "source": "d682b69c9045d016931e31ac210ab14af146799c",
+  "steps": [
+    "Check and sign announcer only"
+  ],
+  "tag": "rp-smart-announcer-v0.14",
+  "title": "RP Smart Announcer 0.14",
+  "version": "0.14",
+  "version_code": 14,
+  "workflow": ".github/workflows/announcer-candidate.yml",
+  "bytes": 1921868,
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.14/RP-Smart-Announcer-v0.14.apk",
+  "release_id": 501779128,
+  "asset_id": 962344124,
+  "published_at": "2026-12-29T02:46:00Z",
+  "publisher_run": 52435563029
+}
