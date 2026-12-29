@@ -7,15 +7,15 @@
       "name": "SMS Guard (குறுஞ்செய்தி காவலன்)",
       "tamilName": "குறுஞ்செய்தி காவலன்",
       "packageName": "com.universalrp.smsguard",
-      "version": "1.1.27",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.27/SMS-Guard-v1.1.27.apk",
-      "size": 12788209,
-      "sha256": "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.27",
+      "version": "1.1.28",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.28/SMS-Guard-v1.1.28.apk",
+      "size": 1901697,
+      "sha256": "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.28",
       "category": "privacy",
       "offlineOnly": false,
-      "whatsNewEn": "SMS filtering and blocking stay on this phone; no message content leaves the device.",
-      "whatsNewTa": "குறுஞ்செய்தி வடிப்பான் மற்றும் தடுப்பு கைபேசியிலேயே இருக்கும்; செய்தி உள்ளடக்கம் வெளியே செல்லாது."
+      "whatsNewEn": "Link Scanner now blocks private-network redirects, keeps Safe Browsing queries private, and shows the real reason when a link check fails — with one-tap Re-scan.",
+      "whatsNewTa": "இணைப்பு ஸ்கேனர் இனி தனிப்பட்ட நெட்வொர்க் திருப்பிவிடுதலைத் தடுக்கிறது, Safe Browsing வினவல்களைத் தனிப்பட்டதாக வைத்திருக்கிறது, இணைப்புச் சோதனை தோல்வியின் உண்மையான காரணத்தைக் காட்டுகிறது — ஒரே தட்டில் மீண்டும் சரிபார்."
     },
     {
       "id": "liveguard",

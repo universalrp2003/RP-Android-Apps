@@ -19,7 +19,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         site = (ROOT / 'site/index.html').read_text()
         pages = (ROOT / '.github/workflows/pages.yml').read_text()
         releases = (
-            ('sms-guard-v1.1.27', 'SMS-Guard-v1.1.27.apk', '1.1.27', 12788209, '07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac'),
+            ('sms-guard-v1.1.28', 'SMS-Guard-v1.1.28.apk', '1.1.28', 1901697, '5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4'),
             ('vasanthi-ai-v1.1.6', 'Vasanthi-AI-v1.1.6.apk', '1.1.6', 45794346, '5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829'),
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),

@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [SMS Guard 1.1.28](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.28) · 2026-12-29
 - [Live Guard 3.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22) · 2026-12-29
 - [Tamilan Store 0.33](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33) · 2026-12-28
-- [RP Astrology 0.8.14](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.14) · 2026-12-28
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -86,8 +86,8 @@ Hear place names and destination alerts as you travel.<br>பயணத்தி�
 
 Hear incoming messages in Tamil or English and check suspicious SMS.<br>குறுஞ்செய்திகளைக் கேட்கவும் சந்தேகமான செய்திகளைச் சரிபார்க்கவும்.
 
-**[Download APK · 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.27/SMS-Guard-v1.1.27.apk)** · 12.8 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-sms-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.27) · [Source](smsguard/)
+**[Download APK · 1.1.28](https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.28/SMS-Guard-v1.1.28.apk)** · 1.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-sms-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.28) · [Source](smsguard/)
 
 ### Live Guard (கைபேசி காவலன்)
 

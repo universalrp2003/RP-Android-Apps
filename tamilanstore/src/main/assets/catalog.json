@@ -14,8 +14,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.26",
       "category": "privacy",
       "offlineOnly": false,
-      "whatsNewEn": "SMS filtering and blocking stay on this phone; no message content leaves the device.",
-      "whatsNewTa": "குறுஞ்செய்தி வடிப்பான் மற்றும் தடுப்பு கைபேசியிலேயே இருக்கும்; செய்தி உள்ளடக்கம் வெளியே செல்லாது."
+      "whatsNewEn": "Link Scanner now blocks private-network redirects, keeps Safe Browsing queries private, and shows the real reason when a link check fails — with one-tap Re-scan.",
+      "whatsNewTa": "இணைப்பு ஸ்கேனர் இனி தனிப்பட்ட நெட்வொர்க் திருப்பிவிடுதலைத் தடுக்கிறது, Safe Browsing வினவல்களைத் தனிப்பட்டதாக வைத்திருக்கிறது, இணைப்புச் சோதனை தோல்வியின் உண்மையான காரணத்தைக் காட்டுகிறது — ஒரே தட்டில் மீண்டும் சரிபார்."
     },
     {
       "id": "liveguard",

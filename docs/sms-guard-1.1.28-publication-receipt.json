@@ -1,0 +1,14 @@
+{
+  "tag": "sms-guard-v1.1.28",
+  "release_id": 501748826,
+  "asset_id": 962187074,
+  "published_at": "2026-12-29T02:09:59Z",
+  "asset": "SMS-Guard-v1.1.28.apk",
+  "bytes": 1901697,
+  "sha256": "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4",
+  "promotion_run_id": 52430356134,
+  "source_sha": "44536e4af8fdce5ffe2ea7d09b98ed95d1de578b",
+  "rebuilt": true,
+  "prior_public_assets_unchanged": true,
+  "verification": "Published by smsguard-release workflow run 52430356134 (publish=true) from main; digest and size read from the GitHub release API after publication. Owner phone-tested the same-source test build (run 52428748373, artifact 18104854065) before approving publication; the published file is a separate build and its installed hash was not independently measured."
+}

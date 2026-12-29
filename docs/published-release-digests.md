@@ -890,6 +890,10 @@ SMS Guard 1.1.18 / code 24 (`SMS-Guard-v1.1.18.apk`) was published by [run 45380
 
 `CleanSweep-v3.22.apk` · 2,892,852 bytes · SHA-256 `a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3` · [verified publication](live-guard-3.22-publication-receipt.json)
 
+## SMS Guard 1.1.28 · 29 December 2026
+
+`SMS-Guard-v1.1.28.apk` · 1,901,697 bytes · SHA-256 `5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4` · [verified publication](sms-guard-1.1.28-publication-receipt.json) · published by [run 52430356134](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52430356134) after the owner phone-tested the same-source test build; the published file is a separate build and its installed hash was not independently measured.
+
 SMS Guard 1.1.27 / code 33 was published from the exact candidate artifact without rebuilding ([promotion run 50498284732](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/50498284732)). GitHub reports 12,788,209 bytes and SHA-256 `07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac`. The owner reports the offered candidate works; the installed APK hash was not independently measured.
 
 ### RP Voice Engine 0.9 (20 December 2026)
