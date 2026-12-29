@@ -23,6 +23,7 @@ on:
           - speechengine010
           - speechengine07
           - liveguard321
+          - announcer014
           - announcer013
           - announcer011
           - announcer010
