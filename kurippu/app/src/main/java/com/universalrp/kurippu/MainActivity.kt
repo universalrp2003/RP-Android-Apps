@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +55,34 @@ import kotlinx.coroutines.launch
 
 private val light = lightColorScheme(primary = Color(0xFF275D50), background = Color(0xFFFFFDF7), surface = Color(0xFFF0F2EA), surfaceVariant = Color(0xFFE6EDE7), onBackground = Color(0xFF282C2A), outlineVariant = Color(0xFFBFC7C2))
 private val dark = darkColorScheme(primary = Color(0xFFA8D8C3), background = Color(0xFF141A18), surface = Color(0xFF202A26), surfaceVariant = Color(0xFF2A3831), onBackground = Color(0xFFE0E9E3), outlineVariant = Color(0xFF52645B))
+
+/** Nullables travel as presence flags so the saved list never contains nulls. */
+private val CalculatorStateSaver = listSaver<CalculatorState, Any>(
+    save = { state ->
+        listOf(
+            state.display,
+            state.left != null, state.left ?: "",
+            state.operator != null, state.operator ?: "",
+            state.waiting, state.error, state.overflow, state.approximate, state.leftApproximate, state.finished,
+            state.expression, state.history,
+        )
+    },
+    restore = { saved ->
+        CalculatorState(
+            display = saved[0] as String,
+            left = if (saved[1] as Boolean) saved[2] as String else null,
+            operator = if (saved[3] as Boolean) saved[4] as String else null,
+            waiting = saved[5] as Boolean,
+            error = saved[6] as Boolean,
+            overflow = saved[7] as Boolean,
+            approximate = saved[8] as Boolean,
+            leftApproximate = saved[9] as Boolean,
+            finished = saved[10] as Boolean,
+            expression = (saved[11] as List<*>).map { it as String },
+            history = (saved[12] as List<*>).map { it as String },
+        )
+    }
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: NotebookStore
@@ -120,7 +149,7 @@ private fun SheetScreenContent(store: NotebookStore, darkMode: Boolean, setDarkM
     var calculateNew by rememberSaveable { mutableStateOf(false) }
     var calculatorNew by rememberSaveable { mutableStateOf(false) }
     val calculatorHistory = remember { CalculatorHistory(preferences) }
-    var calculatorState by remember { mutableStateOf(CalculatorState(history = calculatorHistory.load())) }
+    var calculatorState by rememberSaveable(stateSaver = CalculatorStateSaver) { mutableStateOf(CalculatorState(history = calculatorHistory.load())) }
     val focus = LocalFocusManager.current
     val tabScroll = rememberScrollState()
     val scope = rememberCoroutineScope()

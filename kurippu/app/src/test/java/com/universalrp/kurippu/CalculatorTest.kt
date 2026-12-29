@@ -48,4 +48,26 @@ class CalculatorTest {
         assertTrue(rounded.history[1].contains(" ≈ "))
     }
 
+    @Test fun negateImmediatelyAfterEqualsNegatesResultAndChainContinues() {
+        val negated = calculate("5", "+", "3", "=", "±")
+        assertEquals("-8", negated.display)
+        assertFalse(negated.finished)
+        assertEquals("-6", negated.press("+").press("2").press("=").display)
+        assertEquals("8", negated.press("±").display)
+    }
+    @Test fun repeatedLargeMultiplicationsStayBoundedAndErrorInsteadOfGrowing() {
+        val big = "9".repeat(40)
+        var state = CalculatorState()
+        repeat(3) {
+            big.forEach { digit -> state = state.press(digit.toString()) }
+            state = state.press("×")
+            big.forEach { digit -> state = state.press(digit.toString()) }
+            state = state.press("×")
+            assertTrue(state.error)
+            assertTrue(state.overflow)
+            assertEquals("Error", state.display)
+            assertTrue(state.display.length <= 130)
+        }
+        assertFalse(calculate("5", "÷", "0", "=").overflow)
+    }
 }

@@ -10,6 +10,7 @@ data class CalculatorState(
     val operator: String? = null,
     val waiting: Boolean = false,
     val error: Boolean = false,
+    val overflow: Boolean = false,
     val approximate: Boolean = false,
     val leftApproximate: Boolean = false,
     val finished: Boolean = false,
@@ -33,7 +34,7 @@ data class CalculatorState(
             return state.copy(display = d, waiting = false, approximate = false, finished = false)
         }
         if (key == "±") {
-            val d = if (state.waiting || state.finished) "0" else state.display
+            val d = if (state.waiting) "0" else state.display
             return state.copy(display = if (d.startsWith('-')) d.drop(1) else "-$d", waiting = false, finished = false)
         }
         if (key == "⌫") {
@@ -66,13 +67,20 @@ data class CalculatorState(
         val a = BigDecimal(requireNotNull(left)); val b = BigDecimal(display)
         if (operator == "÷" && b.compareTo(BigDecimal.ZERO) == 0) return CalculatorState(display = "Error", error = true, history = history)
         var rounded = leftApproximate
-        val result = when (operator) {
+        var result = when (operator) {
             "+" -> a.add(b)
             "−" -> a.subtract(b)
             "×" -> a.multiply(b)
             "÷" -> try { a.divide(b) } catch (_: ArithmeticException) { rounded = true; a.divide(b, MathContext.DECIMAL128) }
             else -> error("Unknown operation")
         }
-        return copy(display = result.stripTrailingZeros().toPlainString(), approximate = rounded)
+        // Bound growth: cap significant digits, then refuse magnitudes/scales whose plain
+        // string would be unbounded, so repeated × or tiny ÷ error instead of freezing/OOM.
+        if (result.precision() > 34) { result = result.round(MathContext.DECIMAL128); rounded = true }
+        val normalized = result.stripTrailingZeros()
+        if (kotlin.math.abs(normalized.precision() - normalized.scale()) > 60 || normalized.scale() > 60) {
+            return copy(display = "Error", error = true, overflow = true, approximate = false)
+        }
+        return copy(display = normalized.toPlainString(), approximate = rounded)
     }
 }
