@@ -5,8 +5,8 @@ set -euo pipefail
 work="$RUNNER_TEMP/disabler-signed"
 pkg=com.universalrp.appdisabler
 runner=com.universalrp.appdisabler.test/androidx.test.runner.AndroidJUnitRunner
-old="$work/old-0.5.1.apk"
-candidate="$work/System-App-Disabler-0.5.6-signed-candidate.apk"
+old="$work/old-0.5.6.apk"
+candidate="$work/System-App-Disabler-0.6.0-signed-candidate.apk"
 test_apk="$work/disabler-release-androidTest.apk"
 case "$(adb get-serialno | tr -d '\r')" in emulator-*) ;; *) echo 'Refusing a non-emulator' >&2; exit 1;; esac
 for f in "$old" "$candidate" "$test_apk"; do test -s "$f"; done
@@ -74,7 +74,7 @@ test "$uid_before" = "$uid_after"
 # Consume the complete dump before checking it: grep -q can exit on an early match and
 # SIGPIPE adb/tr under pipefail even though the version is correct (exit status 141).
 adb shell dumpsys package "$pkg" | tr -d '\r' > "$work/package-after-upgrade.txt"
-grep -Fq 'versionName=0.5.6' "$work/package-after-upgrade.txt"
+grep -Fq 'versionName=0.6.0' "$work/package-after-upgrade.txt"
 # Does the candidate start outside instrumentation at all? On runs
 # 51065122831/51067510877 the verify session never started while an
 # app process appeared during the wait, so exercise a plain launcher
@@ -102,4 +102,4 @@ test "${#paths[@]}" -eq 1
 installed="$(adb shell sha256sum "${paths[0]}" | tr -d '\r' | awk '{print $1}')"
 expected="$(sha256sum "$candidate" | awk '{print $1}')"
 test "$installed" = "$expected"
-echo "::notice title=Signed Disabler TV checks::Public 0.5.1 updated in place; UID, synthetic preferences and private file survived; four TV focus tests passed on SHA-256 $expected. No real package was disabled."
+echo "::notice title=Signed Disabler TV checks::Public 0.5.6 updated in place; UID, synthetic preferences and private file survived; four TV focus tests passed on SHA-256 $expected. No real package was disabled."

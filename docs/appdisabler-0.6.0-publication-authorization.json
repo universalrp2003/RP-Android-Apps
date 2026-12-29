@@ -1,0 +1,32 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner instructed publishing System App Disabler 0.6.0 with the already-merged verified fixes on 29 December 2026; no physical-device test of this candidate was made",
+  "tag": "system-app-disabler-v0.6.0",
+  "version": "0.6.0",
+  "version_code": 13,
+  "source": "199c2542decc7157180d1716f3f08f0129732d8f",
+  "candidate_run": 52524357467,
+  "run": 52524357467,
+  "workflow": ".github/workflows/appdisabler-signed-tv-candidate.yml",
+  "job": "candidate",
+  "steps": [
+    "Prepare existing signing identity",
+    "Download and verify the public 0.5.6 baseline",
+    "Build signed candidate, instrumentation and release tests",
+    "Verify version, signer, release build and required unit tests",
+    "Upgrade public 0.5.6 and test exact signed bytes on disposable TV",
+    "Create candidate receipt"
+  ],
+  "artifact_id": 18147030792,
+  "artifact_name": "appdisabler-0.6.0-stable-signed-tested-candidate",
+  "artifact_sha256": "a3d17d217db7fea105aa5baf479f305d3c22240d612df52a6883d250ce191727",
+  "apk_sha256": "6f97bd94beada9d5627b58ed3ae979a7f229446da4dd170f9cc5b2d0bd06ea0d",
+  "apk_bytes": null,
+  "candidate_file": "System-App-Disabler-0.6.0-signed-candidate",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical-device test of the 0.6.0 candidate was made before publication. The owner instructed publishing 0.6.0 with the already-merged verified fixes on 29 December 2026. In candidate run 52524357467 the exact signed bytes passed CI release unit tests (22) and lint, a same-signer in-place upgrade over public 0.5.6 on a disposable TV emulator (UID, synthetic preferences and private file survived), and four TV focus tests; no real package was disabled. The installed APK hash was not independently measured on a device and no hash read-back was performed. Not reported either way: an on-device disable/enable cycle result and the installed hash.",
+  "emulator_candidate_test": true,
+  "device_summary": "No physical-device test of the 0.6.0 candidate was made before publication. Emulator same-signer upgrade over public 0.5.6 and TV focus tests passed in candidate run 52524357467; installed hash not independently measured.",
+  "package": "com.universalrp.appdisabler",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

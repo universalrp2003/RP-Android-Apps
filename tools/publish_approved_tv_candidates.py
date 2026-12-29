@@ -532,6 +532,38 @@ CANDIDATES = {
         'title': 'System App Disabler 0.5.6',
         'notes': 'releases/system-app-disabler-v0.5.6.md',
     },
+    'appdisabler060': {
+        'authorization': 'docs/appdisabler-0.6.0-publication-authorization.json',
+        'run': 52524357467,
+        'source': '199c2542decc7157180d1716f3f08f0129732d8f',
+        'workflow': '.github/workflows/appdisabler-signed-tv-candidate.yml',
+        'job': 'candidate',
+        'steps': ('Prepare existing signing identity',
+                  'Download and verify the public 0.5.6 baseline',
+                  'Build signed candidate, instrumentation and release tests',
+                  'Verify version, signer, release build and required unit tests',
+                  'Upgrade public 0.5.6 and test exact signed bytes on disposable TV',
+                  'Create candidate receipt'),
+        'artifact_id': 18147030792,
+        'artifact_name': 'appdisabler-0.6.0-stable-signed-tested-candidate',
+        'artifact_sha256': 'a3d17d217db7fea105aa5baf479f305d3c22240d612df52a6883d250ce191727',
+        # The lane's receipt notice reports the APK digest and byte size; the length is
+        # taken from the receipt in the archive and checked against the bytes.
+        'apk_sha256': '6f97bd94beada9d5627b58ed3ae979a7f229446da4dd170f9cc5b2d0bd06ea0d',
+        'apk_bytes': None,
+        'candidate_file': 'System-App-Disabler-0.6.0-signed-candidate',
+        # No physical-device test of this candidate was made before publication; the
+        # authorization record says so explicitly. The removed permission is refused.
+        'physical_device_test': False,
+        'refused_permissions': ('android.permission.REQUEST_DELETE_PACKAGES',),
+        'package': 'com.universalrp.appdisabler',
+        'version': '0.6.0',
+        'version_code': 13,
+        'tag': 'system-app-disabler-v0.6.0',
+        'apk_name': 'System-App-Disabler-v0.6.0.apk',
+        'title': 'System App Disabler 0.6.0',
+        'notes': 'releases/system-app-disabler-v0.6.0.md',
+    },
     'tvguard': {
         'authorization': 'docs/tvguard-v1.5.12-publication-authorization.json',
         'run': 50725340912,

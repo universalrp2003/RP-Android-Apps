@@ -10,6 +10,7 @@ on:
         options:
           - appdisabler
           - appdisabler056
+          - appdisabler060
           - tvguard
           - filemanager011
           - filemanager010
