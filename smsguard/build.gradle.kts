@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.universalrp.smsguard"
-        versionCode = 33
-        versionName = "1.1.27"
+        versionCode = 34
+        versionName = "1.1.28"
         vectorDrawables.useSupportLibrary = true
         // Retain the existing supported device ABIs.
         ndk {

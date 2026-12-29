@@ -3,6 +3,7 @@ package com.universalrp.smsguard.engine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.IDN
 import java.net.URI
 import java.net.URL
@@ -50,6 +51,7 @@ object LinkSecurityScanner {
         val contentDisposition: String?,
         val tlsFailed: Boolean = false,
         val errorMessage: String? = null,
+        val blockedPrivateHost: Boolean = false,
     )
 
     enum class ThreatDnsVerdict {
@@ -207,6 +209,49 @@ object LinkSecurityScanner {
         }
     }
 
+    /**
+     * SSRF guard: loopback (127.0.0.0/8, ::1), site-local/private (10.0.0.0/8,
+     * 172.16.0.0/12, 192.168.0.0/16, fc00::/7 unique-local), link-local
+     * (169.254.0.0/16, fe80::/10), any-local and multicast destinations are
+     * never valid targets for an SMS link probe.
+     */
+    internal fun isBlockedAddress(address: InetAddress): Boolean {
+        if (address.isLoopbackAddress || address.isSiteLocalAddress ||
+            address.isLinkLocalAddress || address.isAnyLocalAddress ||
+            address.isMulticastAddress) {
+            return true
+        }
+        // Java's isSiteLocalAddress does NOT cover IPv6 unique-local fc00::/7
+        // (and link-local fe80::/10 handling varies), so check the raw prefix too.
+        val bytes = address.address
+        if (bytes.size == 16) {
+            val b0 = bytes[0].toInt() and 0xFF
+            val b1 = bytes[1].toInt() and 0xFF
+            if (b0 and 0xFE == 0xFC) return true // fc00::/7 unique-local
+            if (b0 == 0xFF) return true // ff00::/8 multicast
+            if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return true // fe80::/10 link-local
+        }
+        return false
+    }
+
+    internal fun anyBlockedAddress(addresses: Array<InetAddress>): Boolean =
+        addresses.any { isBlockedAddress(it) }
+
+    /**
+     * Privacy: Google Safe Browsing receives only scheme/host/path — never the
+     * query string or fragment, where SMS links carry personal tokens, phone
+     * numbers and one-time codes. User-info and port are dropped as well.
+     */
+    internal fun sanitizeUrlForThreatLookup(rawUrl: String): String? {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.US) ?: return null
+        if (scheme != "http" && scheme != "https") return null
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+        val hostPart = if (host.contains(':')) "[$host]" else host
+        val path = uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/"
+        return "$scheme://$hostPart$path"
+    }
+
     fun scanAllInMessage(
         body: String,
         sender: SenderIdentity,
@@ -308,6 +353,35 @@ object LinkSecurityScanner {
         val effectiveFinalUrl = redirectProbe.finalUrl.ifBlank { normalizedUrl }
         val finalHost = extractHost(effectiveFinalUrl) ?: initialHost
 
+        // SSRF guard hit: a private/local-network destination is never presented as anything but unsafe.
+        if (redirectProbe.blockedPrivateHost) {
+            return LinkScanResult(
+                originalUrl = rawUrl,
+                normalizedUrl = normalizedUrl,
+                finalUrl = effectiveFinalUrl,
+                displayDomain = finalHost,
+                verdict = LinkVerdict.UNSAFE,
+                reasonEn = "Link redirects to a private or local network address ($finalHost) — blocked for your safety. DO NOT TOUCH!",
+                reasonTa = "$finalHost தனிப்பட்ட/உள்ளூர் நெட்வொர்க் முகவரிக்குத் திருப்பிவிடுகிறது — பாதுகாப்பிற்காகத் தடுக்கப்பட்டது. தொடாதீர்கள்!",
+            )
+        }
+
+        // Plain unencrypted HTTP destination is unsafe for entering any credentials.
+        // Checked before the probe-completeness verdict: cleartext traffic is banned in the
+        // manifest, so an http:// probe can never complete — the danger verdict must not
+        // depend on a completed probe.
+        if (effectiveFinalUrl.startsWith("http://", ignoreCase = true)) {
+            return LinkScanResult(
+                originalUrl = rawUrl,
+                normalizedUrl = normalizedUrl,
+                finalUrl = effectiveFinalUrl,
+                displayDomain = finalHost,
+                verdict = LinkVerdict.UNSAFE,
+                reasonEn = "Unencrypted HTTP page ($finalHost) — no security lock, do not touch!",
+                reasonTa = "பாதுகாப்பு பூட்டு (HTTPS) இல்லாத பாதுகாப்பற்ற தளம் ($finalHost) — தொடாதீர்கள்!",
+            )
+        }
+
         // Re-run full local brand-impersonation / APK / homograph / chat-lure checks against UNSHORTENED destination!
         inspectUrlLocally(
             candidateUrl = effectiveFinalUrl,
@@ -403,7 +477,13 @@ object LinkSecurityScanner {
         // Optional user-configured Google Safe Browsing API v4 secondary check
         val apiKey = safeBrowsingApiKey?.trim()?.takeIf { it.isNotEmpty() }
         if (apiKey != null) {
-            val browsing = transport.querySafeBrowsingOptional(effectiveFinalUrl, apiKey)
+            // Privacy: only scheme/host/path ever leaves the phone toward Safe Browsing.
+            val lookupUrl = sanitizeUrlForThreatLookup(effectiveFinalUrl)
+            val browsing = if (lookupUrl != null) {
+                transport.querySafeBrowsingOptional(lookupUrl, apiKey)
+            } else {
+                null
+            }
             if (browsing == null) {
                 return LinkScanResult(rawUrl, normalizedUrl, effectiveFinalUrl, finalHost,
                     LinkVerdict.PENDING_OFFLINE,
@@ -424,24 +504,27 @@ object LinkSecurityScanner {
         }
 
         // Failure is not a clean scan: DNS resolution alone cannot clear a failed web probe.
+        // The retained-failure reason names the real blocker (server refusal / timeout) so a
+        // later refresh can show it instead of a generic "no internet" line.
         if (!redirectProbe.reachable || redirectProbe.statusCode !in 200..299) {
+            val reasonEn: String
+            val reasonTa: String
+            when {
+                redirectProbe.statusCode in 400..599 -> {
+                    reasonEn = "Server blocked the header check (HTTP ${redirectProbe.statusCode}) — tap Re-scan to retry. No safety verdict yet; do not open."
+                    reasonTa = "சேவையகம் (HTTP ${redirectProbe.statusCode}) தலைப்புச் சோதனையைத் தடுத்தது — மீண்டும் முயற்சிக்க Re-scan தட்டவும். பாதுகாப்பு முடிவு இன்னும் இல்லை; திறக்காதீர்கள்."
+                }
+                !redirectProbe.reachable -> {
+                    reasonEn = "Link check timed out or could not be reached — tap Re-scan to retry. No safety verdict yet; do not open."
+                    reasonTa = "இணைப்புச் சோதனை காலாவதியானது அல்லது எட்ட முடியவில்லை — மீண்டும் முயற்சிக்க Re-scan தட்டவும். பாதுகாப்பு முடிவு இன்னும் இல்லை; திறக்காதீர்கள்."
+                }
+                else -> {
+                    reasonEn = "Web or redirect check incomplete — no safety verdict. Do not open yet."
+                    reasonTa = "இணையதள அல்லது வழிமாற்றுச் சோதனை முடியவில்லை — பாதுகாப்பை உறுதிப்படுத்த முடியாது. இப்போது திறக்காதீர்கள்."
+                }
+            }
             return LinkScanResult(rawUrl, normalizedUrl, effectiveFinalUrl, finalHost,
-                LinkVerdict.PENDING_OFFLINE,
-                "Web or redirect check incomplete — no safety verdict. Do not open yet.",
-                "இணையதள அல்லது வழிமாற்றுச் சோதனை முடியவில்லை — பாதுகாப்பை உறுதிப்படுத்த முடியாது. இப்போது திறக்காதீர்கள்.")
-        }
-
-        // Plain unencrypted HTTP final page without HTTPS upgrade is unsafe for entering any credentials
-        if (effectiveFinalUrl.startsWith("http://", ignoreCase = true)) {
-            return LinkScanResult(
-                originalUrl = rawUrl,
-                normalizedUrl = normalizedUrl,
-                finalUrl = effectiveFinalUrl,
-                displayDomain = finalHost,
-                verdict = LinkVerdict.UNSAFE,
-                reasonEn = "Unencrypted HTTP page ($finalHost) — no security lock, do not touch!",
-                reasonTa = "பாதுகாப்பு பூட்டு (HTTPS) இல்லாத பாதுகாப்பற்ற தளம் ($finalHost) — தொடாதீர்கள்!",
-            )
+                LinkVerdict.PENDING_OFFLINE, reasonEn, reasonTa)
         }
 
         val domainSummary = if (!initialHost.equals(finalHost, ignoreCase = true)) {
@@ -648,6 +731,28 @@ object LinkSecurityScanner {
                     if (u.protocol !in listOf("http", "https") ||
                         inspectUrlLocally(current, u.protocol == "http", null) != null) {
                         return RedirectProbeResult(false, current, 0, null, null)
+                    }
+                    // SSRF guard: resolve before connecting, on EVERY hop (initial + redirects).
+                    // A hostile redirector must not bounce this probe into loopback/private space.
+                    val hopHost = u.host
+                    if (hopHost.isNullOrBlank()) {
+                        return RedirectProbeResult(false, current, lastStatus, contentType, contentDisp)
+                    }
+                    val resolved = try {
+                        InetAddress.getAllByName(hopHost)
+                    } catch (e: Exception) {
+                        return RedirectProbeResult(
+                            reachable = false, finalUrl = current, statusCode = lastStatus,
+                            contentType = contentType, contentDisposition = contentDisp,
+                            errorMessage = "dns: ${e.message}",
+                        )
+                    }
+                    if (anyBlockedAddress(resolved)) {
+                        return RedirectProbeResult(
+                            reachable = false, finalUrl = current, statusCode = lastStatus,
+                            contentType = contentType, contentDisposition = contentDisp,
+                            blockedPrivateHost = true,
+                        )
                     }
                     conn = (u.openConnection() as HttpURLConnection).apply {
                         instanceFollowRedirects = false
@@ -868,6 +973,8 @@ object LinkSecurityScanner {
         }
 
         override fun querySafeBrowsingOptional(url: String, apiKey: String): Boolean? {
+            // Never send SMS query/fragment secrets (tokens, phone numbers) to Google.
+            val lookupUrl = sanitizeUrlForThreatLookup(url) ?: return null
             var conn: HttpURLConnection? = null
             return try {
                 val endpoint = "https://safebrowsing.googleapis.com/v4/threatMatches:find?key=" +
@@ -880,7 +987,7 @@ object LinkSecurityScanner {
                             .put("threatTypes", JSONArray(listOf("MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE")))
                             .put("platformTypes", JSONArray(listOf("ANY_PLATFORM", "ANDROID")))
                             .put("threatEntryTypes", JSONArray(listOf("URL")))
-                            .put("threatEntries", JSONArray().put(JSONObject().put("url", url))),
+                            .put("threatEntries", JSONArray().put(JSONObject().put("url", lookupUrl))),
                     )
                 }.toString()
 

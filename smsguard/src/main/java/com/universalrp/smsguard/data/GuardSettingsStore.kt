@@ -102,6 +102,7 @@ object GuardSettingsStore {
     private const val PREFS_FILE = "sms_guard_prefs_v1"
     private const val SECRET_GSB_KEY = "google_safe_browsing_api_key"
     private const val KEY_LINK_CACHE = "cached_links_v3"
+    private const val KEY_PENDING_REASONS = "pending_link_reasons_v1"
     private const val KEY_SLEEP_QUEUE = "sleep_voice_queue_v1"
     private const val KEY_MUTED_SENDERS = "muted_senders_v1"
     private const val KEY_BILL_REMINDERS = "bill_reminders_v1"
@@ -577,6 +578,29 @@ object GuardSettingsStore {
                 existing.remove(r.originalUrl) // Metadata only; never remove SMS/settings/bills.
             }
         }
+        // Retain real failed-online reasons briefly (see LinkScanCachePolicy); a resolved
+        // verdict for the same URL clears its retained failure reason.
+        val pendingReasons = readPendingReasons(context)
+        for (r in results) {
+            if (r.verdict == LinkVerdict.SAFE || r.verdict == LinkVerdict.UNSAFE) {
+                pendingReasons.remove(r.originalUrl)
+            } else if (LinkScanCachePolicy.shouldRetainPending(r)) {
+                pendingReasons[r.originalUrl] = r
+            }
+        }
+        val pendingArr = JSONArray()
+        for (item in pendingReasons.values.sortedByDescending { it.checkedAtMs }.take(100)) {
+            pendingArr.put(
+                JSONObject()
+                    .put("originalUrl", item.originalUrl)
+                    .put("normalizedUrl", item.normalizedUrl)
+                    .put("finalUrl", item.finalUrl)
+                    .put("displayDomain", item.displayDomain)
+                    .put("reasonEn", item.reasonEn)
+                    .put("reasonTa", item.reasonTa)
+                    .put("checkedAtMs", item.checkedAtMs),
+            )
+        }
         val trimmed = existing.values.sortedByDescending { it.checkedAtMs }.take(400)
         val arr = JSONArray()
         for (item in trimmed) {
@@ -593,7 +617,10 @@ object GuardSettingsStore {
                     .put("checkedAtMs", item.checkedAtMs),
             )
         }
-        prefs(context).edit().putString(KEY_LINK_CACHE, arr.toString()).apply()
+        prefs(context).edit()
+            .putString(KEY_LINK_CACHE, arr.toString())
+            .putString(KEY_PENDING_REASONS, pendingArr.toString())
+            .apply()
     }
 
     fun getCachedLinkResultsMap(context: Context): Map<String, LinkScanResult> {
@@ -621,6 +648,37 @@ object GuardSettingsStore {
                 }
             }
         }.getOrDefault(emptyMap())
+    }
+
+    private fun readPendingReasons(context: Context): LinkedHashMap<String, LinkScanResult> {
+        val raw = prefs(context).getString(KEY_PENDING_REASONS, null) ?: return linkedMapOf()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val map = linkedMapOf<String, LinkScanResult>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val item = LinkScanResult(
+                    originalUrl = o.getString("originalUrl"),
+                    normalizedUrl = o.optString("normalizedUrl"),
+                    finalUrl = o.optString("finalUrl"),
+                    displayDomain = o.optString("displayDomain"),
+                    verdict = LinkVerdict.PENDING_OFFLINE,
+                    reasonEn = o.optString("reasonEn"),
+                    reasonTa = o.optString("reasonTa"),
+                    checkedAtMs = o.optLong("checkedAtMs", 0L),
+                )
+                map[item.originalUrl] = item
+            }
+            map
+        }.getOrDefault(linkedMapOf())
+    }
+
+    /** Fresh failed-online reasons (15-minute TTL) keyed by original URL. */
+    fun getRetainedPendingReasons(context: Context): Map<String, LinkScanResult> {
+        val now = System.currentTimeMillis()
+        return readPendingReasons(context).filterValues {
+            LinkScanCachePolicy.pendingReasonFresh(it.checkedAtMs, now)
+        }
     }
 
     // --- Sleep / Quiet Hours Queued Bank & Money Voice Queue ---

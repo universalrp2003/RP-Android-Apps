@@ -474,6 +474,7 @@ object SmsRepository {
         return try {
             val prefs = GuardSettingsStore.ensureLoaded(context)
             val cachedLinks = GuardSettingsStore.getCachedLinkResultsMap(context)
+            val retainedPendingReasons = GuardSettingsStore.getRetainedPendingReasons(context)
             failureStage = InboxLoadFailureStage.PROVIDER_QUERY
             val (rawRows, hasMore) = queryRawRowsPaged(context, maxMessages.coerceIn(100, 15_000))
             lastLoadHasMoreMessages = hasMore
@@ -502,10 +503,17 @@ object SmsRepository {
                         hasValidatedNetwork = false,
                         messageBody = if (isSent) "" else row.body,
                     )
+                    // A fresh failed-online reason (HTTP 405, timeout, DNS) is more honest
+                    // than the generic offline text when connectivity is actually up.
+                    val retained = if (localCheck.verdict == LinkVerdict.PENDING_OFFLINE) {
+                        retainedPendingReasons[url]
+                    } else {
+                        null
+                    }
                     if (localCheck.verdict == LinkVerdict.UNSAFE) {
                         localCheck
                     } else {
-                        cachedLinks[url] ?: localCheck
+                        cachedLinks[url] ?: retained ?: localCheck
                     }
                 }
                 val finance = if (isSent) {
