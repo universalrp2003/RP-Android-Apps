@@ -23,7 +23,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard'):
+            if app not in ('radio', 'kurippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard'):
                 self.assertEqual(old[app], live[app], app)
         # Animal Sounds 0.23 was published after Store 0.27 shipped: the bundled fallback keeps the
         # 0.22 entry, the live feed names the receipt's exact bytes.
@@ -58,6 +58,12 @@ class StoreCertificateRegression(unittest.TestCase):
                          ('1.35', 'f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4'))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['radio'][key], live['radio'][key])
+        self.assertEqual((old['kurippu']['version'], old['kurippu']['sha256']),
+                         ('1.4', 'f2a9665f80ca9fbdd8c42a25c80d4e8d9cc7c1f45276f8f0076b558b7b5d69ec'))
+        self.assertEqual((live['kurippu']['version'], live['kurippu']['sha256']),
+                         ('1.5', '67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c'))
+        for key in ('id', 'name', 'tamilName', 'packageName'):
+            self.assertEqual(old['kurippu'][key], live['kurippu'][key])
         historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
         self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))

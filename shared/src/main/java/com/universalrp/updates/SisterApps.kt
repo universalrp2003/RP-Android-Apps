@@ -209,7 +209,7 @@ object SisterApps {
             tamilName = "குறிப்பு",
             tagPrefix = "kurippu",
             version = "1.5",
-            publishedVersion = "1.4",
+            publishedVersion = "1.5",
             packageName = "com.universalrp.kurippu",
             aboutLabel = "Kurippu Note (குறிப்பு) — GitHub release",
         ),
