@@ -41,3 +41,29 @@
 -keep class androidx.tracing.** { *; }
 -keep class kotlinx.coroutines.** { *; }
 -keep class androidx.compose.** { *; }
+
+# Same applymapping divergence, app-class side (proven 2026-12-29,
+# signed candidate run 52561607356): TvSignedUpdateTest seeds prefs
+# through TvFeature.key, and the obfuscated enum class 'oz' in the
+# candidate had no getKey() member at all. The release androidTests
+# call these app classes directly, so each must exist under its real
+# name with all members in the candidate dex. This is the complete
+# direct-reference surface of tvguard androidTest (imports audit,
+# 2026-12-29); classes reached only via framework/UI surfaces keep
+# the narrow treatment above.
+-keep class com.universalrp.tvguard.settings.TvFeature { *; }
+-keep class com.universalrp.tvguard.settings.TvFeaturePreferences { *; }
+-keep class com.universalrp.tvguard.settings.TvFeatureSettings { *; }
+-keep class com.universalrp.tvguard.diagnostics.ShizukuDiagnostics { *; }
+-keep class com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences { *; }
+-keep class com.universalrp.tvguard.hardware.StorageTruth { *; }
+-keep class com.universalrp.tvguard.launcher.LaunchableApp { *; }
+-keep class com.universalrp.tvguard.launcher.TvAppCatalog { *; }
+-keep class com.universalrp.tvguard.overlay.OverlaySampler { *; }
+-keep class com.universalrp.tvguard.overlay.StatusOverlayServiceKt { *; }
+-keep class com.universalrp.tvguard.care.DownloadsPreview { *; }
+-keep class com.universalrp.tvguard.ui.ApkScanner { *; }
+-keep class com.universalrp.tvguard.ui.TvRecentAppsKt { *; }
+-keep class com.universalrp.tvguard.web.HubRemote { *; }
+-keep class com.universalrp.tvguard.web.HubShell { *; }
+-keep class com.universalrp.tvguard.web.LocalWebTransferServer { *; }
