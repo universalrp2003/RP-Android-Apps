@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Ramesh Radio 1.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.35) · 2026-12-29
 - [Android TV Guard 1.5.13](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.13) · 2026-12-29
 - [System App Disabler 0.6.0](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.6.0) · 2026-12-29
-- [Phone to Phone 1.3.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.7) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -159,8 +159,8 @@ Log spending and keep notes offline.<br>செலவுகளையும் க
 
 Listen to online radio stations.<br>இணைய வானொலி கேட்கலாம்.
 
-**[Download APK · 1.34](https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.34/Ramesh-Radio-v1.34.apk)** · 15.2 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-ramesh-radio) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.34) · [Source](radio/)
+**[Download APK · 1.35](https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.35/Ramesh-Radio-v1.35.apk)** · 2.8 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-ramesh-radio) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.35) · [Source](radio/)
 
 ### PulseEQ (பல்ஸ்இக்யூ)
 

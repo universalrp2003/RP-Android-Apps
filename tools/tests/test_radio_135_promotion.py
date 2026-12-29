@@ -29,6 +29,7 @@ class Radio135PromotionTest(unittest.TestCase):
         self.assertIn("elif app == 'radio135':", source)
         self.assertIn("if app == 'radio134':", source)
         self.assertIn("members != [pin['apk_name']]", source)
+        self.assertIn("checks.append(('Ramesh-Radio-v1.35.apk'", (ROOT / 'tools/verify_live_three_releases.py').read_text())
 
 if __name__ == '__main__':
     unittest.main()
