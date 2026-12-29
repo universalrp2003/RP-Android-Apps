@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Kurippu · Note 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.5) · 2026-12-29
 - [Ramesh Radio 1.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.35) · 2026-12-29
 - [Android TV Guard 1.5.13](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.13) · 2026-12-29
-- [System App Disabler 0.6.0](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.6.0) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -192,8 +192,8 @@ Explore animal calls and sounds.<br>விலங்குகளின் ஒல�
 
 Write and organize notes.<br>குறிப்புகளை எழுதி ஒழுங்குபடுத்தலாம்.
 
-**[Download APK · 1.4](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.4/Kurippu-v1.4.apk)** · 7.3 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-kurippu) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4) · [Source](kurippu/)
+**[Download APK · 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.5/Kurippu-v1.5.apk)** · 1.2 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-kurippu) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.5) · [Source](kurippu/)
 
 ### Voice Notes (குரல் குறிப்பு)
 

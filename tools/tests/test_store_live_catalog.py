@@ -356,6 +356,11 @@ class GalleryCatalogTest(unittest.TestCase):
         receipt = json.loads((ROOT/"docs/ramesh-radio-v1.35-publication-receipt.json").read_text())
         radio.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["sha256"],
                      url=receipt["url"], releaseUrl=receipt["release_url"])
+        kurippu = next(app for app in expected if app["id"] == "kurippu")
+        receipt = json.loads((ROOT/"docs/kurippu/approved-1.5.json").read_text())
+        self.assertEqual(kurippu["version"], "1.4")  # shipped Store fallback remains immutable
+        kurippu.update(version="1.5", size=receipt["bytes"], sha256=receipt["apk_sha256"],
+                       url=receipt["url"], releaseUrl=receipt["release_url"])
         tv = next(a for a in expected if a["id"] == "tvguard")
         receipt = json.loads((ROOT/"docs/tvguard-v1.5.13-publication-receipt.json").read_text())
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],

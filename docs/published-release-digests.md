@@ -1,3 +1,8 @@
+## Kurippu 1.5
+
+- [Kurippu-v1.5.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.5/Kurippu-v1.5.apk): 1,206,530 bytes; SHA-256 `67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c`; code 12. [Authorization](kurippu/approved-1.5.json)
+- Published without rebuilding from signed candidate run 52591715133 by promotion run 52593794350, after the emulator-verified 1.4 to 1.5 in-place upgrade (notes, totals and calculator history preserved). No physical-phone test of this exact build is recorded.
+
 ## Secret Message 1.3.1 — CI-built, signed and published 29 December 2026
 
 - [Secret-Message-v1.3.1.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.1/Secret-Message-v1.3.1.apk): 40,597,933 bytes; SHA-256 `9b495320492bdc18c7435ee7f03b5226eda4c6e06c1373b3709711008ff02c3d`; code 9.
