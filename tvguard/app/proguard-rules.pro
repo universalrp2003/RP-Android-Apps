@@ -25,3 +25,19 @@
 -keepclassmembers class rikka.shizuku.Shizuku {
     java.lang.Process newProcess(java.lang.String[], java.lang.String[], java.lang.String);
 }
+
+# Release-androidTest mapping divergence (same family proven for App
+# Disabler on 2026-12-22, candidate runs 51039217316/51041303971/
+# 51087976984/51093200691/51099559496): AGP applies the APP mapping
+# (-applymapping) to the release androidTest R8 run, so any class the
+# app obfuscates is renamed in test-code references too, while the
+# androidTest dex expects the target app to provide stdlib/tracing/
+# coroutines/compose classes under their real names. The signed-TV
+# instrumentation then dies resolving e.g. kotlin Intrinsics members,
+# and the lane's emulator step never completes. A full -keep (not
+# -keepnames: members test code references must also not shrink) is
+# the proven fix; the retained library size is the accepted cost.
+-keep class kotlin.** { *; }
+-keep class androidx.tracing.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-keep class androidx.compose.** { *; }
