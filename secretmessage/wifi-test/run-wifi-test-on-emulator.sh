@@ -221,15 +221,18 @@ scroll() {
 # Search either side of the current viewport, including after returning from Guide.
 # Do not assume every preceding target leaves the screen above the next target.
 # Bound both directions; missing controls and dead app processes still fail.
+# The bound is 20 swipes each way because Settings now ends with the full 26-app About
+# directory; the read-only metadata note below that list is more than 12 half-screen
+# swipes from the About links above it.
 scroll_until() {
   local attribute="$1" value="$2" mode="${3:-equals}" direction swipes
   for direction in down up; do
-    for ((swipes=0; swipes<=12; swipes++)); do
+    for ((swipes=0; swipes<=20; swipes++)); do
       app_alive || fail "The app process is not running while looking for: $value"
       if dump_ui && find_node "$attribute" "$value" "$mode" >/dev/null; then
         return 0
       fi
-      if (( swipes < 12 )); then
+      if (( swipes < 20 )); then
         scroll "$direction"
       fi
     done

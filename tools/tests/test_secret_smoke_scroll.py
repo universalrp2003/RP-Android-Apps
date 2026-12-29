@@ -37,7 +37,7 @@ fail() { echo "$1" >&2; exit 42; }
     def test_missing_control_is_still_a_bounded_failure(self):
         result=self.probe(5,99)
         self.assertEqual(result.returncode,42)
-        self.assertIn('moves=24',result.stderr)
+        self.assertIn('moves=40',result.stderr)  # 20 bounded swipes down + 20 up
         self.assertIn('required',result.stderr)
 
     def test_dead_app_is_not_recovered_or_ignored(self):
