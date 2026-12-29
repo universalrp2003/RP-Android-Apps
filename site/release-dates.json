@@ -2,7 +2,6 @@
   "source": "GitHub Releases published_at (UTC)",
   "releases": {
     "animal-sounds-v0.23": "2026-12-15T15:07:42Z",
-    "smart-file-manager-v0.10": "2026-12-16T09:59:50Z",
     "tvguard-v1.5.12": "2026-12-21T04:53:49Z",
     "pulseeq-v1.14": "2026-12-14T11:34:26Z",
     "daily-collection-v1.0": "2026-12-12T08:51:42Z",
@@ -18,7 +17,6 @@
     "voice-notes-v1.3.4": "2026-11-01T09:57:54Z",
     "daily-vault-v0.5": "2026-10-30T17:37:40Z",
     "rp-vocal-remover-studio-v0.1.16": "2026-10-29T12:11:23Z",
-    "smart-gallery-v0.11": "2026-12-24T05:06:01Z",
     "tamilan-store-v0.33": "2026-12-28T15:21:41Z",
     "sms-guard-v1.1.28": "2026-12-29T02:09:59Z",
     "system-app-disabler-v0.5.6": "2026-12-24T11:07:21Z",
@@ -26,6 +24,8 @@
     "rp-speech-recognition-engine-v0.11": "2026-12-29T04:43:42Z",
     "tamilan-keyboard-v1.23": "2026-12-29T06:20:25Z",
     "rp-voice-engine-v0.11": "2026-12-29T06:20:55Z",
-    "rp-smart-announcer-v0.15": "2026-12-29T06:20:35Z"
+    "rp-smart-announcer-v0.15": "2026-12-29T06:20:35Z",
+    "smart-gallery-v0.12": "2026-12-29T08:34:12Z",
+    "smart-file-manager-v0.11": "2026-12-29T08:33:58Z"
   }
 }

@@ -270,14 +270,14 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
                          ('com.universalrp.smartfiles', '0.5', 8845770,
                           'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6'))
         # Store 0.27 carries 0.5 in its own list. The feed it reads names what is published now:
-        # 0.9 since 16 December 2026. Only the
+        # 0.11 since 29 December 2026. Only the
         # version fields differ.
         live = next(a for a in json.loads((ROOT/'site/catalog-v9.json').read_text())['apps'] if a['id'] == 'filemanager')
         self.assertEqual((live['packageName'], live['version'], live['size'], live['sha256']),
-                         ('com.universalrp.smartfiles', '0.10', 18415119,
-                          'ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be'))
-        self.assertEqual(live['url'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk')
-        self.assertEqual(live['releaseUrl'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10')
+                         ('com.universalrp.smartfiles', '0.11', 8881857,
+                          'f10f6006a60d3fea62fd3b162e894c6838c7ce61d9c18d976f0c60ce9365a682'))
+        self.assertEqual(live['url'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.11/Smart-File-Manager-v0.11.apk')
+        self.assertEqual(live['releaseUrl'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.11')
         # Presentation metadata (category/whatsNew, Store 0.33+) is outside the identity comparison;
         # the 0.27-era fixture predates it while the live feed carries the bundled snapshot's values.
         presentation = ('category', 'offlineOnly', 'whatsNewEn', 'whatsNewTa')
@@ -355,11 +355,11 @@ class GalleryCatalogTest(unittest.TestCase):
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],
                   url=receipt["url"], releaseUrl=receipt["release_url"])
         gallery = next(a for a in expected if a["id"] == "smartgallery")
-        authorization = json.loads((ROOT / "docs/smart-gallery-v0.11-publication-authorization.json").read_text())
+        authorization = json.loads((ROOT / "docs/smart-gallery-v0.12-publication-authorization.json").read_text())
         self.assertEqual(gallery["version"], "0.10")  # shipped Store fallback remains immutable
-        gallery.update(version="0.11", size=authorization["apk_bytes"], sha256=authorization["apk_sha256"],
-                       url=gallery["url"].replace("0.10", "0.11"),
-                       releaseUrl=gallery["releaseUrl"].replace("v0.10", "v0.11"))
+        gallery.update(version="0.12", size=authorization["apk_bytes"], sha256=authorization["apk_sha256"],
+                       url=gallery["url"].replace("0.10", "0.12"),
+                       releaseUrl=gallery["releaseUrl"].replace("v0.10", "v0.12"))
         secret = next(a for a in expected if a["id"] == "secretmessage")
         self.assertEqual(secret["version"], "1.2.0")  # shipped Store fallback remains immutable
         secret.update(version="1.3.0", size=78801832, sha256="5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
@@ -376,9 +376,14 @@ class GalleryCatalogTest(unittest.TestCase):
         # not-offline-only (local Wi-Fi transfer + daily release check); the shipped Store
         # fallback snapshot keeps its original flag.
         fm["offlineOnly"] = False
+        pin = json.loads((ROOT / "docs/smart-file-manager-v0.11-publication-authorization.json").read_text())
+        self.assertEqual(fm["version"], "0.10")  # shipped Store fallback remains immutable
+        fm.update(version="0.11", size=pin["apk_bytes"], sha256=pin["apk_sha256"],
+                  url=fm["url"].replace("0.10", "0.11"),
+                  releaseUrl=fm["releaseUrl"].replace("v0.10", "v0.11"))
         self.assertEqual(expected, live["apps"])
-        self.assertEqual(live["apps"][-1]["version"], "0.11")
-        self.assertEqual(live["apps"][-1]["sha256"], "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce")
+        self.assertEqual(live["apps"][-1]["version"], "0.12")
+        self.assertEqual(live["apps"][-1]["sha256"], "6840ea24867c975f201045eb4dce6237e61836b5a6b6acf11daeacaab39c05d7")
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual([a["version"] for a in current["apps"][-4:-2]], ["0.10", "0.7"])
             latest = json.loads((ROOT/"site/catalog-v13.json").read_text())

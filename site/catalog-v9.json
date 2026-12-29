@@ -292,15 +292,15 @@
       "name": "Smart File Manager",
       "tamilName": "ஸ்மார்ட் கோப்பு மேலாளர்",
       "packageName": "com.universalrp.smartfiles",
-      "version": "0.10",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk",
-      "size": 18415119,
-      "sha256": "ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10",
+      "version": "0.11",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.11/Smart-File-Manager-v0.11.apk",
+      "size": 8881857,
+      "sha256": "f10f6006a60d3fea62fd3b162e894c6838c7ce61d9c18d976f0c60ce9365a682",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.11",
       "category": "daily",
       "offlineOnly": false,
-      "whatsNewEn": "Open folders refresh on changes and on return. Pull down at the top to reload Downloads or even an empty folder.",
-      "whatsNewTa": "புதிய கோப்புகள் தானாகக் காட்டப்படும். புதுப்பிக்க மேலிருந்து கீழே இழுக்கவும். அனைத்து சாதனங்களிலும் சோதிக்கப்படவில்லை."
+      "whatsNewEn": "Lock-on screens now hide from screenshots and Recent Apps previews. Archive extraction stops safely before storage fills. Smaller ARM-only build. Not phone-tested…",
+      "whatsNewTa": "பூட்டு திரைகள் திரைப்படங்களிலிருந்தும் முன்னோட்டங்களிலிருந்தும் பாதுகாக்கப்படும். சேமிப்பு நிரம்பும் முன் பிரித்தெடுத்தல் நிற்கும். கைபேசியில் சோதிக்கப்படவில்லை…"
     }
   ]
 }
