@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import com.universalrp.tvguard.web.shellQuote
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.Inet4Address
@@ -12,6 +13,9 @@ import java.net.NetworkInterface
 import java.util.concurrent.TimeUnit
 
 object DebloatEngine {
+
+    /** Strict dotted package-name shape; anything else never reaches a root shell command. */
+    private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 
     fun scanInstalledApps(context: Context): List<AppDebloatItem> {
         val pm = context.packageManager
@@ -104,7 +108,10 @@ object DebloatEngine {
      * This works on both system apps and user apps even when /system is mounted read-only!
      */
     fun removeWithRoot(packageName: String): Result<String> {
-        val cmd = "pm uninstall -k --user 0 $packageName"
+        if (!PACKAGE_NAME_REGEX.matches(packageName)) {
+            return Result.failure(IllegalArgumentException("Invalid package name: $packageName"))
+        }
+        val cmd = "pm uninstall -k --user 0 ${shellQuote(packageName)}"
         val res = executeRootCommand(cmd)
         return if (res.isSuccess) {
             Result.success("Uninstalled: $packageName")
@@ -117,7 +124,10 @@ object DebloatEngine {
      * Freezes/disables package via root: `pm disable-user --user 0 <package>`
      */
     fun disableWithRoot(packageName: String): Result<String> {
-        val cmd = "pm disable-user --user 0 $packageName"
+        if (!PACKAGE_NAME_REGEX.matches(packageName)) {
+            return Result.failure(IllegalArgumentException("Invalid package name: $packageName"))
+        }
+        val cmd = "pm disable-user --user 0 ${shellQuote(packageName)}"
         val res = executeRootCommand(cmd)
         return if (res.isSuccess) {
             Result.success("Disabled: $packageName")
@@ -134,7 +144,7 @@ object DebloatEngine {
             data = Uri.parse("package:$packageName")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
-        context.startActivity(intent)
+        runCatching { context.startActivity(intent) }
     }
 
     /**

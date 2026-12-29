@@ -178,7 +178,7 @@
       "sha256": "929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12",
       "category": "privacy",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "This is the same APK file that was tested, not a rebuild. It installs over 1.5.10 without uninstalling; favourites, hidden apps and settings are kept.",
       "whatsNewTa": "சோதிக்கப்பட்ட அதே APK கோப்புதான் இது; மறுபடி உருவாக்கப்படவில்லை. 1.5.10-இன் மேல் நேரடியாக நிறுவலாம்; பிடித்தவை, மறைத்த செயலிகள், அமைப்புகள் அப்படியே இருக்கும்."
     },
