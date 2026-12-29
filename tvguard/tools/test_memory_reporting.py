@@ -24,7 +24,7 @@ class MemoryReportingTest(unittest.TestCase):
         self.assertIn('require device evidence before publication', verifier)
         self.assertIn('require physical-device', (root / 'docs/tvguard-home-controls-candidate.md').read_text())
         self.assertIn('adb install "$public1511"', smoke)
-        self.assertIn('Android-TV-Guard-1.5.12-signed-candidate.apk', smoke)
+        self.assertIn('Android-TV-Guard-1.5.13-signed-candidate.apk', smoke)
 
 if __name__ == '__main__':
     unittest.main()
