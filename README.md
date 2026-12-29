@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [PulseEQ 1.15](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.15) · 2026-12-29
 - [Kurippu · Note 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.5) · 2026-12-29
 - [Ramesh Radio 1.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.35) · 2026-12-29
-- [Android TV Guard 1.5.13](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.13) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -166,8 +166,8 @@ Listen to online radio stations.<br>இணைய வானொலி கேட்
 
 Adjust the equalizer for music playback.<br>இசையின் ஒலியமைப்பை மாற்றலாம்.
 
-**[Download APK · 1.14](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.14/PulseEQ-v1.14.apk)** · 12.2 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-pulseeq) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.14) · [Source](equalizer/)
+**[Download APK · 1.15](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.15/PulseEQ-v1.15.apk)** · 1.4 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-pulseeq) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.15) · [Source](equalizer/)
 
 ### RP Vocal Remover Studio (இசை மட்டும் வேண்டும்)
 
