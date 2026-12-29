@@ -19,12 +19,12 @@ class MemoryReportingTest(unittest.TestCase):
         verifier = (ROOT / 'tools/verify_signed_artifacts.sh').read_text()
         smoke = (ROOT / 'tools/signed_candidate_smoke.sh').read_text()
         self.assertIn('tvguard-v1.5.11', workflow)
-        self.assertIn('public-1511-badging.txt', verifier)
+        self.assertIn('public-1512-badging.txt', verifier)
         self.assertIn('EVIDENCE-REQUIRED: (yes|no)', verifier)
         self.assertIn('require device evidence before publication', verifier)
         self.assertIn('require physical-device', (root / 'docs/tvguard-home-controls-candidate.md').read_text())
         self.assertIn('adb install "$public1511"', smoke)
-        self.assertIn('Android-TV-Guard-1.5.12-signed-candidate.apk', smoke)
+        self.assertIn('Android-TV-Guard-1.5.13-signed-candidate.apk', smoke)
 
 if __name__ == '__main__':
     unittest.main()

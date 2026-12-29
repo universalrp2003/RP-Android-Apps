@@ -12,7 +12,7 @@ spec.loader.exec_module(publisher)
 
 class ApprovedCandidatePublisherTests(unittest.TestCase):
     def test_only_the_owner_authorized_immutable_candidates_are_selectable(self):
-        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tamilanstore032', 'tamilanstore031', 'tamilanstore030', 'tamilanstore029', 'tamilanstore028', 'keyboard114', 'keyboard119', 'keyboard120', 'keyboard121', 'keyboard122', 'keyboard123', 'keyboard118', 'keyboard117', 'speechengine09', 'speechengine010', 'speechengine011', 'speechengine07', 'liveguard321', 'announcer014', 'announcer015', 'announcer013', 'announcer011', 'announcer010', 'voiceengine010', 'voiceengine011', 'voiceengine09', 'voiceengine08', 'voiceengine07', 'smartgallery011', 'smartgallery012', 'appdisabler056', 'smartgallery010', 'smartgallery09', 'smartgallery08', 'appdisabler060', 'filemanager010', 'filemanager011', 'tvguard', 'filemanager', 'animalvoice', 'smartgallery'})
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tamilanstore032', 'tamilanstore031', 'tamilanstore030', 'tamilanstore029', 'tamilanstore028', 'keyboard114', 'keyboard119', 'keyboard120', 'keyboard121', 'keyboard122', 'keyboard123', 'keyboard118', 'keyboard117', 'speechengine09', 'speechengine010', 'speechengine011', 'speechengine07', 'liveguard321', 'announcer014', 'announcer015', 'announcer013', 'announcer011', 'announcer010', 'voiceengine010', 'voiceengine011', 'voiceengine09', 'voiceengine08', 'voiceengine07', 'smartgallery011', 'smartgallery012', 'appdisabler056', 'smartgallery010', 'smartgallery09', 'smartgallery08', 'appdisabler060', 'filemanager010', 'filemanager011', 'tvguard', 'tvguard1513', 'filemanager', 'animalvoice', 'smartgallery'})
         workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
         for app in publisher.CANDIDATES:
             self.assertIn(f'          - {app}\n', workflow)
@@ -91,6 +91,28 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertEqual(pin['candidate_file'], 'System-App-Disabler-0.6.0-signed-candidate')
         # The headline fix: the publisher refuses the removed permission.
         self.assertEqual(pin['refused_permissions'], ('android.permission.REQUEST_DELETE_PACKAGES',))
+        # The steps are those of the candidate workflow, word for word.
+        workflow = (ROOT / pin['workflow']).read_text()
+        for step in pin['steps']:
+            self.assertIn('- name: ' + step + '\n', workflow)
+
+    def test_tvguard_1513_is_published_without_a_device_test_claim(self):
+        pin = publisher.CANDIDATES['tvguard1513']
+        approval = json.loads((ROOT / pin['authorization']).read_text())
+        # Honest record: no physical-device test of these bytes was made.
+        self.assertIs(pin['physical_device_test'], False)
+        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('1.5.13', 20, 52570772933))
+        self.assertEqual(approval['apk_sha256'], pin['apk_sha256'])
+        self.assertIsNone(pin['apk_bytes'])
+        self.assertIsNone(approval['apk_bytes'])
+        note = approval['physical_device_test_note']
+        self.assertIn('No physical-device test', note)
+        self.assertIn('was not independently measured', note)
+        self.assertIn('Not reported either way', note)
+        self.assertTrue(approval['emulator_candidate_test'])
+        self.assertEqual(pin['tag'], 'tvguard-v' + pin['version'])
+        self.assertEqual(pin['apk_name'], 'Android-TV-Guard-v' + pin['version'] + '.apk')
+        self.assertEqual(pin['candidate_file'], 'Android-TV-Guard-1.5.13-signed-candidate')
         # The steps are those of the candidate workflow, word for word.
         workflow = (ROOT / pin['workflow']).read_text()
         for step in pin['steps']:

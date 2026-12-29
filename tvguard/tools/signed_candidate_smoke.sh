@@ -6,9 +6,9 @@ set -euo pipefail
 work="$RUNNER_TEMP/tvguard-signed-candidate"
 old="$RUNNER_TEMP/tvguard-old-debug/tvguard-debug.apk"
 fixture="$work/synthetic-older-same-key.apk"
-candidate="$work/Android-TV-Guard-1.5.12-signed-candidate.apk"
+candidate="$work/Android-TV-Guard-1.5.13-signed-candidate.apk"
 public="$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.3.apk"
-public1510="$RUNNER_TEMP/tvguard-public-1510/Android-TV-Guard-v1.5.10.apk"
+public1512="$RUNNER_TEMP/tvguard-public-1512/Android-TV-Guard-v1.5.12.apk"
 public1511="$RUNNER_TEMP/tvguard-public-1511/Android-TV-Guard-v1.5.11.apk"
 test_apk="$work/tvguard-release-androidTest.apk"
 package=com.universalrp.tvguard
@@ -19,7 +19,7 @@ case "$serial" in
   emulator-*) ;;
   *) echo 'Refusing to change packages on anything except a disposable emulator.' >&2; exit 1 ;;
 esac
-for path in "$old" "$fixture" "$candidate" "$test_apk" "$public" "$public1510" "$public1511"; do test -s "$path"; done
+for path in "$old" "$fixture" "$candidate" "$test_apk" "$public" "$public1512" "$public1511"; do test -s "$path"; done
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
@@ -91,7 +91,7 @@ python3 tvguard/tools/verify_instrumentation.py "$work/internal-storage.log" \
 # Also check that the focus tests restored the synthetic choices.
 run_probe verify
 
-# Reinstall the same signed version in place, as a user updating an earlier 1.5.12 candidate would.
+# Reinstall the same signed version in place, as a user updating an earlier 1.5.13 candidate would.
 adb install -r "$candidate"
 run_probe verify
 
@@ -107,10 +107,10 @@ uid_after="$(adb shell pm list packages -U "$package" | tr -d '\r' | sed -n 's/.
 test "$uid_before" = "$uid_after"
 run_probe verify
 
-# 1.5.10 is the version the website and the store offer today and the owner's TV runs, so it is
-# what TVs will be updating from. Update its exact public bytes in place, keeping the synthetic data and the UID.
+# 1.5.12 is the version the website and the store offer today, so it is what TVs will be
+# updating from. Update its exact public bytes in place, keeping the synthetic data and the UID.
 adb uninstall "$package"
-adb install "$public1510"
+adb install "$public1512"
 adb install -r -t "$test_apk"
 run_probe seed
 uid_before="$(adb shell pm list packages -U "$package" | tr -d '\r' | sed -n 's/.*uid://p')"
@@ -120,7 +120,7 @@ uid_after="$(adb shell pm list packages -U "$package" | tr -d '\r' | sed -n 's/.
 test "$uid_before" = "$uid_after"
 run_probe verify
 
-# Upgrade the latest published 1.5.11 in place on the disposable emulator.
+# Upgrade the public 1.5.11 bytes in place on the disposable emulator.
 adb uninstall "$package"
 adb install "$public1511"
 adb install -r -t "$test_apk"
@@ -138,4 +138,4 @@ test "${#installed_paths[@]}" -eq 1
 installed_sha="$(adb shell sha256sum "${installed_paths[0]}" | tr -d '\r' | awk '{print $1}')"
 candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 test "$installed_sha" = "$candidate_sha"
-echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic, public 1.5.3, 1.5.10 and 1.5.11 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; nine TV focus tests and synthetic Downloads safety tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."
+echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic, public 1.5.3, 1.5.11 and 1.5.12 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; nine TV focus tests and synthetic Downloads safety tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."

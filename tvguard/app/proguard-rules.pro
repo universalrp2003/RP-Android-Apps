@@ -25,3 +25,54 @@
 -keepclassmembers class rikka.shizuku.Shizuku {
     java.lang.Process newProcess(java.lang.String[], java.lang.String[], java.lang.String);
 }
+
+# Release-androidTest mapping divergence (same family proven for App
+# Disabler on 2026-12-22, candidate runs 51039217316/51041303971/
+# 51087976984/51093200691/51099559496): AGP applies the APP mapping
+# (-applymapping) to the release androidTest R8 run, so any class the
+# app obfuscates is renamed in test-code references too, while the
+# androidTest dex expects the target app to provide stdlib/tracing/
+# coroutines/compose classes under their real names. The signed-TV
+# instrumentation then dies resolving e.g. kotlin Intrinsics members,
+# and the lane's emulator step never completes. A full -keep (not
+# -keepnames: members test code references must also not shrink) is
+# the proven fix; the retained library size is the accepted cost.
+-keep class kotlin.** { *; }
+-keep class androidx.tracing.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-keep class androidx.compose.** { *; }
+
+# App-class side of the same divergence (proven in stages
+# 2026-12-29, signed candidate runs 52561607356/52563760068/
+# 52566029894/52568520622): the release androidTests reference
+# app classes directly AND transitively - e.g. TvFeature.key,
+# MainActivity.homeRequestId, DownloadsPreview.list(...).files
+# (DownloadResult, a sibling type of the kept object). AGP
+# applies the app mapping to the androidTest R8 run, so any app
+# member the app itself does not use shrinks away candidate-side
+# while the test reference dangles (NoSuchMethodError). The
+# transitive surface (return types of kept classes, data-class
+# properties) cannot be enumerated reliably - each targeted keep
+# just moved the failure to the next type. Keeping the whole app
+# package under real names ends the family deterministically;
+# the retained names/size are the accepted cost, exactly as for
+# the library trees above (App Disabler precedent, 2026-12-22).
+# The Shizuku reflective member above stays as-is.
+-keep class com.universalrp.tvguard.** { *; }
+
+# Same family, proven for App Disabler 2026-12-22 (runs
+# 51102104785/51104668254) and for TV Guard 2026-12-29 (signed
+# candidate run 52563760068 died on androidx.collection
+# mutableIntObjectMapOf): applymapping rewrites test references
+# to candidate-obfuscated names, but members the app itself does
+# not use shrink away. lifecycle/savedstate ride along because
+# createAndroidComposeRule drives the activity through exactly
+# those trees; the concurrent trees are the ListenableFuture
+# bridge compose-test code resolves. Mirrors the complete proven
+# set in appdisabler/app/proguard-rules.pro - adding one tree per
+# candidate run just burns a run per tree.
+-keep class androidx.collection.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keep class androidx.savedstate.** { *; }
+-keep class com.google.common.util.concurrent.** { *; }
+-keep class androidx.concurrent.** { *; }
