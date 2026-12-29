@@ -1,0 +1,34 @@
+{
+  "apk_bytes": 8795056,
+  "apk_name": "Smart-Gallery-v0.12.apk",
+  "apk_sha256": "6840ea24867c975f201045eb4dce6237e61836b5a6b6acf11daeacaab39c05d7",
+  "artifact_id": 18124035431,
+  "artifact_name": "Smart-Gallery-0.12-candidate",
+  "artifact_sha256": "15145e07474aeb98d794b81e98c5f9b4805f47c26b174022ef190cfd02674a9b",
+  "authorization": "docs/smart-gallery-v0.12-publication-authorization.json",
+  "bundle": [
+    "Smart-Gallery-v0.12.apk",
+    "Smart-Gallery-v0.12.apk.sha256",
+    "permissions.txt"
+  ],
+  "device_summary": "No physical-device test of the 0.12 candidate was made before publication. The owner instructed fixing the verified Smart Gallery issues on 2026-12-29 after CI verified the same-source build (unit tests, lint, release signing and the Android 15 emulator suite in the candidate run); the installed file hash was not independently measured.",
+  "job": "verify",
+  "notes": "releases/smart-gallery-v0.12.md",
+  "package": "com.universalrp.smartgallery",
+  "physical_device_test": true,
+  "refused_permissions": [
+    "android.permission.INTERNET",
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "run": 52469629418,
+  "source": "48fe9152edd42ed0b0e689284ebcad3e4a2ac4c7",
+  "steps": [
+    "Check and sign gallery only",
+    "Exercise gallery on Android 15"
+  ],
+  "tag": "smart-gallery-v0.12",
+  "title": "Smart Gallery 0.12",
+  "version": "0.12",
+  "version_code": 12,
+  "workflow": ".github/workflows/smartgallery-candidate.yml"
+}
