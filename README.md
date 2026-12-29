@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
-- [RP Smart Announcer 0.14](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.14) · 2026-12-29
-- [SMS Guard 1.1.28](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.28) · 2026-12-29
-- [Live Guard 3.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22) · 2026-12-29
+- [RP Voice Engine 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.10) · 2026-12-29
+- [RP Speech Recognition Engine 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.11) · 2026-12-29
+- [Tamilan Keyboard 1.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.22) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -32,22 +32,22 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 Type Tamil or English. For voice typing, install the speech engine below.<br>தமிழிலும் ஆங்கிலத்திலும் தட்டச்சு செய்யலாம். குரல் தட்டச்சுக்கு அடுத்த செயலியையும் நிறுவவும்.
 
-**[Download APK · 1.21](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.21/Tamilan-Keyboard-v1.21.apk)** · 0.9 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.21) · [Source](tamilkeyboard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tamilan-keyboard-guide.html)
+**[Download APK · 1.22](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.22/Tamilan-Keyboard-v1.22.apk)** · 0.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.22) · [Source](tamilkeyboard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tamilan-keyboard-guide.html)
 
 ### RP Speech Recognition Engine (குரல் தட்டச்சு)
 
 Turn speech into text offline. Choose Tamil or English and allow microphone access.<br>இணையமின்றிப் பேச்சை எழுத்தாக மாற்றலாம்.
 
-**[Download APK · 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.10/RP-Speech-Recognition-Engine-v0.10.apk)** · 265.6 MB · Android 8.0+ · ARM64<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-speechengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.10) · [Source](speechengine/)
+**[Download APK · 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.11/RP-Speech-Recognition-Engine-v0.11.apk)** · 265.6 MB · Android 8.0+ · ARM64<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-speechengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.11) · [Source](speechengine/)
 
 ### RP Voice Engine (குரல்)
 
 Read text aloud offline. This is the text-to-speech engine, not the dictation app.<br>எழுத்துகளைக் குரலில் கேட்கலாம்.
 
-**[Download APK · 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.9/RP-Voice-Engine-v0.9.apk)** · 34.4 MB · Android 8.0+ · ARM64<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.9) · [Source](voiceengine/)
+**[Download APK · 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.10/RP-Voice-Engine-v0.10.apk)** · 26.9 MB · Android 8.0+ · ARM64<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.10) · [Source](voiceengine/)
 
 ### RP Smart Announcer (அறிவிப்பான்)
 
