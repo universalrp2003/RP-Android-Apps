@@ -74,7 +74,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # 3.14 is published; 3.15 is the owner-authorized next candidate (Tamil date line,
             # rain graph scaling, storm rows only when the saved place is threatened).
             'cleaner': ('3.22', '127', 'live-guard-v3.22'),
-            'radio': ('1.34', '34', 'ramesh-radio-v1.34'),
+            'radio': ('1.35', '35', 'ramesh-radio-v1.35'),
             # 1.14 is published (LED spectrum removed, named saved curves, strong and weak
             # sound ranges of the song).
             'equalizer': ('1.14', '15', 'pulseeq-v1.14'),

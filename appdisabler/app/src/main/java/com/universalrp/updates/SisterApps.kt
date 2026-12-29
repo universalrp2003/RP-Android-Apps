@@ -64,7 +64,7 @@ object SisterApps {
             name = "Ramesh Radio",
             tamilName = "தமிழன் வானொலி",
             tagPrefix = "ramesh-radio",
-            version = "1.34",
+            version = "1.35",
             publishedVersion = "1.34",
             packageName = "com.universalrp.tamilnadufm",
             aboutLabel = "Ramesh Radio (தமிழன் வானொலி) — GitHub release",
