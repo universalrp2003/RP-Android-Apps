@@ -12,11 +12,12 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.rpideas.secretmessage.preview.BuildConfig
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
-import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Phone to Phone checking for its own newer release, and saying so once.
@@ -26,9 +27,10 @@ import org.json.JSONArray
  * website or the Store and look — so a phone could sit on an old version indefinitely.
  *
  * Rules this follows, because a wrong update is worse than no update:
- *  - It reads the **public release list** and compares version numbers. It never trusts a URL from
- *    the response: the download link is built from this app's own tag prefix, and the person is
- *    sent to the release page to read the notes and the SHA-256.
+ *  - It reads this app's entry in the **official catalog** on the owner's website and compares
+ *    version numbers. It never trusts a URL from the response: the expected release page and
+ *    download link are rebuilt from the app's own tag prefix and compared byte for byte, and
+ *    the person is sent to that release page to read the notes and the SHA-256.
  *  - It **never downloads or installs** anything. Android's own installer stays the only thing that
  *    installs an APK, and the person stays the only one who decides.
  *  - It runs at most once a day, in the background, and it is skipped entirely when Freeze is on —
@@ -38,12 +40,23 @@ import org.json.JSONArray
  */
 internal object SelfUpdate {
 
-    /** The public releases this app comes from. */
-    private const val REPO = "https://api.github.com/repos/universalrp2003/RP-Android-Apps/releases"
+    /** The repository the catalog's URLs must point into. */
+    private const val REPO_URL = "https://github.com/universalrp2003/RP-Android-Apps"
     private const val TAG_PREFIX = "phone-to-phone-v"
 
-    /** Only the first page is read: this app's releases are the newest ones by a wide margin. */
-    private const val PAGE_SIZE = 30
+    /**
+     * This app's entry in the official catalog. catalog-v7.json is the oldest feed that knows
+     * Phone to Phone (the v7 peel is where this app joins the catalogs; System App Disabler
+     * reads catalog-v2.json the same way). The owner's own website cannot rate-limit the way
+     * the unauthenticated GitHub API can behind mobile CGNAT, and an entry cannot fall off a
+     * first page as sister-app releases accumulate.
+     */
+    private const val CATALOG_URL = "https://universalrp2003.github.io/RP-Android-Apps/catalog-v7.json"
+
+    /** Refuse a catalog larger than this: the real feed is a few tens of KiB. */
+    private const val MAX_CATALOG_BYTES = 256 * 1024
+
+    private val SHA256 = Regex("[a-f0-9]{64}")
 
     /** The announcement channel. Silent: an update is news, not an interruption. */
     private const val CHANNEL = "chat_updates_v1"
@@ -65,7 +78,8 @@ internal object SelfUpdate {
      * Check for a newer release, in the background, at most once a day.
      *
      * Called when the app comes to the foreground. Every failure is silent by design: a phone with
-     * no network, a GitHub outage or a rate limit is not something the person needs to be told about
+     * no network, the website being unreachable, or a catalog that fails validation is not
+     * something the person needs to be told about
      * by the chat app, and a failed check must never look like "you are up to date".
      */
     fun checkInBackground(context: Context) {
@@ -93,41 +107,55 @@ internal object SelfUpdate {
     data class Release(val version: String, val page: String)
 
     /**
-     * The newest published Phone to Phone release, or null when there is none to read.
+     * The version this app's official catalog entry names, or null when there is none to read.
      *
-     * Drafts and pre-releases are ignored: a version somebody is still building is not an update.
-     * The asset name is checked too, so a tag with no APK cannot become the "latest" answer.
+     * The response is capped at [MAX_CATALOG_BYTES] while streaming, exactly one entry may
+     * name this app, and its package, version, release page, download URL, size and SHA-256
+     * must all match what this build expects — a catalog that names a different package, a
+     * malformed version or a foreign URL is refused, never treated as an update.
      */
     internal fun latestRelease(): Release? {
-        val connection = URL("$REPO?per_page=$PAGE_SIZE").openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 15_000
+        val connection = URL(CATALOG_URL).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        val releases = try {
-            if (connection.responseCode != 200) return null
-            JSONArray(connection.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+        connection.requestMethod = "GET"
+        connection.doOutput = false
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 12_000
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("User-Agent", "RP-Android-Apps-read-only-update-check")
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val text = connection.inputStream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MAX_CATALOG_BYTES) return null
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
+            val root = JSONObject(text)
+            if (root.getInt("schema") != 1) return null
+            val apps = root.getJSONArray("apps")
+            val matches = (0 until apps.length()).map { apps.getJSONObject(it) }
+                .filter { it.optString("id") == "phonetophone" }
+            if (matches.size != 1) return null
+            val entry = matches.single()
+            if (entry.getString("packageName") != "com.rpideas.phonetophone") return null
+            val version = entry.getString("version")
+            if (version.length > 64 || !VERSION.matches(version)) return null
+            val tag = "$TAG_PREFIX$version"
+            val page = "$REPO_URL/releases/tag/$tag"
+            if (entry.getString("releaseUrl") != page) return null
+            if (entry.getString("url") != "$REPO_URL/releases/download/$tag/Phone-to-Phone-v$version.apk") return null
+            if (entry.getLong("size") !in 1..200_000_000L) return null
+            if (!entry.getString("sha256").matches(SHA256)) return null
+            return Release(version, page)
         } finally {
             connection.disconnect()
         }
-        var best: Release? = null
-        for (index in 0 until releases.length()) {
-            val release = releases.getJSONObject(index)
-            if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue
-            val tag = release.optString("tag_name")
-            if (!tag.startsWith(TAG_PREFIX)) continue
-            val version = tag.removePrefix(TAG_PREFIX)
-            if (!VERSION.matches(version)) continue
-            val assets = release.optJSONArray("assets") ?: continue
-            val hasApk = (0 until assets.length()).any {
-                assets.getJSONObject(it).optString("name") == "Phone-to-Phone-v$version.apk"
-            }
-            if (!hasApk) continue
-            if (best == null || compare(version, best.version) > 0) {
-                best = Release(version, "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/$tag")
-            }
-        }
-        return best
     }
 
     private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}")

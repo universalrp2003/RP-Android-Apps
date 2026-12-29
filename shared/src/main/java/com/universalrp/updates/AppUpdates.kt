@@ -43,7 +43,8 @@ object AppUpdates {
         val context = LocalContext.current
         val appId = appId(prefix) ?: return
         if (context.checkSelfPermission(android.Manifest.permission.INTERNET) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
-        if (appId == "tamilanstore" || SisterApps.all.none { it.id == appId && it.packageName == context.packageName }) return
+        // ".debug" builds match their release identity; see BrowserReleaseUpdates.
+        if (appId == "tamilanstore" || SisterApps.all.none { it.id == appId && it.packageName == context.packageName.removeSuffix(".debug") }) return
         DailyWebsiteUpdateNotice(appId, tamil ?: (AppLanguageState.current == AppLanguage.TAMIL))
     }
 }

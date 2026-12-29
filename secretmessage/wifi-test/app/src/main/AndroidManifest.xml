@@ -26,6 +26,8 @@
     <!-- Used only while a person-initiated voice call continues in the background. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 14+ can withhold full-screen call presentation without this; matches Phone to Phone. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission
@@ -71,6 +73,8 @@
         android:roundIcon="@drawable/ic_calculator"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.NoActionBar"
+        android:banner="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="false"
         tools:targetApi="31">
         <activity
             android:name="com.rpideas.secretmessage.wifitest.WifiTestActivity"
@@ -120,12 +124,14 @@
             android:label="${normalLauncherLabel}" android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
         </activity-alias>
         <activity-alias android:name="com.rpideas.secretmessage.wifitest.CalculatorLauncher"
             android:targetActivity="com.rpideas.secretmessage.wifitest.WifiTestActivity"
             android:label="Calculator" android:icon="@drawable/ic_calculator" android:roundIcon="@drawable/ic_calculator"
             android:enabled="false" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
         </activity-alias>
         <service
             android:name="com.rpideas.secretmessage.wifitest.ChatConnectionService"

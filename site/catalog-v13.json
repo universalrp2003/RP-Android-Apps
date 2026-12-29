@@ -103,7 +103,7 @@
       "sha256": "5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0",
       "category": "privacy",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Secret messages stay on this phone, protected by their own key.",
       "whatsNewTa": "இரகசிய செய்திகள் இந்தக் கைபேசியிலேயே, அதன் சொந்தத் திறவியால் பாதுகாக்கப்படும்."
     },
@@ -268,7 +268,7 @@
       "sha256": "0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.6",
       "category": "daily",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Send files directly from phone to phone, without internet.",
       "whatsNewTa": "இணையமின்றி கைபேசியிலிருந்து கைபேசிக்கு நேரடியாகக் கோப்புகளை அனுப்பலாம்."
     },

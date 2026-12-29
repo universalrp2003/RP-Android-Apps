@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "36f6fff4e",
+  "derived_at_commit": "3134407ac",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -86,7 +86,7 @@
     "conscrypt_versions": {},
     "http_stacks": {
       "HttpURLConnection": {
-        "occurrences": 53,
+        "occurrences": 54,
         "files": [
           "appdisabler/app/src/main/java/com/universalrp/appdisabler/ui/AppDisablerUpdateNotice.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/MalwareCheck.kt",
@@ -208,7 +208,7 @@
       "anchor.fm": 16,
       "api.bigdatacloud.net": 1,
       "api.duckduckgo.com": 1,
-      "api.github.com": 4,
+      "api.github.com": 3,
       "api.groq.com": 1,
       "api.ipify.org": 1,
       "api.kilo.ai": 1,
@@ -276,7 +276,7 @@
       "text.pollinations.ai": 1,
       "thumb.wikimedia.org": 20,
       "tile.openstreetmap.org": 1,
-      "universalrp2003.github.io": 39,
+      "universalrp2003.github.io": 49,
       "upload.wikimedia.org": 12,
       "weather.tomorrow.io": 2,
       "www.apache.org": 1,
@@ -534,7 +534,7 @@
         "why": "BigDataCloud reverse geocoding: latitude and longitude in the query. Named in PRIVACY.md (shared rain reverse geocoding)."
       },
       "api.github.com": {
-        "mentions": 4,
+        "mentions": 3,
         "why": "Release metadata lookups; CI tokens belong to tooling, not to the apps."
       },
       "api.met.no": {
@@ -602,7 +602,7 @@
         "why": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are re-checked before installer handoff, so a later decryption of the channel does not make a substituted file valid."
       },
       "universalrp2003.github.io": {
-        "mentions": 39,
+        "mentions": 49,
         "why": "Update checks and the Store catalog over HTTPS; catalog entries are validated field by field and last-known-good is retained."
       }
     },

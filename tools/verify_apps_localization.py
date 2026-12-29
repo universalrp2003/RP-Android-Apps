@@ -818,9 +818,11 @@ def verify_about_links() -> None:
     secret_app_ids = set(re.findall(r"RP-Android-Apps/#(app-[a-z0-9-]+)", secret_about))
     site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
     site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
-    site_app_ids.discard("app-tamilan-store")
-    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone", "app-daily-collection", "app-smart-file-manager", "app-voiceengine", "app-speechengine", "app-announcer", "app-smart-gallery", "app-rpastrology"} or secret_app_ids - site_app_ids:
-        raise ValueError("Secret Message links its then-current 17-app directory; Phone to Phone, Daily Collection, Smart File Manager, Announcer, Gallery and RP Astrology were published later.")
+    # Owner decision (29 December 2026): the shared Secret Message / Phone to Phone About now
+    # links the full current directory instead of the historical 17-app snapshot it froze in
+    # 2026; every website app — the holding app included — must be linked, and nothing else.
+    if secret_app_ids != site_app_ids:
+        raise ValueError("Secret Message / Phone to Phone About must link the full current app directory (every app on the website).")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
         "All RP Ideas apps, guides and source code",

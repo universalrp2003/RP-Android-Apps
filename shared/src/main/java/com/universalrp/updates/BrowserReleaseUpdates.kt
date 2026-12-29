@@ -16,7 +16,11 @@ fun BrowserReleaseUpdates(prefix: String, tamil: Boolean? = null) {
     val context = LocalContext.current
     val isTamil = tamil ?: (AppLanguageState.current == AppLanguage.TAMIL)
     val appId = AppUpdates.appId(prefix) ?: return
-    if (SisterApps.all.none { it.id == appId && it.packageName == context.packageName && it.id != "tamilanstore" }) return
+    // Debug builds carry the ".debug" applicationIdSuffix; match the release identity so a
+    // debug candidate (e.g. the x86_64 CI emulator build) renders this About note exactly
+    // like the release APK instead of silently vanishing.
+    val ownPackage = context.packageName.removeSuffix(".debug")
+    if (SisterApps.all.none { it.id == appId && it.packageName == ownPackage && it.id != "tamilanstore" }) return
     var failed by remember { mutableStateOf(false) }
     Column {
         Text(if (isTamil) "செயலி திறக்கும்போது அல்லது மீண்டும் முன்வரும்போது நாளுக்கு ஒருமுறை பொதுப் பதிப்பு விவரங்கள் மட்டும் சரிபார்க்கப்படும்; இணைப்பு, வெளியீட்டு விவரங்கள் கிடைப்பதைச் சரிபார்ப்பு பொறுத்தது. செயலித் தரவு அனுப்பப்படாது; இணையதளம்/GitHub உங்கள் IP முகவரி போன்ற வழக்கமான கோரிக்கைத் தகவலைப் பெறலாம். அதிகாரப்பூர்வ இணையதளம் உலாவியில் திறக்கும். இந்தச் செயலி APK-ஐப் பதிவிறக்கவோ நிறுவவோ செய்யாது."

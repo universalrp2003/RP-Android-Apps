@@ -34,7 +34,8 @@ import java.net.URL
 fun DailyWebsiteUpdateNotice(appId: String, tamil: Boolean) {
     val context = LocalContext.current
     val app = remember(appId, context.packageName) {
-        SisterApps.byId(appId)?.takeIf { it.packageName == context.packageName && it.id != "tamilanstore" }
+        // ".debug" builds match their release identity; see BrowserReleaseUpdates.
+        SisterApps.byId(appId)?.takeIf { it.packageName == context.packageName.removeSuffix(".debug") && it.id != "tamilanstore" }
     } ?: return
     if (context.checkSelfPermission(android.Manifest.permission.INTERNET) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
 

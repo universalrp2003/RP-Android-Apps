@@ -27,9 +27,9 @@ android {
         minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // versionCode rule: minor + 1 + patch, so 1.3.6 is 10.
-        versionCode = 10
-        versionName = "1.3.6"
+        // versionCode rule: minor + 1 + patch, so 1.3.7 is 11.
+        versionCode = 11
+        versionName = "1.3.7"
         buildConfigField("String", "APP_BRAND", "\"Phone to Phone\"")
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "false")
         buildConfigField("String", "INVITE_SCHEME", "\"phonetophone\"")
@@ -82,6 +82,10 @@ android {
         }
         release {
             isMinifyEnabled = false
+            // Release APKs carry ARM libraries only: the unused x86/x86_64 WebRTC builds never
+            // run on a phone/TV and roughly halved the download. Debug keeps every ABI so the
+            // x86_64 emulator in CI can still load the native libraries.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             if (sharedReleaseKeystore.exists() && !sharedReleasePassword.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("rpIdeasRelease")
             }

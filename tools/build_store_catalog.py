@@ -49,10 +49,12 @@ def generate(snapshot, releases):
         entry = dict(app, version=version, url=asset['browser_download_url'], size=asset['size'], sha256=asset['digest'][7:], releaseUrl=f'https://github.com/{REPO}/releases/tag/{release["tag_name"]}')
         # Honest-catalog corrections (owner, 2026-12-29): the frozen bundled snapshot predates
         # these apps' network use, so live feeds must not inherit its offlineOnly flag —
-        # Smart File Manager transfers over local Wi-Fi and System App Disabler makes a daily
-        # read-only HTTPS update check. Committed site/catalog-v9..v13 carry the same values;
-        # without this override the Pages regeneration silently reverts them to true.
-        if app['id'] in ('filemanager', 'appdisabler'):
+        # Smart File Manager transfers over local Wi-Fi, System App Disabler makes a daily
+        # read-only HTTPS update check, and Secret Message / Phone to Phone reach each other
+        # over the network (relay or direct Wi-Fi) with a daily update check. Committed
+        # site/catalog-v*.json carry the same values; without this override the Pages
+        # regeneration silently reverts them to true.
+        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone'):
             entry['offlineOnly'] = False
         apps.append(entry)
     return dict(snapshot, apps=apps, updated=updated)

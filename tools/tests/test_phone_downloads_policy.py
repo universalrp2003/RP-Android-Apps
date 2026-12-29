@@ -27,8 +27,8 @@ class PhoneDownloadsPolicy(unittest.TestCase):
         script = (ROOT / 'secretmessage/phone-to-phone/run-scoped-download-emulator.sh').read_text()
         gate = (ROOT / '.github/workflows/secret-message-wifi-test.yml').read_text()
         self.assertIn('minSdk = 29', build)
-        self.assertIn('versionName = "1.3.6"', build)
-        self.assertIn('versionCode = 10', build)
+        self.assertIn('versionName = "1.3.7"', build)
+        self.assertIn('versionCode = 11', build)
         for permission in ('READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'):
             self.assertIn(f'android:name="android.permission.{permission}" tools:node="remove"', manifest)
         self.assertIn('system-images;android-29;google_apis;x86_64', script)

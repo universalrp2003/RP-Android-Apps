@@ -103,7 +103,7 @@
       "sha256": "5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0",
       "category": "privacy",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Secret messages stay on this phone, protected by their own key.",
       "whatsNewTa": "இரகசிய செய்திகள் இந்தக் கைபேசியிலேயே, அதன் சொந்தத் திறவியால் பாதுகாக்கப்படும்."
     },

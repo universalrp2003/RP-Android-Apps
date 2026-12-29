@@ -36,8 +36,8 @@ android {
         // Raise versionCode by one and versionName (1.x.y: y for fixes, x for new features) for every
         // published version, together with EXPECTED_VERSION/EXPECTED_CODE in
         // .github/workflows/secret-message-wifi-test.yml.
-        versionCode = 8
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.3.1"
         manifestPlaceholders["appLabel"] = "Calculator"
         manifestPlaceholders["normalLauncherLabel"] = "Secret Message"
         buildConfigField("String", "APP_BRAND", "\"Secret Message\"")
@@ -73,6 +73,10 @@ android {
         release {
             // Not shrunk, so JNI and OkHttp behave exactly as in the tested debug build.
             isMinifyEnabled = false
+            // Release APKs carry ARM libraries only: the unused x86/x86_64 WebRTC builds never
+            // run on a phone/TV and roughly halved the download. Debug keeps every ABI so the
+            // x86_64 emulator in CI can still load the native libraries.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 
