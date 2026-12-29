@@ -5,7 +5,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import com.rpideas.secretmessage.preview.store.MessageStoreFormat
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.Base64
@@ -161,7 +163,9 @@ internal class EncryptedMessageStore(context: Context) {
     private fun read(file: File): ByteArray? {
         if (!file.isFile || file.length() > MAX_SEALED_BYTES) return null
         return runCatching {
-            val sealed = file.readBytes()
+            // AtomicFile.openRead recovers the .bak sidecar when the main file was left unreadable
+            // by an interrupted write, so the last complete record survives instead of vanishing.
+            val sealed = AtomicFile(file).openRead().use { readBounded(it) } ?: return null
             val nonceLength = sealed.firstOrNull()?.toInt()?.and(0xff) ?: return null
             if (nonceLength !in 12..16 || sealed.size <= nonceLength + 1) return null
             val nonce = sealed.copyOfRange(1, 1 + nonceLength)
@@ -170,6 +174,19 @@ internal class EncryptedMessageStore(context: Context) {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(GCM_TAG_BITS, nonce))
             cipher.doFinal(body)
         }.getOrNull()
+    }
+
+    /** Stream-read at most [MAX_SEALED_BYTES]; a longer record is refused, never truncated into. */
+    private fun readBounded(input: InputStream): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val chunk = ByteArray(8192)
+        while (true) {
+            val count = input.read(chunk)
+            if (count < 0) break
+            if (out.size() + count > MAX_SEALED_BYTES) return null
+            out.write(chunk, 0, count)
+        }
+        return out.toByteArray()
     }
 
     private fun write(file: File, plaintext: ByteArray): Boolean {
@@ -215,22 +232,34 @@ internal class EncryptedMessageStore(context: Context) {
 
     /** The Keystore key. Created on first use; never exported, never stored in a file. */
     private fun key(): SecretKey {
-        val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER)
-        keyStore.load(null)
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
-        generator.init(
-            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                // No user-authentication requirement here on purpose: a message must decrypt for
-                // the notification that arrives while the screen is off. App lock is a separate,
-                // coarser gate in front of the UI, not a second key.
-                .setRandomizedEncryptionRequired(true)
-                .build(),
-        )
-        return generator.generateKey()
+        cachedKey?.let { return it }
+        return synchronized(KEY_LOCK) {
+            cachedKey?.let { return it }
+            val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER)
+            keyStore.load(null)
+            val existing = (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)
+            // Generate only when the Keystore has no key under our alias, and only here inside
+            // the lock: two first-run threads racing generateKey() could mint two different
+            // keys for secretmessage_store_key, leaving earlier records undecryptable by the
+            // key the other thread went on to cache.
+            val resolved = existing ?: run {
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
+                generator.init(
+                    KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256)
+                        // No user-authentication requirement here on purpose: a message must decrypt for
+                        // the notification that arrives while the screen is off. App lock is a separate,
+                        // coarser gate in front of the UI, not a second key.
+                        .setRandomizedEncryptionRequired(true)
+                        .build(),
+                )
+                generator.generateKey()
+            }
+            cachedKey = resolved
+            resolved
+        }
     }
 
     /** A short, stable directory key for a device ID. A hash keeps the ID out of a file name. */
@@ -256,6 +285,12 @@ internal class EncryptedMessageStore(context: Context) {
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         private const val KEY_ALIAS = "secretmessage_store_key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+        /** Serializes first key creation across threads; the resolved key is cached process-wide. */
+        private val KEY_LOCK = Any()
+
+        @Volatile
+        private var cachedKey: SecretKey? = null
         private const val GCM_TAG_BITS = 128
 
         /** Sealed files are the plaintext plus at most a few dozen bytes. */

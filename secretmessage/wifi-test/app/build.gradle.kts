@@ -32,12 +32,16 @@ android {
         applicationId = "com.rpideas.secretmessage"
         minSdk = 26
         targetSdk = 35
+        ndk {
+            // ARM phones/TVs only: strips the unused x86/x86_64 WebRTC native libraries.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Raise versionCode by one and versionName (1.x.y: y for fixes, x for new features) for every
         // published version, together with EXPECTED_VERSION/EXPECTED_CODE in
         // .github/workflows/secret-message-wifi-test.yml.
-        versionCode = 8
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.3.1"
         manifestPlaceholders["appLabel"] = "Calculator"
         manifestPlaceholders["normalLauncherLabel"] = "Secret Message"
         buildConfigField("String", "APP_BRAND", "\"Secret Message\"")

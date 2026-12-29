@@ -351,7 +351,7 @@ private fun AboutSection(versionLabel: String, context: Context) {
     }
 }
 
-/** The current 19-app website index; each card links its own guide and source where available. */
+/** The current 26-app website index; each card links its own guide and source where available. */
 private val OTHER_APPS = listOf(
     "Live Guard · கைபேசி காவலன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-live-guard",
     "Tamilan Keyboard · தமிழன் விசைப்பலகை" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard",
@@ -370,6 +370,15 @@ private val OTHER_APPS = listOf(
     "RP Vocal Remover Studio · இசை மட்டும் வேண்டும்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-rp-vocal-remover-studio",
     "PulseEQ · ஒலி சமநிலையாக்கி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-pulseeq",
     "Secret Message · இரகசிய செய்தி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message",
+    "Tamilan Store · தமிழன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store",
+    "RP Astrology · ஆர்.பி. ஜோதிடம்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-rpastrology",
+    "Daily Collection · தின வசூல்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-daily-collection",
+    "Phone to Phone · தொலைபேசி முதல் தொலைபேசி வரை" to "https://universalrp2003.github.io/RP-Android-Apps/#app-phone-to-phone",
+    "Smart Gallery · ஸ்மார்ட் கேலரி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-smart-gallery",
+    "Smart File Manager · ஸ்மார்ட் கோப்பு மேலாளர்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-smart-file-manager",
+    "RP Smart Announcer · அறிவிப்பான்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-announcer",
+    "RP Voice Engine · குரல்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine",
+    "RP Speech Recognition Engine · குரல் தட்டச்சு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-speechengine",
 )
 
 @Composable

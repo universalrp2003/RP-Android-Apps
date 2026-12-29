@@ -86,6 +86,8 @@
         android:roundIcon="@mipmap/ic_phone_to_phone"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.NoActionBar"
+        android:banner="@mipmap/ic_phone_to_phone"
+        android:usesCleartextTraffic="false"
         tools:targetApi="31">
         <activity
             android:name="com.rpideas.secretmessage.wifitest.WifiTestActivity"
@@ -124,6 +126,7 @@
             android:label="Phone to Phone" android:icon="@mipmap/ic_phone_to_phone"
             android:roundIcon="@mipmap/ic_phone_to_phone" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
         </activity-alias>
         <service
             android:name="com.rpideas.secretmessage.wifitest.ChatConnectionService"
@@ -148,6 +151,25 @@
         <receiver
             android:name="com.rpideas.secretmessage.wifitest.KeepAliveReceiver"
             android:exported="false" />
+        <!-- Ends a ring nobody answered, so a call cannot sound forever with no screen open. -->
+        <receiver
+            android:name="com.rpideas.secretmessage.wifitest.RingDeadlineReceiver"
+            android:exported="false" />
+        <!--
+            Received photos, videos and files open or share through MediaOpener: a FileProvider
+            hands out one file, read-only, for the one app the person picked — no broad storage
+            permission, and no copy left somewhere another app can browse. (Same declaration as
+            Secret Message; the paths XML comes from the shared wifi-test res.)
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/phone_to_phone_files" />
+        </provider>
         <!-- Verified update APKs are shared with Android's installer from the app's cache only. -->
     </application>
 </manifest>

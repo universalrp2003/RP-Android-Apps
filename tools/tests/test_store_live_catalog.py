@@ -24,7 +24,7 @@ class CatalogGenerationTest(unittest.TestCase):
         # Honest-catalog corrections in generate(): these two apps use the network, so live
         # feeds must not inherit the frozen snapshot's offlineOnly flag (see build_store_catalog).
         for app in expected['apps']:
-            if app['id'] in ('filemanager', 'appdisabler'):
+            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone'):
                 app['offlineOnly'] = False
         self.assertEqual(expected, module.generate(self.snapshot, self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):
@@ -371,6 +371,12 @@ class GalleryCatalogTest(unittest.TestCase):
         secret.update(version="1.3.0", size=78801832, sha256="5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
                       url=secret["url"].replace("1.2.0", "1.3.0"),
                       releaseUrl=secret["releaseUrl"].replace("v1.2.0", "v1.3.0"))
+        # Honest-catalog corrections: live feeds mark Secret Message and Phone to Phone
+        # not-offline-only (network chat/calls plus the daily update check); the shipped
+        # Store fallback snapshot keeps its original flag.
+        secret["offlineOnly"] = False
+        phone = next(a for a in expected if a["id"] == "phonetophone")
+        phone["offlineOnly"] = False
         disabler = next(a for a in expected if a["id"] == "appdisabler")
         pin = json.loads((ROOT / "docs/appdisabler-0.5.6-publication-authorization.json").read_text())
         self.assertEqual(disabler["version"], "0.5.5")  # shipped Store fallback remains immutable

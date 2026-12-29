@@ -26,10 +26,14 @@ android {
         applicationId = "com.rpideas.phonetophone"
         minSdk = 29
         targetSdk = 35
+        ndk {
+            // ARM phones/TVs only: strips the unused x86/x86_64 WebRTC native libraries.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // versionCode rule: minor + 1 + patch, so 1.3.6 is 10.
-        versionCode = 10
-        versionName = "1.3.6"
+        // versionCode rule: minor + 1 + patch, so 1.3.7 is 11.
+        versionCode = 11
+        versionName = "1.3.7"
         buildConfigField("String", "APP_BRAND", "\"Phone to Phone\"")
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "false")
         buildConfigField("String", "INVITE_SCHEME", "\"phonetophone\"")

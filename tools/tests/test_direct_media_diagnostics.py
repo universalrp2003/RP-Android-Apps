@@ -81,8 +81,8 @@ class DirectMediaDiagnosticsPolicy(unittest.TestCase):
         self.assertIn('DIAGNOSTIC_TURN_AVAILABLE", "true"', phone)
         self.assertIn('DIAGNOSTIC_TURN_AVAILABLE", "false"', wifi)
         self.assertIn('minSdk = 29', phone)
-        self.assertIn('versionCode = 10', phone)
-        self.assertIn('versionName = "1.3.6"', phone)
+        self.assertIn('versionCode = 11', phone)
+        self.assertIn('versionName = "1.3.7"', phone)
         self.assertIn('minSdk = 26', wifi)
         self.assertNotIn('minSdk = 29', wifi)
 
