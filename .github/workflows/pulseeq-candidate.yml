@@ -105,6 +105,12 @@ jobs:
           cp equalizer/build/outputs/apk/release/candidate-info.txt "$stage/"
           ls -la "$stage"
           cat "$stage/candidate-info.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          p = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pulseeq-release/PulseEQ-v1.15.apk'
+          data = p.read_bytes()
+          print('::notice title=PulseEQ candidate receipt::' + json.dumps({'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}))
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: PulseEQ-1.15-candidate
