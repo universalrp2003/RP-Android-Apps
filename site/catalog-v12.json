@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-25",
+  "updated": "2026-12-29",
   "apps": [
     {
       "id": "smsguard",
@@ -22,15 +22,15 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.21",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk",
-      "size": 14922211,
-      "sha256": "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.21",
+      "version": "3.22",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.22/CleanSweep-v3.22.apk",
+      "size": 2892852,
+      "sha256": "a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22",
       "category": "daily",
       "offlineOnly": false,
-      "whatsNewEn": "Strong gusts and extreme rainfall now show a severe weather forecast rather than claiming a cyclone. The widget shows a cyclone's reported wind range and movement direction when…",
-      "whatsNewTa": "பலத்த காற்று அல்லது அதி கனமழைக்கு இனி புயல் என்று காட்டாமல் கடும் வானிலை முன்னறிவிப்பைக் காட்டும். உறுதிப்படுத்தப்பட்ட புயல் அறிக்கையில் இருந்தால் காற்றின் வேக வரம்பும் நகரும்…"
+      "whatsNewEn": "Simple Mode on Home shows only cleaning, battery, weather and network essentials, with news and advanced tools under More Tools. The Permissions screen adds a keep-alerts helper for Xiaomi, Realme, Oppo and Vivo phones.",
+      "whatsNewTa": "முகப்பில் எளிய முறை: சுத்தம், பேட்டரி, வானிலை, நெட்வொர்க் அத்தியாவசியங்கள் மட்டும்; செய்திகள் மற்றும் மேம்பட்ட கருவிகள் 'மேலும் கருவிகள்' பிரிவில். அனுமதிகள் திரையில் Xiaomi, Realme, Oppo, Vivo கைபேசிகளுக்கான அறிவிப்பு உதவியாளர் சேர்க்கப்பட்டது."
     },
     {
       "id": "radio",
