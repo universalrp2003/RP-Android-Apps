@@ -103,7 +103,7 @@ jobs:
                      'workflowRun':os.environ['GITHUB_RUN_ID'], 'exactCandidateInstalledAndTested':True,
                      'published':False, 'scope':'same-key upgrade and read-only focus tests on disposable TV emulator'}
           (work / 'verification.json').write_text(json.dumps(receipt, indent=2) + '\n')
-          print('::notice title=Exact signed Disabler candidate::SHA-256 ' + sha)
+          print('::notice title=Exact signed Disabler candidate::SHA-256 ' + sha + ' (' + str(apk.stat().st_size) + ' bytes)')  # bytes ride along: the catalog sweep needs the exact APK size without downloading the artifact zip
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
