@@ -1,0 +1,20 @@
+{
+  "owner_authorized": true,
+  "tag": "ramesh-radio-v1.35",
+  "version": "1.35",
+  "version_code": 35,
+  "source": "afb0072ffad849d8004e461b507a08fe14fea954",
+  "candidate_run": 52581734839,
+  "artifact_id": 18171156313,
+  "artifact_name": "Ramesh-Radio-1.35-signed-candidate",
+  "artifact_sha256": "269f3c1687ac0dad445c6cd2c46c433b961bfed4ecefeb1dff5a43e2fd4fd352",
+  "apk_name": "Ramesh-Radio-v1.35.apk",
+  "apk_bytes": 2774741,
+  "apk_sha256": "f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical-device test of this candidate was made before publication. The owner instructed publishing everywhere after the four verified radio fixes were merged; the exact signed bytes were verified only in CI (unit tests, release lint, signed assembly, signer and permission-delta checks in candidate run 52581734839). The installed APK hash was not independently matched, and Play Protect clearance was not verified.",
+  "authorization": "Owner said publish everywhere after the verified radio fixes were merged.",
+  "installed_phone_hash_matched": false,
+  "play_protect_clearance_verified": false
+}
