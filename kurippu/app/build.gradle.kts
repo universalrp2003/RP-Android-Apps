@@ -8,8 +8,8 @@ android {
     namespace = "com.universalrp.kurippu"
     defaultConfig {
         applicationId = "com.universalrp.kurippu"
-        versionCode = 11
-        versionName = "1.4"
+        versionCode = 12
+        versionName = "1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

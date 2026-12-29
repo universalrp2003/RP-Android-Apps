@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Private on-device database. All old section and sheet rows survive the upgrade. */
 class NotebookStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "kurippu.db", null, 5) {
-    override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
+    override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging(); db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         createSheet(db)
         createPages(db)
