@@ -25,9 +25,9 @@ class StoreCertificateRegression(unittest.TestCase):
             # These advance on the live feed while the shipped fallback stays frozen.
             if app not in ('radio', 'kurippu', 'pulseeq', 'oorarivippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney'):
                 self.assertEqual(old[app], live[app], app)
-        # Animal Sounds 0.24 was published after Store 0.27 shipped: the bundled fallback keeps the
+        # Animal Sounds 0.26 was published after Store 0.27 shipped: the bundled fallback keeps the
         # 0.22 entry, the live feed names the receipt's exact bytes.
-        sounds_receipt = json.loads((ROOT/'docs/animal-sounds-0.24-publication-receipt.json').read_text())
+        sounds_receipt = json.loads((ROOT/'docs/animal-sounds-0.26-publication-receipt.json').read_text())
         self.assertEqual(old['animalvoice']['version'], '0.22')
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['animalvoice'][key], live['animalvoice'][key])
