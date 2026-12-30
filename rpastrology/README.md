@@ -8,11 +8,16 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.8.15 (not yet published). Phases 1–9 are
+- **Status:** 0.8.15 / code 42, published 30 December 2026 as a signed
+  release (`RP-Astrology-v0.8.15.apk`, 12,238,598 bytes, SHA-256
+  `1080307d…2e8a43`). Phases 1–9 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, the bilingual prediction engine, the offline KP Brain and
-  the 5-Gate Multi-System Convergence architecture). The horary screen was
+  the 5-Gate Multi-System Convergence architecture). The published bytes
+  passed CI unit tests, release lint, the signed build, badging/signer
+  verification and the Android 15 emulator engine test; they were not
+  installed on a phone. The horary screen was
   dropped by the owner (its 1-249 engine stays in the codebase).
 
 ## How the accuracy is guaranteed
@@ -281,7 +286,7 @@ From 0.4.1 device testing (2026-12-26 screenshots):
   query prefers exact lat/lon, and short links (maps.app.goo.gl) get
   a specific offline guidance message.
 
-## Phase 9 (0.8.15 candidate update): 5-Gate Multi-System Convergence
+## Phase 9 (0.8.15, published 30 December 2026): 5-Gate Multi-System Convergence
 
 One KP answer is only as trustworthy as the number of independent systems
 that agree with it. 0.8.15 scores every KP Brain answer with five gates,
