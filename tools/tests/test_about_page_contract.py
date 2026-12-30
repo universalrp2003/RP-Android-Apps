@@ -118,5 +118,22 @@ class AboutPageContract(unittest.TestCase):
                 self.assertIn('Never skip this rule for any release PR.', text)
 
 
+    def test_tamilan_store_about_matches_standard_manually(self):
+        # Standalone module (no :shared dependency): its Help/About block must carry
+        # every standard element by hand. The main catalog list is the sibling
+        # directory, so About does not duplicate a numbered list.
+        source = (ROOT / 'tamilanstore/src/main/java/com/universalrp/tamilanstore/MainActivity.kt').read_text()
+        about = source[source.index('if (showAbout)'):]
+        for required in ('Free and open-source · No ads · No tracking.',
+                         'Project development: Ramesh prathap .R · universalrp2003@gmail.com',
+                         'AI software assistance: Arena.ai Agent Mode',
+                         'Latest public Tamilan Store release',
+                         'Do not bypass an Android security warning.',
+                         'mailto:universalrp2003@gmail.com',
+                         'RP-Android-Apps Official Website',
+                         'RP-Android-Apps GitHub Repository'):
+            self.assertIn(required, about)
+
+
 if __name__ == '__main__':
     unittest.main()

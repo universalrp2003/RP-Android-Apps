@@ -3,7 +3,7 @@ name: Tamilan Store stable release
 # Signed public release for Tamilan Store.
 # Dispatch manually with publish=true; candidate-only runs (publish
 # off) verify tests/lint/signing, the packaged screenshot index and
-# the exact 0.32-to-current same-key upgrade on Android 15 without
+# the exact 0.33-to-current same-key upgrade on Android 15 without
 # creating a release. Routine pushes run store-027-candidate.yml.
 
 on:
@@ -54,7 +54,7 @@ jobs:
           gradle-version: "9.3.1"
 
       # The previous published Store for the same-key upgrade fixture; bump together
-      # with versionName/versionCode (0.32 = code 34 for the 0.33 release).
+      # with versionName/versionCode (0.33 = code 35 for the 0.34 release).
       - name: Resolve immutable release coordinates from build file
         id: target
         shell: bash
@@ -153,16 +153,16 @@ jobs:
           size="$(stat -c %s "$apk")"
           echo "CANDIDATE VERIFIED: $ASSET ($size bytes, sha256:$sha256)"
 
-      - name: Download and pin public Store 0.32 upgrade fixture
+      - name: Download and pin public Store 0.33 upgrade fixture
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.32/Tamilan-Store-v0.32.apk' -o "$RUNNER_TEMP/Tamilan-Store-v0.32.apk"
-          echo '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850  '"$RUNNER_TEMP"'/Tamilan-Store-v0.32.apk' | sha256sum --check
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.33/Tamilan-Store-v0.33.apk' -o "$RUNNER_TEMP/Tamilan-Store-v0.33.apk"
+          echo '3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b  '"$RUNNER_TEMP"'/Tamilan-Store-v0.33.apk' | sha256sum --check
 
       - name: Enable Android 15 emulator
         run: sudo chmod a+rw /dev/kvm
 
-      - name: Exercise exact Store 0.32-to-current same-key update on Android 15
+      - name: Exercise exact Store 0.33-to-current same-key update on Android 15
         env:
           ASSET: ${{ steps.target.outputs.asset }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
@@ -173,7 +173,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
-          script: python3 tamilanstore/tools/signed-upgrade-027-smoke.py "release-assets/$ASSET" "$RUNNER_TEMP/Tamilan-Store-v0.32.apk"
+          script: python3 tamilanstore/tools/signed-upgrade-027-smoke.py "release-assets/$ASSET" "$RUNNER_TEMP/Tamilan-Store-v0.33.apk"
 
       - name: Upload Android 15 upgrade evidence
         if: always()
