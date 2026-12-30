@@ -12,16 +12,16 @@
 Browse and update all 25 regular apps in one place. Prefer a single APK? Choose a category below.<br>
 ஸ்டோர் கட்டாயமில்லை. கீழே ஒரு பிரிவைத் திறந்து செயலியை நேரடியாகப் பதிவிறக்கலாம்.
 
-**[Download Tamilan Store 0.34 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.34/Tamilan-Store-v0.34.apk)** · 1.4 MB · Android 8.0+<br>
-[Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34) · [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store) · [Source](tamilanstore/)
+**[Download Tamilan Store 0.35 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.35/Tamilan-Store-v0.35.apk)** · 1.4 MB · Android 8.0+<br>
+[Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.35) · [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store) · [Source](tamilanstore/)
 
 <a id="current-releases-and-updates"></a>
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Tamilan Store 0.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.35) · 2026-12-30
 - [Daily Collection 1.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.1) · 2026-12-30
 - [Weekly Money 1.8.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.8.1) · 2026-12-30
-- [Vasanthi AI 1.1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
