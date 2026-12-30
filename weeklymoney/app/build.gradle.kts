@@ -7,8 +7,8 @@ android {
     namespace = "com.universalrp.weeklymoney"
     defaultConfig {
         applicationId = "com.universalrp.weeklymoney.preview"
-        versionCode = 19
-        versionName = "1.7"
+        versionCode = 20
+        versionName = "1.8"
         // Android also uses this label in system biometric UI. Keep version/status in About.
         manifestPlaceholders["weeklymoneyLabel"] = if (sampleBuild) "வார வசூல் · DEMO" else "வார வசூல்"
         buildConfigField("boolean", "IS_SAMPLE", sampleBuild.toString())

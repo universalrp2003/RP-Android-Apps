@@ -227,7 +227,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { biometricSignal?.cancel(); autoLock.removeCallbacks(lockAction); secret?.fill('\u0000'); super.onDestroy() }
     private fun lock() {
         authEpoch++; biometricSignal?.cancel(); biometricSignal = null; biometricPending = false
-        reading = false; message = ""; state = null; openedLoanId = null; restorePreview = null; secret?.fill('\u0000'); secret = null
+        reading = false; message = ""; handoffPreview = null; handoffBytes = null; restoreBytes = null; pendingExport = null
+        state = null; openedLoanId = null; restorePreview = null; secret?.fill('\u0000'); secret = null
     }
     private fun task(onError: ((String) -> Unit)? = null, block: suspend () -> Unit) {
         if (busy) return
@@ -355,7 +356,8 @@ class MainActivity : ComponentActivity() {
                             secret = entered.copyOf(); state = loaded
                         } else {
                             secret = entered.copyOf()
-                            save(NotebookState(Actor(id(), name.trim(), Role.OWNER)))
+                            try { save(NotebookState(Actor(id(), name.trim(), Role.OWNER))) }
+                            catch (error: Throwable) { secret?.fill('\u0000'); secret = null; throw error }
                         }
                         message = ""
                     } finally { entered.fill('\u0000') }
@@ -439,12 +441,13 @@ class MainActivity : ComponentActivity() {
                     TextButton(onClick = { runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html"))) } }) { Text("இணையத்தில் முழு வழிகாட்டி") }
                 }
                 else {
-                    Text("RP Ideas · Rameshprathap R (@universalrp2003)\nApp 17 · Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\nOffline owner notebook\nNo ads; no interest calculation. Restore with your encrypted backup and master password.")
+                    Text("RP Ideas · App 17 of 26 · Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\nFree and open-source · No ads · No tracking.\nOffline owner notebook — your records never leave the device except through the encrypted backups you choose to export. No ads; no interest calculation. Restore with your encrypted backup and master password.\nContributors: Ramesh prathap .R and the RP Ideas community — reporting a problem: universalrp2003@gmail.com\nProject development: Ramesh prathap .R\nAI software assistance: Arena.ai Agent Mode")
+                    Text("The app is offline by default and never sends your notebook anywhere. The only internet use is the optional update check you start yourself, which reads public release metadata only — no notebook data leaves the device.")
                     Text("எங்கள் செயலிகள் / Our applications", style = MaterialTheme.typography.titleSmall)
                     OurApplications.names.forEachIndexed { index, name ->
                         Text("${index + 1}. $name", modifier = Modifier.testTag("ourApplication-$index"))
                     }
-                    listOf("Official website" to "https://universalrp2003.github.io/RP-Android-Apps/", "GitHub · Source / Issues" to "https://github.com/universalrp2003/RP-Android-Apps", "Online guide" to "https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html").forEach { (label, url) ->
+                    listOf("Official website" to "https://universalrp2003.github.io/RP-Android-Apps/", "Latest release" to UpdateCheck.RELEASES, "GitHub · Source / Issues" to "https://github.com/universalrp2003/RP-Android-Apps", "Online guide" to "https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html").forEach { (label, url) ->
                         TextButton(onClick = { runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }) { Text(label) }
                     }
                 }
@@ -553,7 +556,7 @@ class MainActivity : ComponentActivity() {
                 }, modifier = Modifier.testTag("tamilDateSetting"))
                 Text("தமிழ் தேதி " + if (tamilDateEnabled) "ON" else "OFF")
             }
-            if (tamilDateEnabled) Text("தமிழ் தேதி அட்டவணை: 15-01-2026 முதல் 31-12-2026 வரை மட்டும்; பிற தேதிகளில் காட்டப்படாது.")
+            if (tamilDateEnabled) Text("தமிழ் தேதி அட்டவணை: 15-01-2026 முதல் 31-12-2027 வரை; பிற தேதிகளில் காட்டப்படாது.")
             if (book != null && !current.isArchived(book.id)) TextButton(modifier = Modifier.testTag("continueBook"), enabled = !busy, onClick = { form = "continueBook" }) {
                 Text("அடுத்த புத்தகம் தொடங்கு / Continue in a fresh volume")
             }
@@ -589,6 +592,7 @@ class MainActivity : ComponentActivity() {
             if (!reading) Text("புத்தகம் ${book.number} · ${book.started.format(DateTimeFormatter.ofPattern("dd-MM-uuuu"))}", modifier = Modifier.testTag("bookHeader"))
             key(book.id) {
                 if (reading) LedgerBook(current, book, search, Modifier.weight(1f).fillMaxWidth(), tamilDateEnabled, requestedPageDate,
+                    privacy = dialogPrivacy(),
                     onReorder = { loan, page -> moving = loan to page }, onArchivePage = { loan, previous ->
                         previousBook = book.id to requestedPageDate; showArchived = true; selected = loan.bookId; search = ""; requestedPageDate = previous.date
                     }) { selectedLoan, week, audit ->
@@ -675,7 +679,7 @@ class MainActivity : ComponentActivity() {
             key(effective.id) {
                 WeeklyDialog(current, effective, initialWeek, initialAll, initialAudit, busy, dialogPrivacy(), screenshotsAllowed, historyEntryEnabled,
                     dismiss = { openedLoanId = null }, commit = { next, done -> task(onError = { done(it) }) {
-                        val justCompleted = !current.ledger().balance(effective.id).completed && next.ledger().balance(effective.id).completed
+                        val justCompleted = !current.readLedger().balance(effective.id).completed && next.readLedger().balance(effective.id).completed
                         save(next); done(null)
                         if (justCompleted) repeatCandidate = effective
                     } }, editDetails = { openedLoanId = null; loanSeed = effective; editLoan = true; form = "loan" },

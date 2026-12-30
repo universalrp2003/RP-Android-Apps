@@ -105,7 +105,7 @@ private val paper = Color(0xfffff8df)
                 if (choosing) {
                     Text("இதே இடம், குடும்பத் தலைவர், பெயரில் பதிவு உள்ளது. இவரேதானா? / Same place, family and name found. Is this the same person?", modifier = Modifier.testTag("duplicatePrompt"))
                     state.matchingCustomers(place, family, name).forEach { candidate ->
-                        val balance = state.customerLoans(candidate).sumOf { state.ledger().balance(it.id).remainingPaise }
+                        val balance = state.customerLoans(candidate).sumOf { state.readLedger().balance(it.id).remainingPaise }
                         Text("${candidate.place} → ${candidate.familyHead} → ${candidate.customerName}\n" +
                             if (balance > 0) "கடன் உள்ளது / Outstanding ₹${rupees(balance)}" else "முழுவதும் செலுத்தப்பட்டது / Fully paid. New loan needed?")
                         TextButton(modifier = Modifier.testTag("reuse-${candidate.id}"), onClick = {
@@ -118,7 +118,7 @@ private val paper = Color(0xfffff8df)
                     }
                 } else {
                     linked?.let { prior ->
-                        val remaining = state.customerLoans(prior).sumOf { state.ledger().balance(it.id).remainingPaise }
+                        val remaining = state.customerLoans(prior).sumOf { state.readLedger().balance(it.id).remainingPaise }
                         Text(if (remaining > 0) "கடன் உள்ளது / Existing balance ₹${rupees(remaining)}. This creates a separate loan."
                              else "முந்தைய கடன் முடிந்தது / Previous loan completed. Confirm new borrowing with Save.")
                     }
@@ -154,7 +154,7 @@ private val paper = Color(0xfffff8df)
     busy: Boolean, privacy: DialogProperties, allowed: Boolean, historyEnabled: Boolean, dismiss: () -> Unit,
     commit: (NotebookState, (String?) -> Unit) -> Unit, editDetails: () -> Unit, renew: () -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val ledger = remember(state) { state.ledger() }
+    val ledger = remember(state) { state.readLedger() }
     val today = LocalDate.now()
     val book = state.books.single { it.id == loan.bookId }
     val old = ledger.latest().filter { it.loanId == loan.id }.associateBy { it.week }
@@ -170,7 +170,8 @@ private val paper = Color(0xfffff8df)
     val scroll = rememberScrollState()
     val remaining = ledger.balance(loan.id).remainingPaise
     val entered = runCatching { if (todayAmount.trim() == "-") 0L else parseRupees(todayAmount) }.getOrNull()
-    val canCollect = !state.isArchived(state.activeBookId(loan)) && state.collectionWeek(loan, today) != null && !ledger.balance(loan.id).completed
+    val archived = state.isArchived(state.activeBookId(loan))
+    val canCollect = !archived && state.collectionWeek(loan, today) != null && !ledger.balance(loan.id).completed
     LaunchedEffect(error) { if (error.isNotEmpty()) scroll.animateScrollTo(0) }
     AlertDialog(properties = privacy, onDismissRequest = { if (!busy) dismiss() },
         title = { Text("${loan.place} → ${loan.familyHead} → ${state.customerLabel(loan)}", style = MaterialTheme.typography.titleMedium) }, text = {
@@ -213,7 +214,7 @@ private val paper = Color(0xfffff8df)
                 }
                 if (historyEnabled) {
                     Text("பழைய பதிவுகள் திருத்தம் ON / History entry ON", color = redInk)
-                    TextButton(onClick = editDetails, modifier = Modifier.testTag("editLoanDetails")) { Text("பெயர், தொகை, தேதி திருத்து / Edit loan details") }
+                    if (!archived) TextButton(onClick = editDetails, modifier = Modifier.testTag("editLoanDetails")) { Text("பெயர், தொகை, தேதி திருத்து / Edit loan details") }
                     Text("மேலே தேவையான வாரக் கட்டத்தைத் தொட்டு பழைய பதிவை உள்ளிடவும் / Tap a week above to enter or correct it")
                     Text("வெற்று = மாற்றமில்லை / Blank leaves unchanged")
                     val shown = if (all) (0..9).toList() else listOf(selected)
@@ -253,7 +254,7 @@ private val paper = Color(0xfffff8df)
                     state.loanChanges.filter { it.after.id == loan.id }.forEach { c -> Text("${c.before.customerName} ₹${rupees(c.before.totalPaise)} ${c.before.started} → ${c.after.customerName} ₹${rupees(c.after.totalPaise)} ${c.after.started}\n${state.owner.name} · ${c.at}") }
                 }
             }
-        }, confirmButton = { TextButton(enabled = !busy && (if (historyEnabled) !state.isAfterSettlement(loan, cycle * 10 + selected + 1) else canCollect), modifier = Modifier.testTag("receiptSave"), onClick = {
+        }, confirmButton = { TextButton(enabled = !busy && (if (historyEnabled) !archived && !state.isAfterSettlement(loan, cycle * 10 + selected + 1) else canCollect), modifier = Modifier.testTag("receiptSave"), onClick = {
             try {
                 error = ""
                 val next = if (!historyEnabled) state.withTodayReceipt(loan, todayAmount, today) else {
@@ -287,7 +288,8 @@ private fun buildLedgerBookView(state: NotebookState, book: Book, today: LocalDa
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun LedgerBook(state: NotebookState, book: Book, search: String, modifier: Modifier,
     tamilDateEnabled: Boolean = false, requestedPageDate: LocalDate? = null,
-    onArchivePage: (Loan, NotebookPage) -> Unit = { _, _ -> }, onReorder: (Loan, NotebookPage) -> Unit = { _, _ -> }, onOpen: (Loan, Int?, Boolean) -> Unit) {
+    onArchivePage: (Loan, NotebookPage) -> Unit = { _, _ -> }, onReorder: (Loan, NotebookPage) -> Unit = { _, _ -> },
+    privacy: DialogProperties = DialogProperties(), onOpen: (Loan, Int?, Boolean) -> Unit) {
     var zoom by remember(book.id) { mutableStateOf(1f) }
     var pinchEnabled by remember { mutableStateOf(false) }
     val baseDensity = LocalDensity.current
@@ -400,7 +402,7 @@ private fun buildLedgerBookView(state: NotebookState, book: Book, today: LocalDa
             }
         }
         choosingWeek?.let { week ->
-            AlertDialog(onDismissRequest = { choosingWeek = null }, title = { Text("வாரம் $week · பக்கத்தைத் தேர்வு செய்யவும்") },
+            AlertDialog(properties = privacy, onDismissRequest = { choosingWeek = null }, title = { Text("வாரம் $week · பக்கத்தைத் தேர்வு செய்யவும்") },
                 text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                     targets[week].orEmpty().forEach { page ->
                         TextButton(onClick = { choosingWeek = null; selectPage(page) }) {

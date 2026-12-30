@@ -4,6 +4,7 @@ import org.junit.Test
 import org.junit.Assert.*
 import java.time.LocalDate
 import java.time.DayOfWeek
+import java.time.Instant
 import org.json.JSONObject
 
 class NotebookRulesTest {
@@ -182,6 +183,23 @@ class NotebookRulesTest {
         assertEquals(9000L, next.ledger().balance(l.id).remainingPaise)
         assertEquals(next, NotebookState.decode(next.encode()))
         assertTrue(runCatching { state.correctLoan(l, l.copy(totalPaise = 1)) }.isFailure)
+    }
+    @Test fun archivedBookRejectsReceiptsAndCorrections() {
+        val l = empty().nextLoan(book, "Place", "Family", "Name", "100", date)
+        val open = empty().copy(loans = listOf(l))
+        val archived = open.copy(archiveHistory = listOf(
+            BookArchiveEvent("e1", book.id, true, owner.id, Instant.parse("2026-02-01T00:00:00Z"))
+        ))
+        assertTrue(archived.isArchived(book.id))
+        assertFalse(open.isArchived(book.id))
+        // Open book: both writes still work.
+        assertEquals(1, open.withReceipts(l, listOf(ReceiptDraft(1, "10", date))).audits.size)
+        assertEquals("Corrected", open.correctLoan(l, l.copy(customerName = "Corrected")).effectiveLoans().single().customerName)
+        // Archived book: history is read-only in both write paths.
+        assertTrue(runCatching { archived.withReceipts(l, listOf(ReceiptDraft(1, "10", date))) }.exceptionOrNull() is InputProblem)
+        assertTrue(runCatching { archived.correctLoan(l, l.copy(customerName = "Corrected")) }.exceptionOrNull() is InputProblem)
+        assertTrue(archived.audits.isEmpty())
+        assertTrue(archived.loanChanges.isEmpty())
     }
     @Test fun rolloverIsProjectionWithNewBlueBorrowersBeforeOldRed() {
         val first = empty().nextLoan(book, "P", "F", "Old", "100", date)
