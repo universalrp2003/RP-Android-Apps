@@ -74,6 +74,8 @@ jobs:
                       found.append(f"{path}: {line.strip()}")
           if found:
               print("\n".join(found[-80:]))
+              for line in found[-80:]:
+                  print(f"::error::{line}")
               Path("ci-build-failure.md").write_text("\n".join(found[-80:]))
           else:
               print("No specific errors extracted")
