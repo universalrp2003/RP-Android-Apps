@@ -1,0 +1,17 @@
+{
+  "tag": "oor-arivippu-v1.1.27",
+  "release_id": 503343198,
+  "asset_id": 968997957,
+  "bytes": 1806523,
+  "published_at": "2026-12-30T02:53:23Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/oor-arivippu-v1.1.27/Oor-Arivippu-v1.1.27.apk",
+  "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27",
+  "source": "904c3fd963cf3d475c17b346d4cbb324f128e5ea",
+  "apk_sha256": "24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "candidate_run": 52665227445,
+  "publisher_verify_run": 52666321468,
+  "publisher_run": 52666380115,
+  "final_1_1_27_physically_tested": false,
+  "installed_phone_hash_independently_verified": false
+}

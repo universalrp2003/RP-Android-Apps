@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "apps": [
     {
       "id": "smsguard",
@@ -82,13 +82,13 @@
       "name": "Oor Arivippu",
       "tamilName": "ஊர் அறிவிப்பு",
       "packageName": "com.oorarivippu.voiceannouncer",
-      "version": "1.1.26",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/oor-arivippu-v1.1.26/Oor-Arivippu-v1.1.26.apk",
-      "size": 12941104,
-      "sha256": "96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.26",
+      "version": "1.1.27",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/oor-arivippu-v1.1.27/Oor-Arivippu-v1.1.27.apk",
+      "size": 1806523,
+      "sha256": "24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27",
       "category": "audio",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "A ball-style magnetic compass responds to the phone's rotation and tilt, with north and lower-scale markings. The existing destination direction uses the location and magnetic…",
       "whatsNewTa": "கைபேசியைத் திருப்பும்போதும் சாய்க்கும்போதும் பந்து வடிவத் திசைகாட்டி அசையும். திசையைப் பார்க்க கைபேசியைத் தட்டையாகப் பிடிக்கவும். தேவைப்பட்டால் கைபேசியை எட்டு வடிவில் அசைத்துச்…"
     },

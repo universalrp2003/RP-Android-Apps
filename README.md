@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Oor Arivippu 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27) · 2026-12-30
 - [PulseEQ 1.15](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.15) · 2026-12-29
 - [Kurippu · Note 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.5) · 2026-12-29
-- [Ramesh Radio 1.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.35) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -74,8 +74,8 @@ Use a simpler home screen with large controls.<br>பெரிய பொத்�
 
 Hear place names and destination alerts as you travel.<br>பயணத்தில் ஊர் பெயர்களையும் இலக்கு எச்சரிக்கைகளையும் கேட்கலாம்.
 
-**[Download APK · 1.1.26](https://github.com/universalrp2003/RP-Android-Apps/releases/download/oor-arivippu-v1.1.26/Oor-Arivippu-v1.1.26.apk)** · 12.9 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-oor-arivippu) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.26) · [Source](oorarivippu/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/oor-arivippu-guide.html)
+**[Download APK · 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/download/oor-arivippu-v1.1.27/Oor-Arivippu-v1.1.27.apk)** · 1.8 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-oor-arivippu) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27) · [Source](oorarivippu/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/oor-arivippu-guide.html)
 
 </details>
 

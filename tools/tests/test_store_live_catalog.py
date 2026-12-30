@@ -197,7 +197,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((next(a for a in bundled if a['id'] == 'animalvoice')['version'], sounds['version']), ('0.22', '0.23'))
         self.assertEqual((sounds['size'], sounds['sha256']),
                          (52813729, 'a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6'))
-        dynamic_ids = ('radio', 'pulseeq', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard')
+        dynamic_ids = ('radio', 'pulseeq', 'oorarivippu', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard')
         self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', 'dailycollection', 'filemanager', *dynamic_ids)],
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
@@ -376,6 +376,14 @@ class GalleryCatalogTest(unittest.TestCase):
         # Honest-catalog correction: live feeds mark PulseEQ not-offline-only (daily
         # release-metadata check over INTERNET); the shipped fallback keeps its flag.
         pulseeq["offlineOnly"] = False
+        oor = next(app for app in expected if app["id"] == "oorarivippu")
+        receipt = json.loads((ROOT/"docs/oor-1.1.27-publication.json").read_text())
+        self.assertEqual(oor["version"], "1.1.26")  # shipped Store fallback remains immutable
+        oor.update(version="1.1.27", size=receipt["bytes"], sha256=receipt["apk_sha256"],
+                   url=receipt["url"], releaseUrl=receipt["release_url"])
+        # Honest-catalog correction: live feeds mark Oor Arivippu not-offline-only (network
+        # weather/geocoding plus the daily update check); the shipped fallback keeps its flag.
+        oor["offlineOnly"] = False
         tv = next(a for a in expected if a["id"] == "tvguard")
         receipt = json.loads((ROOT/"docs/tvguard-v1.5.13-publication-receipt.json").read_text())
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],

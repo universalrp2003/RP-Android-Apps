@@ -854,7 +854,8 @@ Exact `CleanSweep-v2.97.apk`: **14,784,299B**, SHA-256 `121b2c757996910849c76b70
 
 - Oor Arivippu 1.1.22 / code27: `Oor-Arivippu-v1.1.22.apk`, 12941104 bytes, SHA-256 `5d8777f1f9eb6ed8eeb87fbcf89cd1bffc30d5f7f78cca43e8f93ff7e848bd1d`. Exact candidate build 44217614992, Android 15 upgrade/settings/About 44221838446, publisher 44222418667. Owner reports working on phone; installed hash not independently verified. No new permissions.
 
-- Oor Arivippu 1.1.26 / code31: `Oor-Arivippu-v1.1.26.apk`, 12941104 bytes, SHA-256 `96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c`. Exact signed build 44462974759, Android 15 upgrade and About check 44463364271, publisher 44464312883. Owner liked 1.1.25 on phone; final exact APK has not been independently phone-tested. No added permissions.
+- Oor Arivippu 1.1.26 / code31: `Oor-Arivippu-v1.1.26.apk`, 12941104 bytes, SHA-256 `96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c`.
+- Oor Arivippu 1.1.27 / code32: `Oor-Arivippu-v1.1.27.apk`, 1806523 bytes, SHA-256 `24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1`. Exact signed candidate run 52665227445 at source 904c3fd96; published by pinned publisher runs 52666321468 (verify-only) and 52666380115. Exact signed build 44462974759, Android 15 upgrade and About check 44463364271, publisher 44464312883. Owner liked 1.1.25 on phone; final exact APK has not been independently phone-tested. No added permissions.
 
 ## Animal Sounds 0.21 — first public release
 
