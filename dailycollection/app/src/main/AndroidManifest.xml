@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Internet is used only for the optional, user-initiated update check. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The shared updates/weather library code posts notifications; this notebook never requests the permission at runtime. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:allowBackup="false" android:fullBackupContent="false"
         android:usesCleartextTraffic="false" android:label="${dailycollectionLabel}"
         android:icon="@drawable/ic_dailycollection" android:theme="@style/Theme.DailyCollection">
