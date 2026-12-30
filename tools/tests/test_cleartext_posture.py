@@ -22,13 +22,10 @@ DECLARED = re.compile(r'android:usesCleartextTraffic="(true|false)"')
 # Ramesh Radio is deliberately permissive: 202 of 616 seeded stations are plain http.
 DELIBERATELY_PERMISSIVE = {":radio"}
 
-# These apps send nothing private over plaintext today, but they do not say so, so on API 26/27
-# the platform would permit it. Shrinking this set is always allowed; growing it is a decision.
+# Only the two library modules remain undeclared: their empty manifests merge nothing and every
+# host app declares its own posture. All active apps declare explicitly (enforced by
+# test_release_security_and_abi.py).
 UNDECLARED = {
-    ":cleaner",          # Live Guard — see the custom-AI-endpoint bug in the investigation doc
-    ":expensetracker",
-    ":podcast",
-    ":secretmessage",    # product/ — the published build comes from wifi-test/, which has no manifest
     ":shared",           # library module: empty manifest merges nothing; apps declare their own
     ":shared-voice",     # library module: empty manifest merges nothing; apps declare their own
 }

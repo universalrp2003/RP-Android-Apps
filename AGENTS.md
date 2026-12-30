@@ -4,6 +4,19 @@ For editable work labels, use `YYYY-MM-DD HH:mm IST · N — subject` with the s
 
 [Archived November development notes](docs/archive/sms-guard-development-2026-11.md)
 
+## Mandatory Pre-PR Checklist (All AI Agents)
+
+Every agent (Arena, Antigravity, Codex, any other) must verify all of these before opening a PR. CI enforces most of them automatically; the rest are review-time duties.
+
+1. **Branch fresh from latest `origin/main`.** `git fetch origin` and branch from `origin/main`; never stack on a stale arena branch. One app per round: name the app in every commit and in the PR title (`[<app>-<version>-only]`, `[publish-<app>]`).
+2. **`site/catalog-v13.json` honesty.** Never touch it without checking each changed app's `offlineOnly` against its manifest's `INTERNET` permission — true means no INTERNET, false means INTERNET (enforced by `tools/tests/test_offline_only_truth.py`). If you flip a flag, also add the build-catalog override in `tools/build_store_catalog.py` and update every live catalog, or Pages regeneration reverts it.
+3. **Run the tests before the PR.** Unit tests for the touched app plus the full policy suite: `python3 -m unittest discover -s tools/tests` and `python3 tools/verify_apps_localization.py`. All green locally first; do not open a PR (or merge) on red.
+4. **`tr(en, ta)` argument order.** The shared `tr()` helper takes English first, Tamil second. Swapped arguments are the classic wrong-language bug — check every touched `tr(...)` call.
+5. **Destructive actions need friction.** Deleting or overwriting user data requires a bilingual confirmation dialog, and Edit/Delete (or similar) icons must be real `IconButton`s with minimum 48 dp touch targets so a tap on Edit can never land on Delete.
+6. **Unified RP Ideas About contract.** Every release/version bump keeps the dynamic `BuildConfig.VERSION_NAME`, both contributors, Website/GitHub/Latest-Release links, the numbered `SisterApps.all` list, the Guide link, the honest offline/online disclosure, and “Do not bypass an Android security warning.” (enforced by `tools/tests/test_about_page_contract.py`).
+7. **Release security posture.** Every active app manifest explicitly sets `android:usesCleartextTraffic="false"` and `android:allowBackup="false"`; native-library apps ship ARM-only `abiFilters` (`arm64-v8a`, `armeabi-v7a`); every FileProvider subdirectory is covered in the paths XML; `dataSync`/`mediaProcessing` services override `onTimeout`; every wakelock acquire has a timeout (all enforced in `tools/tests/`).
+8. **Publish only verified bytes.** Candidate first, publish after its own checks pass; never reuse a tag or overwrite an asset; update website/catalog/digest pointers only after the public asset's size and SHA-256 are verified; merge via PR to `main` and confirm the Pages deployment itself (branch build success is not deployment).
+
 ## Standing rule — one app per round, owner direction 14 December 2026
 
 - Owner's words after the PulseEQ 1.14 publication: "We are publishing pulseeq but why you check and run on emulator expense tracker, tamilan store, sms guard etc etc its time and energy waste … if i asked you to build and publish just do for that one application dont touch anything in future". This is a standing instruction and repeats the 13 December "make it all separate" decision.

@@ -99,8 +99,8 @@ class StoreRedesignTest {
             assertEquals(2, model.batch.index)
             val installed = model.installed(model.apps.single { it.id == "dailyvault" })!!
             assertTrue(installed.trustedSigner)
-            assertEquals("0.5", installed.version)
-            assertEquals(5L, installed.versionCode)
+            assertEquals("0.6", installed.version)
+            assertEquals(6L, installed.versionCode)
             shot("redesign-batch-installed")
             tap("Dismiss")
             scenario.recreate()

@@ -23,7 +23,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'kurippu', 'pulseeq', 'oorarivippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney', 'dailyvault', 'voicenotes'):
+            if app not in ('radio', 'kurippu', 'pulseeq', 'oorarivippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney', 'dailyvault', 'voicenotes', 'vocalremover'):
                 self.assertEqual(old[app], live[app], app)
         # Animal Sounds 0.26 was published after Store 0.27 shipped: the bundled fallback keeps the
         # 0.22 entry, the live feed names the receipt's exact bytes.
@@ -73,7 +73,7 @@ class StoreCertificateRegression(unittest.TestCase):
         # DailyVault 0.6 / Voice Notes 1.3.5 honest-catalog corrections: the live feed is
         # not-offline-only (daily release check / online HD playback + automatic checks);
         # the shipped fallback keeps its original flag.
-        for app_id in ('dailyvault', 'voicenotes'):
+        for app_id in ('dailyvault', 'voicenotes', 'vocalremover'):
             self.assertTrue(old[app_id]['offlineOnly'], app_id)
             self.assertFalse(live[app_id]['offlineOnly'], app_id)
             for key in ('id', 'name', 'tamilName', 'packageName'):

@@ -36,7 +36,7 @@ class CatalogTest {
         assertEquals("ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be", files.sha256)
         val daily = apps.single { it.id == "dailycollection" }
         assertEquals("com.universalrp.dailycollection.preview.notebook", daily.packageName)
-        assertEquals("1.0", daily.version)
+        assertEquals("1.1", daily.version)
         assertTrue(apps.all { it.url.startsWith("https://github.com/universalrp2003/RP-Android-Apps/releases/download/") })
         val phone = apps.single { it.id == "phonetophone" }
         assertEquals("com.rpideas.phonetophone", phone.packageName)

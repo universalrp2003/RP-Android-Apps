@@ -1271,7 +1271,10 @@ class SeparationService : Service() {
                 .apply { setReferenceCounted(false) }
         }
         runCatching {
-            if (held && partialWakeLock?.isHeld != true) partialWakeLock?.acquire()
+            // Bounded acquire: renewed at each processing segment, and the timeout is a
+            // safety net so a missed release can never drain the battery indefinitely.
+            // The lock is still released explicitly at every terminal/paused exit.
+            if (held) partialWakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
             if (!held && partialWakeLock?.isHeld == true) partialWakeLock?.release()
         }
     }
@@ -1453,6 +1456,7 @@ class SeparationService : Service() {
         private const val REQUEST_RESUME = 4106
         private const val REQUEST_CANCEL = 4107
         private const val REQUEST_RETRY = 4108
+        private const val WAKELOCK_TIMEOUT_MS = 60L * 60L * 1000L
         private val ACTIVE_STATES = setOf(JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.PAUSING, JobStatus.PAUSED)
         private val TERMINAL_STATES = setOf(JobStatus.COMPLETED, JobStatus.CANCELED, JobStatus.FAILED)
     }
