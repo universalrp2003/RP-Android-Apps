@@ -5,7 +5,7 @@ plugins {
 val sampleBuild = providers.gradleProperty("dailycollectionSample").orNull == "true"
 android {
     namespace = "com.universalrp.dailycollection"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.universalrp.dailycollection.preview"
         minSdk = 26
