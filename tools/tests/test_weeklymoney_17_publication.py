@@ -33,8 +33,8 @@ class WeeklyMoney17PublicationTest(unittest.TestCase):
         self.assertNotRegex(about, r'APPLICATION_ID|packageName|weeklymoney\.preview')
         self.assertIn('applicationId = "com.universalrp.weeklymoney.preview"', gradle)
         self.assertIn('applicationIdSuffix = if (sampleBuild) ".sample" else ".notebook"', gradle)
-        self.assertIn('versionName = "1.7"', gradle)
-        self.assertIn('versionCode = 19', gradle)
+        self.assertIn('versionName = "1.8"', gradle)
+        self.assertIn('versionCode = 20', gradle)
 
 if __name__ == '__main__':
     unittest.main()

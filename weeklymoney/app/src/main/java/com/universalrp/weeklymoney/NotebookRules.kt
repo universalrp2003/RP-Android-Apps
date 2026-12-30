@@ -37,6 +37,7 @@ fun NotebookState.nextLoan(book: Book, place: String, family: String, name: Stri
 data class ReceiptDraft(val week: Int, val amount: String, val date: LocalDate)
 /** Validate an entire batch before committing; decreases precede increases so valid redistribution works. */
 fun NotebookState.withReceipts(loan: Loan, drafts: List<ReceiptDraft>, now: Instant = Instant.now()): NotebookState {
+    if (isArchived(activeBookId(loan))) throw InputProblem("காப்பக புத்தகத்தில் பதிவு செய்ய முடியாது / Archived book is read-only")
     require(drafts.map { it.week }.distinct().size == drafts.size)
     val ledger = ledger()
     val old = ledger.latest().filter { it.loanId == loan.id }.associateBy { it.week }

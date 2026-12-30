@@ -61,6 +61,7 @@ data class NotebookState(val owner: Actor, val books: List<Book> = emptyList(),
     // A fresh mutable ledger remains mandatory for all writes and validation.
     fun ledger() = Ledger(effectiveLoans().associateBy { it.id }, audits)
     fun correctLoan(before: Loan, after: Loan): NotebookState {
+        if (isArchived(activeBookId(before))) throw InputProblem("காப்பக புத்தகத்தில் திருத்த முடியாது / Archived book is read-only")
         require(after.started !in skippedDates(after.bookId)) { "No loan on a skipped collection day" }
         return copy(loanChanges = loanChanges + LoanChange(newId(), before, after, owner.id, Instant.now()))
     }
