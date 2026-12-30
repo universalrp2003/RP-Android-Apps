@@ -89,7 +89,7 @@ object SisterApps {
             tamilName = "இசை மட்டும் வேண்டும்",
             tagPrefix = "rp-vocal-remover-studio",
             version = "0.1.17",
-            publishedVersion = "0.1.16",
+            publishedVersion = "0.1.17",
             packageName = "com.universalrp.vocalremover",
             aboutLabel = "RP Vocal Remover Studio (இசை மட்டும் வேண்டும்) — GitHub release",
         ),

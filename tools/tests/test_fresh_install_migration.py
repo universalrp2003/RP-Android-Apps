@@ -29,7 +29,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('live-guard-v3.22', 'CleanSweep-v3.22.apk', '3.22', 2892852, 'a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3'),
             ('ramesh-radio-v1.35', 'Ramesh-Radio-v1.35.apk', '1.35', 2774741, 'f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4'),
             ('pulseeq-v1.15', 'PulseEQ-v1.15.apk', '1.15', 1449946, '8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70'),
-            ('rp-vocal-remover-studio-v0.1.16', 'RP-Vocal-Remover-Studio-v0.1.16.apk', '0.1.16', 65163821, '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
+            ('rp-vocal-remover-studio-v0.1.17', 'RP-Vocal-Remover-Studio-v0.1.17.apk', '0.1.17', 22773778, '025975e7938cd139ea8c803b2ae2568d7b85495049b90bb7d1555b70fe1959bb'),
         )
         for tag, asset, version, size, digest in releases:
             with self.subTest(asset=asset):
@@ -135,6 +135,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('PulseEQ-v1.14.apk', '720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b'),
             ('PulseEQ-v1.15.apk', '8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70'),
             ('RP-Vocal-Remover-Studio-v0.1.16.apk', '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
+            ('RP-Vocal-Remover-Studio-v0.1.17.apk', '025975e7938cd139ea8c803b2ae2568d7b85495049b90bb7d1555b70fe1959bb'),
         ):
             with self.subTest(asset=release[0]):
                 self.assertIn(release[0], evidence)
