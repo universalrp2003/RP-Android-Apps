@@ -125,6 +125,22 @@ private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer)
                 append("• ${keyDateRange(w.start, w.end, tamil)}\n")
             }
         }
+        // 5-Gate Convergence (owner 0.8.15): agreement, never certainty.
+        if (ans.convergenceSummaryEn.isNotBlank()) {
+            append("\n\n")
+            append(
+                if (tamil) {
+                    "${ans.convergenceGatesPassed}/5 கணிப்புகள் ஒத்துப்போகின்றன"
+                } else {
+                    "${ans.convergenceGatesPassed}/5 Systems Agree"
+                }
+            )
+            append("\n")
+            append(if (tamil) ans.convergenceSummaryTa else ans.convergenceSummaryEn)
+            (if (tamil) ans.boundaryWarningsTa else ans.boundaryWarningsEn).forEach { warning ->
+                append("\n⚠ $warning")
+            }
+        }
     }
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
@@ -136,6 +152,72 @@ private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer)
         runCatching {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("KP Brain", text))
+        }
+    }
+}
+
+/**
+ * 5-Gate Convergence badge (owner 0.8.15).
+ *
+ * Prints how many independent systems agree ("4/5 Systems Agree" /
+ * "4/5 கணிப்புகள் ஒத்துப்போகின்றன"), the one-line gate breakdown, and any
+ * birth-time boundary warning from Gate 5. The wording is agreement —
+ * the app never claims certainty (see [WisdomDisclaimerDialog]).
+ */
+@Composable
+private fun FiveGateConvergenceBadge(
+    gatesPassed: Int,
+    summaryEn: String,
+    summaryTa: String,
+    warningsEn: List<String>,
+    warningsTa: List<String>,
+    tamil: Boolean
+) {
+    val gates = gatesPassed.coerceIn(0, 5)
+    val summary = if (tamil) summaryTa else summaryEn
+    if (summary.isBlank()) return
+    val badgeColor = when {
+        gates >= 4 -> Color(0xFF2E7D32)
+        gates == 3 -> Color(0xFFEF6C00)
+        else -> Color(0xFFC62828)
+    }
+    val warnings = if (tamil) warningsTa else warningsEn
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(badgeColor.copy(alpha = 0.10f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(badgeColor)
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            Text(
+                if (tamil) {
+                    "$gates/5 கணிப்புகள் ஒத்துப்போகின்றன"
+                } else {
+                    "$gates/5 Systems Agree"
+                },
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text(
+            summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        warnings.forEach { warning ->
+            Text(
+                "⚠ $warning",
+                style = MaterialTheme.typography.bodySmall,
+                color = badgeColor
+            )
         }
     }
 }
@@ -345,6 +427,17 @@ fun KpBrainScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        // 5-Gate Convergence badge (owner 0.8.15): how many
+                        // independent systems agree, plus any birth-time
+                        // boundary warning. Never a certainty claim.
+                        FiveGateConvergenceBadge(
+                            gatesPassed = ans.convergenceGatesPassed,
+                            summaryEn = ans.convergenceSummaryEn,
+                            summaryTa = ans.convergenceSummaryTa,
+                            warningsEn = ans.boundaryWarningsEn,
+                            warningsTa = ans.boundaryWarningsTa,
+                            tamil = tamil
+                        )
                         // Segmented next-12-months forecast (0.8.4).
                         val forecastLines = if (tamil) ans.forecastTa else ans.forecastEn
                         if (forecastLines.isNotEmpty()) {

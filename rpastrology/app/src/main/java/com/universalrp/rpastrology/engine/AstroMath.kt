@@ -22,6 +22,12 @@ object AstroMath {
     }
 
     /**
+     * Smallest absolute separation between two longitudes, 0..180.
+     * Used for conjunction agency (0.8.15 4-step engine, 3.33° orb).
+     */
+    fun angularDistance(a: Double, b: Double): Double = kotlin.math.abs(angularDiffDeg(a, b))
+
+    /**
      * Julian Day (UT) for a Gregorian calendar date with fractional UT hour.
      * Meeus' algorithm; exact for all modern civil dates.
      */

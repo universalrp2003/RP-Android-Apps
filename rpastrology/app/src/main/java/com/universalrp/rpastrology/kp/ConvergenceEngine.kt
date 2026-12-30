@@ -1,0 +1,387 @@
+package com.universalrp.rpastrology.kp
+
+import com.universalrp.rpastrology.engine.AstroMath
+import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.engine.Ayanamsa
+import com.universalrp.rpastrology.engine.ChartEngine
+import com.universalrp.rpastrology.engine.ChartResult
+import com.universalrp.rpastrology.engine.PlanetPosition
+import com.universalrp.rpastrology.engine.SwissEphBridge
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+/**
+ * The 5-Gate Multi-System Convergence architecture (owner 0.8.15).
+ *
+ * One KP verdict is only as good as the systems that agree with it, so
+ * every [BrainAnswer] is now scored by five independent gates:
+ *
+ *  1. **KP 4-Step + SSL natal promise** — [FourStepEngine] on the
+ *     question's deciding cusp (Primary vs Secondary significators).
+ *  2. **Moon Vimshottari DBA** — the Dasha–Bhukti–Antara running today,
+ *     via [Vimshottari] and the same windows [KpBrainEngine] prints.
+ *  3. **KP transit + Ashtakavarga Kakshya** — [AshtakavargaEngine]
+ *     `kakshyaHasBindu` on today's transits (day-level filter).
+ *  4. **Independent cross-check** — a majority vote of
+ *     [TajakaVarshaphalaEngine] (annual return / Muntha / Mudda),
+ *     [BnnEngine] (Bhrigu Nandi Nadi rasi trines) and
+ *     [WesternTimingEngine] (annual profection + 90° midpoints).
+ *  5. **Boundary & birth-time penalty** — [BoundarySensitivityEngine].
+ *
+ * The result is reported, never asserted: a 5/5 reading still means "the
+ * systems agree", not "this will happen". Gates that need the ephemeris
+ * degrade to "not confirmed" with a stated reason instead of guessing.
+ */
+object ConvergenceEngine {
+
+    /** Number of gates scored. */
+    const val GATE_COUNT: Int = 5
+
+    /** Shown next to the badge so the badge can never read as certainty. */
+    const val CERTAINTY_NOTE_EN: String =
+        "Systems agreeing is a strength signal, not a guarantee — astrology guides, it does not decree."
+    const val CERTAINTY_NOTE_TA: String =
+        "கணிப்புகள் ஒத்துப்போவது வலிமையின் அறிகுறி மட்டுமே, உறுதி அல்ல — ஜோதிடம் வழிகாட்டும், தீர்ப்பு அளிக்காது."
+
+    data class GateResult(
+        val index: Int,
+        val titleEn: String,
+        val titleTa: String,
+        val passed: Boolean,
+        val detailEn: String,
+        val detailTa: String
+    ) {
+        /** "✓" / "✗" for compact badges and PDF rows. */
+        val mark: String get() = if (passed) "✓" else "✗"
+    }
+
+    data class Report(
+        val gates: List<GateResult>,
+        val boundary: BoundarySensitivityEngine.BoundaryReport
+    ) {
+        /** 0..[GATE_COUNT]; clamped so a badge can never print 6/5. */
+        val passedCount: Int get() = gates.count { it.passed }.coerceIn(0, GATE_COUNT)
+
+        /** "4/5 Systems Agree" / "4/5 கணிப்புகள் ஒத்துப்போகின்றன". */
+        fun badge(tamil: Boolean): String = if (tamil) {
+            "$passedCount/$GATE_COUNT கணிப்புகள் ஒத்துப்போகின்றன"
+        } else {
+            "$passedCount/$GATE_COUNT Systems Agree"
+        }
+
+        /** "①KP 4-step ✓ · ②Vimshottari DBA ✓ · …" */
+        val summaryEn: String get() = summary(false)
+        val summaryTa: String get() = summary(true)
+
+        val boundaryWarningsEn: List<String> get() = boundary.warningsEn
+        val boundaryWarningsTa: List<String> get() = boundary.warningsTa
+
+        fun summary(tamil: Boolean): String = gates
+            .sortedBy { it.index }
+            .joinToString(" · ") { gate ->
+                val marks = "①②③④⑤"
+                "${marks.getOrElse(gate.index - 1) { '·' }}" +
+                    (if (tamil) gate.titleTa else gate.titleEn) + " " + gate.mark
+            }
+
+        fun gate(index: Int): GateResult? = gates.firstOrNull { it.index == index }
+    }
+
+    /**
+     * Scores all five gates for [question] at [today]. [transitChart] is
+     * the ephemeris snapshot of the day (see [transitSnapshot]); when it
+     * is null the transit-dependent gates report "not confirmed" with the
+     * reason instead of inventing an answer.
+     */
+    fun evaluate(
+        natal: ChartResult,
+        question: BrainQuestion,
+        settings: AstrologySettings = AstrologySettings.DEFAULT,
+        today: LocalDate,
+        transitChart: ChartResult? = null,
+        transitPlanets: List<PlanetPosition> = emptyList(),
+        activeDashaLord: Graha? = null
+    ): Report {
+        val boundary = BoundarySensitivityEngine.analyse(natal)
+        val gates = listOf(
+            gateFourStep(natal, question),
+            gateDasha(natal, question, settings, today),
+            gateKakshya(natal, transitPlanets),
+            gateCrossCheck(natal, question, settings, today, transitChart, activeDashaLord),
+            gateBoundary(boundary)
+        )
+        return Report(gates = gates, boundary = boundary)
+    }
+
+    // ---- Gate 1: KP 4-Step + SSL natal promise --------------------------
+
+    private fun gateFourStep(natal: ChartResult, question: BrainQuestion): GateResult {
+        val cusp = question.primaryCusp
+        val levels = RulingPlanets.levelsOf(natal.cuspLonSafe(cusp))
+        val promised = FourStepEngine.evaluateCuspPromise(
+            natal, cusp, question.favHouses, question.denHouses
+        )
+        val sslProfile = FourStepEngine.profileOf(natal, levels.subSubLord)
+        val sslHits = sslProfile.primaryHouses.filter { it in question.favHouses }.sorted()
+        val cslPrimary = FourStepEngine.profileOf(natal, levels.subLord)
+            .primaryHouses.sorted()
+        return GateResult(
+            index = 1,
+            titleEn = "KP 4-Step",
+            titleTa = "KP 4-படி",
+            passed = promised,
+            detailEn = "Cusp $cusp → Star ${levels.starLord.en}, Sub (CSL) ${levels.subLord.en} " +
+                "(primary houses ${cslPrimary.joinToString(", ").ifEmpty { "none" }}), " +
+                "Sub-Sub ${levels.subSubLord.en} (primary houses " +
+                "${sslHits.joinToString(", ").ifEmpty { "none" }}): 4-step promise " +
+                (if (promised) "holds" else "does not hold"),
+            detailTa = "${cusp}ஆம் பாவம் → நட்சத்திர நாதன் ${levels.starLord.ta}, " +
+                "உபநாதன் ${levels.subLord.ta}, உப-உபநாதன் ${levels.subSubLord.ta} " +
+                "(சாதக பாவங்கள் ${sslHits.joinToString(", ").ifEmpty { "எதுவுமில்லை" }}): " +
+                "4-படி வாக்குறுதி " + (if (promised) "உள்ளது" else "இல்லை")
+        )
+    }
+
+    // ---- Gate 2: Moon Vimshottari Dasha–Bhukti–Antara --------------------
+
+    private fun gateDasha(
+        natal: ChartResult,
+        question: BrainQuestion,
+        settings: AstrologySettings,
+        today: LocalDate
+    ): GateResult {
+        val zone = natal.input.zoneId
+        val birth = natal.input.localDateTime.atZone(zone).toInstant()
+        val at = today.atTime(12, 0).atZone(zone).toInstant()
+        val chain = Vimshottari.runningChain(
+            birth, natal.moon.siderealLon, at, levels = 3, yearDays = settings.yearDays
+        )
+        val lords = chain.map { it.lord }
+        val hitting = lords.filter { lord ->
+            FourStepEngine.profileOf(natal, lord).primaryHouses.any { it in question.favHouses }
+        }
+        val passed = lords.size >= 2 && hitting.size >= 2
+        val chainEn = lords.joinToString("–") { it.en }.ifEmpty { "—" }
+        val chainTa = lords.joinToString("–") { it.ta }.ifEmpty { "—" }
+        return GateResult(
+            index = 2,
+            titleEn = "Vimshottari DBA",
+            titleTa = "விம்சோத்தரி தசா",
+            passed = passed,
+            detailEn = "Running Dasha–Bhukti–Antara $chainEn at $today: " +
+                "${hitting.size} of ${lords.size} lords promise the favorable houses " +
+                question.favHouses.sorted().joinToString(", "),
+            detailTa = "$today அன்று ஓடும் தசா–புக்தி–அந்தரம் $chainTa: " +
+                "${lords.size} நாதர்களில் ${hitting.size} பேர் சாதக பாவங்களை " +
+                "(${question.favHouses.sorted().joinToString(", ")}) குறிக்கின்றனர்"
+        )
+    }
+
+    // ---- Gate 3: KP transit + Ashtakavarga Kakshya -----------------------
+
+    private fun gateKakshya(
+        natal: ChartResult,
+        transitPlanets: List<PlanetPosition>
+    ): GateResult {
+        if (transitPlanets.isEmpty()) {
+            return GateResult(
+                index = 3,
+                titleEn = "Transit Kakshya",
+                titleTa = "கோச்சார கட்சியா",
+                passed = false,
+                detailEn = "Transit positions unavailable (ephemeris not supplied) — Kakshya filter not applied.",
+                detailTa = "கோச்சார நிலைகள் கிடைக்கவில்லை (எஃபெமரிஸ் இல்லை) — கட்சியா வடிகட்டி பயன்படுத்தப்படவில்லை."
+            )
+        }
+        val scores = AshtakavargaEngine.transitKakshyaScore(natal, transitPlanets)
+        val watched = listOf(Graha.JUPITER, Graha.SATURN, Graha.MOON, Graha.SUN).filter { it in scores }
+        val supportive = watched.filter { graha ->
+            val (sav, bindu) = scores.getValue(graha)
+            bindu && sav >= 25
+        }
+        fun line(graha: Graha, tamil: Boolean): String {
+            val (sav, bindu) = scores.getValue(graha)
+            val pos = transitPlanets.first { it.graha == graha }
+            val kakshya = AshtakavargaEngine.kakshyaLord(pos.siderealLon)
+            val kakshyaName = if (kakshya == null) {
+                if (tamil) "லக்னம்" else "Lagna"
+            } else {
+                kakshya.name(tamil)
+            }
+            return if (tamil) {
+                "${graha.ta} (${Names.sign(pos.signIndex, true)}): SAV $sav, கட்சியா $kakshyaName " +
+                    if (bindu) "— பிந்து உள்ளது" else "— பிந்து இல்லை"
+            } else {
+                "${graha.en} in ${Names.sign(pos.signIndex, false)}: SAV $sav, Kakshya $kakshyaName " +
+                    if (bindu) "— bindu present" else "— no bindu"
+            }
+        }
+        val passed = supportive.isNotEmpty()
+        return GateResult(
+            index = 3,
+            titleEn = "Transit Kakshya",
+            titleTa = "கோச்சார கட்சியா",
+            passed = passed,
+            detailEn = watched.joinToString("; ") { line(it, false) } +
+                (if (passed) " — day-level support present" else " — no day-level support"),
+            detailTa = watched.joinToString("; ") { line(it, true) } +
+                (if (passed) " — நாள் அளவில் ஆதரவு உள்ளது" else " — நாள் அளவில் ஆதரவு இல்லை")
+        )
+    }
+
+    // ---- Gate 4: independent cross-check (majority vote) -----------------
+
+    private fun gateCrossCheck(
+        natal: ChartResult,
+        question: BrainQuestion,
+        settings: AstrologySettings,
+        today: LocalDate,
+        transitChart: ChartResult?,
+        activeDashaLord: Graha?
+    ): GateResult {
+        val tajaka = runCatching {
+            TajakaVarshaphalaEngine.supportsHousesInYear(natal, today, question.favHouses, settings)
+        }.getOrElse { false to "Annual (Tajaka) chart unavailable." }
+
+        val bnn = if (transitChart == null) {
+            false to "BNN needs a transit snapshot (ephemeris unavailable)."
+        } else {
+            BnnEngine.confirmTopic(natal, transitChart, question.id, question.category)
+        }
+
+        val western = if (transitChart == null) {
+            false to "Western timing needs a transit snapshot (ephemeris unavailable)."
+        } else {
+            WesternTimingEngine.evaluate(natal, transitChart, today, question.favHouses, activeDashaLord)
+        }
+
+        val votes = listOf(tajaka.first, bnn.first, western.first).count { it }
+        val passed = votes >= 2
+        val karaka = BnnEngine.karakaFor(question.id, question.category)
+        val profection = WesternTimingEngine.annualProfection(natal, today)
+        val detailEn = "Tajaka annual: ${if (tajaka.first) "supports" else "does not support"} " +
+            "(${tajaka.second}) · BNN ${karaka.en}: ${if (bnn.first) "confirms" else "does not confirm"} " +
+            "(${bnn.second}) · Profection house ${profection.house} " +
+            "Time Lord ${profection.timeLord.en}: ${if (western.first) "activates" else "does not activate"} " +
+            "(${western.second}) · $votes/3 systems agree"
+        val detailTa = "தஜக ஆண்டு: ${if (tajaka.first) "ஆதரவு" else "ஆதரவு இல்லை"} · " +
+            "பிருஹு நந்தி நாடி ${karaka.name(true)}: ${if (bnn.first) "உறுதி" else "உறுதியில்லை"} · " +
+            "மேற்கத்திய புரோஃபெக்ஷன் ${profection.house}ஆம் பாவம் " +
+            "(ஆண்டு அதிபதி ${profection.timeLord.ta}): " +
+            "${if (western.first) "தூண்டுகிறது" else "தூண்டவில்லை"} · " +
+            "3 கணிப்புகளில் $votes ஒத்துப்போகின்றன"
+        return GateResult(
+            index = 4,
+            titleEn = "Cross-check",
+            titleTa = "சுயாதீன சரிபார்ப்பு",
+            passed = passed,
+            detailEn = detailEn,
+            detailTa = detailTa
+        )
+    }
+
+    // ---- Gate 5: boundary & birth-time penalty ---------------------------
+
+    private fun gateBoundary(boundary: BoundarySensitivityEngine.BoundaryReport): GateResult {
+        val passed = !boundary.isBoundarySensitive
+        val detailEn = buildString {
+            append("Lagna Sub-Lord margin ${formatMargin(boundary.lagnaSubLord.marginDeg)}° ")
+            append("(≈${boundary.lagnaSubLord.secondsToFlip.toInt()} s), ")
+            append("Sub-Sub margin ${formatMargin(boundary.lagnaSubSubLord.marginDeg)}° ")
+            append("(≈${boundary.lagnaSubSubLord.secondsToFlip.toInt()} s), ")
+            append("Moon star margin ${formatMargin(boundary.moonStar.marginDeg)}°, ")
+            append("sensitive cusps ${boundary.sensitiveCusps.sorted().joinToString(", ").ifEmpty { "none" }}, ")
+            append("penalty ${boundary.penaltyPoints} points")
+        }
+        val detailTa = buildString {
+            append("லக்ன உபநாதன் எல்லை ${formatMargin(boundary.lagnaSubLord.marginDeg)}° ")
+            append("(≈${boundary.lagnaSubLord.secondsToFlip.toInt()} வினாடி), ")
+            append("உப-உப எல்லை ${formatMargin(boundary.lagnaSubSubLord.marginDeg)}°, ")
+            append("சந்திர நட்சத்திர எல்லை ${formatMargin(boundary.moonStar.marginDeg)}°, ")
+            append("உணர்திறன் பாவங்கள் ")
+            append(boundary.sensitiveCusps.sorted().joinToString(", ").ifEmpty { "எதுவுமில்லை" })
+            append(", அபாயப் புள்ளிகள் ${boundary.penaltyPoints}")
+        }
+        return GateResult(
+            index = 5,
+            titleEn = "Boundary",
+            titleTa = "எல்லை ஆய்வு",
+            passed = passed,
+            detailEn = detailEn,
+            detailTa = detailTa
+        )
+    }
+
+    private fun formatMargin(value: Double): String = "%.3f".format(java.util.Locale.ENGLISH, value)
+
+    private fun ChartResult.cuspLonSafe(cusp: Int): Double =
+        cuspsSidereal[(cusp - 1).coerceIn(0, 11)]
+
+    // ---- ephemeris helpers ----------------------------------------------
+
+    /**
+     * A transit [ChartResult] snapshot for [instant] built from an
+     * injected sidereal provider: same birth data and cusps as [natal],
+     * planets moved to [instant]. Null when fewer than five grahas are
+     * available (nothing to cross-check).
+     */
+    fun transitSnapshot(
+        natal: ChartResult,
+        instant: Instant,
+        siderealLonAt: (Graha, Instant) -> Double?
+    ): ChartResult? {
+        val positions = ArrayList<PlanetPosition>(9)
+        for (graha in Names.GRAHAS_9) {
+            val lon = runCatching { siderealLonAt(graha, instant) }.getOrNull() ?: continue
+            positions += ChartEngine.positionOf(graha, lon)
+        }
+        // The nodes are always exactly opposite: derive the missing one
+        // instead of reporting half an axis.
+        val rahu = positions.firstOrNull { it.graha == Graha.RAHU }
+        val ketu = positions.firstOrNull { it.graha == Graha.KETU }
+        if (rahu != null && ketu == null) {
+            positions += ChartEngine.positionOf(Graha.KETU, rahu.siderealLon + 180.0)
+        }
+        if (ketu != null && rahu == null) {
+            positions += ChartEngine.positionOf(Graha.RAHU, ketu.siderealLon + 180.0)
+        }
+        if (positions.size < 5) return null
+        positions.sortBy { KpSignificatorEngine.GRAHA_ORDER.indexOf(it.graha) }
+        return natal.copy(planets = positions)
+    }
+
+    /**
+     * Sidereal transit provider backed by the bundled Swiss Ephemeris,
+     * shaped for [transitSnapshot] and the Brain's transit layer.
+     */
+    fun swissTransitProvider(settings: AstrologySettings): (Graha, Instant) -> Double? =
+        { graha, instant ->
+            runCatching {
+                val jd = AstroMath.juldayUt(
+                    LocalDateTime.ofInstant(instant, ZoneOffset.UTC), ZoneOffset.UTC
+                )
+                val ayanamsa = Ayanamsa.degFor(settings.ayanamsa, jd)
+                val planetId = when (graha) {
+                    Graha.SUN -> SwissEphBridge.SE_SUN
+                    Graha.MOON -> SwissEphBridge.SE_MOON
+                    Graha.MARS -> SwissEphBridge.SE_MARS
+                    Graha.MERCURY -> SwissEphBridge.SE_MERCURY
+                    Graha.JUPITER -> SwissEphBridge.SE_JUPITER
+                    Graha.VENUS -> SwissEphBridge.SE_VENUS
+                    Graha.SATURN -> SwissEphBridge.SE_SATURN
+                    Graha.RAHU -> if (settings.trueNode) {
+                        SwissEphBridge.SE_TRUE_NODE
+                    } else {
+                        SwissEphBridge.SE_MEAN_NODE
+                    }
+                    Graha.KETU -> SwissEphBridge.SE_MEAN_NODE
+                    else -> return@runCatching null
+                }
+                val tropical = SwissEphBridge.calcUt(jd, planetId, SwissEphBridge.FLAGS_TRUEPOS_SPEED)[0]
+                val sidereal = AstroMath.normalize360(tropical - ayanamsa)
+                if (graha == Graha.KETU) AstroMath.normalize360(sidereal + 180.0) else sidereal
+            }.getOrNull()
+        }
+}

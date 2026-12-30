@@ -1377,6 +1377,8 @@ private fun writePdfPage(
                     w.note("\u2022 " + if (tamil) point.ta else point.en)
                 }
             }
+            // 5-Gate Convergence (owner 0.8.15).
+            writeConvergenceSection(w, result, tamil, zone)
         }
 
         PdfPage.TARABALAM -> {
@@ -1639,6 +1641,70 @@ fun createAllPagesPdf(
     )
     w.writeTo(file)
     return file
+}
+
+/**
+ * 5-Gate Convergence section (owner 0.8.15): the same gate scoring the
+ * KP Brain card shows, printed on the Prediction page so a horoscope
+ * carries its own cross-check. Ephemeris-free runs print the gates that
+ * can be scored and say plainly which ones could not be. Never claims
+ * certainty.
+ */
+private fun writeConvergenceSection(
+    w: PdfWriter,
+    result: ChartResult,
+    tamil: Boolean,
+    zone: java.time.ZoneId
+) {
+    val settings = com.universalrp.rpastrology.engine.AstrologySettings.DEFAULT
+    val report = runCatching {
+        val question = com.universalrp.rpastrology.kp.KpBrainEngine.QUESTIONS
+            .firstOrNull { it.id == "current_dbas" } ?: return@runCatching null
+        val today = LocalDate.now(zone)
+        val transit = com.universalrp.rpastrology.kp.ConvergenceEngine.transitSnapshot(
+            result,
+            today.atTime(12, 0).atZone(zone).toInstant(),
+            com.universalrp.rpastrology.kp.ConvergenceEngine.swissTransitProvider(settings)
+        )
+        com.universalrp.rpastrology.kp.ConvergenceEngine.evaluate(
+            natal = result,
+            question = question,
+            settings = settings,
+            today = today,
+            transitChart = transit,
+            transitPlanets = transit?.planets.orEmpty()
+        )
+    }.getOrNull() ?: return
+
+    w.section(
+        L(
+            tamil,
+            "5-Gate Convergence \u2014 ${report.badge(false)}",
+            "5-நிலை ஒருமித்த கணிப்பு \u2014 ${report.badge(true)}"
+        )
+    )
+    report.gates.forEach { gate ->
+        val title = if (tamil) gate.titleTa else gate.titleEn
+        w.row(
+            L(tamil, "Gate ${gate.index} \u2014 $title", "கேட் ${gate.index} \u2014 $title"),
+            if (gate.passed) {
+                L(tamil, "Agrees \u2713", "ஒத்துப்போகிறது \u2713")
+            } else {
+                L(tamil, "Not confirmed \u2717", "உறுதி இல்லை \u2717")
+            }
+        )
+        w.note(if (tamil) gate.detailTa else gate.detailEn)
+    }
+    (if (tamil) report.boundaryWarningsTa else report.boundaryWarningsEn).forEach { warning ->
+        w.note("! $warning")
+    }
+    w.note(
+        if (tamil) {
+            com.universalrp.rpastrology.kp.ConvergenceEngine.CERTAINTY_NOTE_TA
+        } else {
+            com.universalrp.rpastrology.kp.ConvergenceEngine.CERTAINTY_NOTE_EN
+        }
+    )
 }
 
 private fun appendDailyPanchangam(w: PdfWriter, context: Context, input: BirthInput, tamil: Boolean) {
