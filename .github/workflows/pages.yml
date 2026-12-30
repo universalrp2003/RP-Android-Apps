@@ -53,7 +53,7 @@ jobs:
               ("daily-collection-v1.1", "Daily-Collection-v1.1.apk", 12358510, "ffd62194fed411bb7c97bab674dcbee68ef28ded4e135c534751038ac88360f8"),
               ("tamilan-keyboard-v1.23", "Tamilan-Keyboard-v1.23.apk", 927578, "e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535"),
               ("kurippu-v1.5", "Kurippu-v1.5.apk", 1206530, "67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c"),
-              ("animal-sounds-v0.24", "Animal-Sounds-v0.24.apk", 21660956, "baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a"),
+              ("animal-sounds-v0.26", "Animal-Sounds-v0.26.apk", 21887356, "9020cc91d663afbf8bdb2e3885927149984aa4cc5c1da2a31067c35566ce84bb"),
               ("weekly-money-v1.8.1", "Weekly-Money-v1.8.1.apk", 1429609, "72acbd140b95f570ce3361c8efaf422327ea95f7f48104bcf1df0d9332b84154"),
               # Retention rule: the current APK of every app. Historical releases are
               # byte-checked at GitHub instead of duplicated in the Pages artifact.
@@ -115,7 +115,7 @@ jobs:
           test -s site/apks/Smart-File-Manager-v0.11.apk
           test -s site/apks/System-App-Disabler-v0.6.0.apk
           test -s site/apks/RP-Astrology-v0.8.14.apk
-          test -s site/apks/Animal-Sounds-v0.24.apk
+          test -s site/apks/Animal-Sounds-v0.26.apk
           test -s site/apks/Weekly-Money-v1.8.1.apk
           test -s site/apks/Tamilan-Store-v0.35.apk
           test -s site/apks/Voice-Notes-v1.3.4.apk

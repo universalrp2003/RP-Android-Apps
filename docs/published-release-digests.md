@@ -881,6 +881,13 @@ Exact `CleanSweep-v2.97.apk`: **14,784,299B**, SHA-256 `121b2c757996910849c76b70
 - APK: `Tamilan-Store-v0.15.apk`, 20,713,379 bytes, SHA-256 `c9284fbf067c664bf496c39bc0dee9230b8e1510a4882757d933013d9bcfb84b`, same package and signer, code 17. Ships 17 catalog entries (adds Animal Sounds 0.21 experimental); catalog-v4.json with the frozen v3/v2/legacy endpoints.
 - Android 15 same-key in-place upgrade over public 0.14: same UID, private marker, language and motion preferences preserved, restart and manual catalog refresh passed, debug-over-release rejected, identical permissions. Not installed on a physical phone. [Receipt](tamilan-store-0.15-publication-receipt.json).
 
+## Animal Sounds 0.26 — public
+
+- Release: https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.26
+- Published: 2026-12-30T11:02:24Z (release 503800910, asset 971153787). Exact file of candidate run 52731729814 (source `98e8d7f42997ae818707a63878d91db872bd9e94`, artifact 18232913041, archive SHA-256 `20f2d05235079a850b91c52bc1e927708efebca644f63c19cf257436cf33699b`), published without rebuilding by publisher run 52736258299 from main (merge `b623fef74cd03fb80cce9adc821f815abeff47dc`; tag points directly at the pinned source). Never dispatch `animalvoice` for this tag again.
+- APK: `Animal-Sounds-v0.26.apk`, 21,887,356 bytes, SHA-256 `9020cc91d663afbf8bdb2e3885927149984aa4cc5c1da2a31067c35566ce84bb`, signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`, package `com.universalrp.animalvoice.experimental`, code 26. Continuous Field Walk with a timestamped timeline, the opt-in on-device Field Journal, and tap-only licence-verified Wikimedia reference calls; 0.25 was never released, so this bumps straight from 0.24. [Receipt](animal-sounds-0.26-publication-receipt.json)
+- 46 unit tests, lint, badging/permission/signer checks and 17 Android 15 emulator tests passed in the candidate (emulator opened the published 0.23 and the 0.26 debug build; the ARM-only release bytes were verified by aapt/apksigner). Not tested on a physical phone; the in-place 0.24→0.26 update was not emulator-tested. The "Update available" card announcing 0.26 has not been seen yet. [Approval](animal-sounds-v0.26-publication-authorization.json)
+
 ## Animal Sounds 0.24 — public
 
 - Release: https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.24

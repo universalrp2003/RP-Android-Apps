@@ -217,15 +217,15 @@
       "name": "Animal Sounds",
       "tamilName": "விலங்கு ஒலிகள்",
       "packageName": "com.universalrp.animalvoice.experimental",
-      "version": "0.24",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.24/Animal-Sounds-v0.24.apk",
-      "size": 21660956,
-      "sha256": "baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.24",
+      "version": "0.26",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.26/Animal-Sounds-v0.26.apk",
+      "size": 21887356,
+      "sha256": "9020cc91d663afbf8bdb2e3885927149984aa4cc5c1da2a31067c35566ce84bb",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.26",
       "category": "audio",
       "offlineOnly": false,
-      "whatsNewEn": "0.24: results and model downloads survive leaving the app; partial model installs can be removed; Tamil names and a region filter for common Tamil Nadu/Indian species; acoustic call-pattern hints; a live sound picture. The APK is now ARM-only and much smaller (21.7 MB).",
-      "whatsNewTa": "0.24: செயலியை விட்டு வெளியேறினாலும் முடிவுகளும் மாடல் பதிவிறக்கங்களும் தங்கும்; பாதி நிறுவல்களை நீக்கலாம்; பொதுவான தமிழ்நாடு/இந்திய இனங்களுக்குத் தமிழ்ப் பெயர்களும் பகுதி வடிப்பானும்; ஒலி அமைப்புக் குறிப்புகள்; நேரலை ஒலிப் படம். APK இனி ARM-மட்டும், பல மடங்கு சிறிது (21.7 MB)."
+      "whatsNewEn": "0.26: continuous Field Walk listening with a timestamped species timeline, an opt-in on-device Field Journal (no audio stored), and tap-only licence-verified reference calls from Wikimedia Commons. One reused BirdNET+ session now analyses every 3-second section. Version 0.25 was never released.",
+      "whatsNewTa": "0.26: நேர முத்திரையுடன் தொடர் கள நடை கேட்பு, விருப்பத்தேர்வுக் களக் குறிப்பேடு (ஒலி சேமிக்கப்படாது), தட்டினால் மட்டும் வரும் உரிமம் சரிபார்த்த மாதிரி ஒலிகள். ஒவ்வொரு 3 விநாடிப் பகுதியும் ஒரே BirdNET+ அமர்வில் ஆய்வு செய்யப்படும். 0.25 வெளியிடப்படவில்லை."
     }
   ]
 }
