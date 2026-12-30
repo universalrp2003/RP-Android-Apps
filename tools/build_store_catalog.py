@@ -55,10 +55,11 @@ def generate(snapshot, releases):
         # over the network (relay or direct Wi-Fi) with a daily update check, TV Guard
         # hosts a local web transfer server on the home network, and RP Voice Engine
         # declares INTERNET and downloads voice data (missing override found by the
-        # TV Guard 1.5.13 sweep regeneration, 2026-12-29). Committed
-        # site/catalog-v*.json carry the same values; without this override the Pages
+        # TV Guard 1.5.13 sweep regeneration, 2026-12-29). DailyVault makes a daily
+        # foreground release-metadata check over INTERNET (0.6 honest-catalog correction).
+        # Committed site/catalog-v*.json carry the same values; without this override the Pages
         # regeneration silently reverts them to true.
-        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq', 'oorarivippu'):
+        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq', 'oorarivippu', 'dailyvault'):
             entry['offlineOnly'] = False
         apps.append(entry)
     return dict(snapshot, apps=apps, updated=updated)
