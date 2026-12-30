@@ -100,7 +100,7 @@ RELEASES: dict[str, tuple[str, ...]] = {
 # The top folder of every Gradle module in settings.gradle.kts. Build APK builds four of them
 # and ignores a push that changes only the others.
 APP_FOLDERS = (
-    "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
+    "animalvoice", "appdisabler", "cleaner", "dailyvault", "dailycollection", "equalizer", "expensetracker",
     "filemanager", "smartgallery", "announcer", "speechengine", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "rpastrology", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
     "weeklymoney", "shared", "shared-voice",

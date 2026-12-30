@@ -170,7 +170,7 @@ class RealRepoTest(unittest.TestCase):
         self.assertEqual(anomalies, [])
         self.assertEqual(len(rows), 26)
         self.assertEqual({row["app"]: row["status"] for row in rows}["dailycollection"],
-                         "no_source_in_repo")
+                         "source_ahead")
         for row in rows:
             self.assertIn(row["status"], ("in_sync", "source_ahead", "no_source_in_repo"), row)
 

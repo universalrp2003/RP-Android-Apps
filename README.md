@@ -134,7 +134,7 @@ Connect two phones directly for communication.<br>இரு கைபேசி�
 Record daily collections. This separate ledger cannot import Weekly Money backups.<br>தினசரி வசூலைப் பதிவிடலாம். வார வசூல் காப்புப் பிரதியைப் பயன்படுத்த முடியாது.
 
 **[Download APK · 1.0](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk)** · 7.5 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-daily-collection) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Source](tools/daily_candidate/)
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-daily-collection) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Source](dailycollection/)
 
 ### Weekly Money (வார வசூல்)
 
