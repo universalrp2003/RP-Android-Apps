@@ -114,6 +114,8 @@ jobs:
           log = Path(os.environ['RUNNER_TEMP']) / 'daily-build.log'
           if log.exists():
               lines = log.read_text(errors='replace').splitlines()
+              for line in [x for x in lines if x.startswith('e: ')][:40]:
+                  report(line)
               for line in [s for s in lines if re.search(r'^e: |^> |^Execution failed|FAILED$| Error: ', s) and not s.startswith('> Task ')][-10:]:
                   report(line)
           for folder in ('test-results', 'outputs/androidTest-results'):
