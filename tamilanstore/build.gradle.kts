@@ -9,8 +9,8 @@ android {
     defaultConfig {
         applicationId = "com.universalrp.tamilanstore"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 36
-        versionName = "0.34"
+        versionCode = 37
+        versionName = "0.35"
         vectorDrawables.useSupportLibrary = true
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

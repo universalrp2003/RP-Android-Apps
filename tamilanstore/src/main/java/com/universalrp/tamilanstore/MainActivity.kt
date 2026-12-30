@@ -325,9 +325,10 @@ class MainActivity : ComponentActivity() {
                                                             startActivity(InstallerHandoff.intent(this@MainActivity, file))
                                                         }
                                                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                                    catch (_: Exception) { message = bi("நிறுவலைத் திறக்க முடியவில்லை. மீண்டும் பதிவிறக்கி முயலவும்.", "Cannot start installation. Download again and retry.") }
+                                                    catch (_: Exception) { model.cancelSelfUpdate(); message = bi("நிறுவலைத் திறக்க முடியவில்லை. மீண்டும் பதிவிறக்கி முயலவும்.", "Cannot start installation. Download again and retry.") }
                                                 }
                                             }) { Text(bi("நிறுவு", "Install")) }
+                                            TextButton(onClick = { model.cancelSelfUpdate() }) { Text(bi("நீக்கு / மீண்டும் பதிவிறக்கு", "Remove / download again")) }
                                         } else {
                                             if (st.failed) Text(bi("பதிவிறக்கம் முடியவில்லை. மீண்டும் முயலவும்.", "Download did not finish. Try again."), style = MaterialTheme.typography.bodySmall)
                                             Text("${"%.1f".format(release.size / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall)

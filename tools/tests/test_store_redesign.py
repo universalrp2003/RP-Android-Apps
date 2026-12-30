@@ -45,11 +45,11 @@ class StoreRedesignContracts(unittest.TestCase):
 
     def test_stable_version_does_not_reuse_immutable_public_release(self):
         build = (ROOT/'tamilanstore/build.gradle.kts').read_text()
-        # 0.34 is the in-development release; 0.33 is the published release.
-        self.assertIn('versionName = "0.34"', build)
-        self.assertIn('versionCode = 36', build)
+        # 0.35 is the in-development release; 0.34 is the published release.
+        self.assertIn('versionName = "0.35"', build)
+        self.assertIn('versionCode = 37', build)
         sister_apps = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.34", publishedVersion = "0.34"', sister_apps)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.35", publishedVersion = "0.34"', sister_apps)
         site = (ROOT/'site/index.html').read_text()
         receipt = (ROOT/'docs/tamilan-store-0.9-upgrade.md').read_text()
         self.assertIn('0.9-rc1', receipt)  # Retain the earlier candidate's separate provenance.
