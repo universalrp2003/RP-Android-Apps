@@ -50,7 +50,7 @@ jobs:
           import hashlib, pathlib, urllib.request
 
           RELEASES = [
-              ("daily-collection-v1.0", "Daily-Collection-v1.0.apk", 7499563, "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3"),
+              ("daily-collection-v1.1", "Daily-Collection-v1.1.apk", 12358510, "ffd62194fed411bb7c97bab674dcbee68ef28ded4e135c534751038ac88360f8"),
               ("tamilan-keyboard-v1.23", "Tamilan-Keyboard-v1.23.apk", 927578, "e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535"),
               ("kurippu-v1.5", "Kurippu-v1.5.apk", 1206530, "67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c"),
               ("animal-sounds-v0.23", "Animal-Sounds-v0.23.apk", 52813729, "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6"),
@@ -106,7 +106,7 @@ jobs:
           test -f site/robots.txt
           test -s site/apks/Tamilan-Keyboard-v1.23.apk
           test -s site/apks/Kurippu-v1.5.apk
-          test -s site/apks/Daily-Collection-v1.0.apk
+          test -s site/apks/Daily-Collection-v1.1.apk
           test -s site/apks/CleanSweep-v3.22.apk
           test -s site/apks/Android-TV-Guard-v1.5.13.apk
           test -s site/apks/RP-Voice-Engine-v0.11.apk

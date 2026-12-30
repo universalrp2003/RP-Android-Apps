@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Daily Collection 1.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.1) · 2026-12-30
 - [Weekly Money 1.8.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.8.1) · 2026-12-30
 - [Vasanthi AI 1.1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7) · 2026-12-30
-- [Elderly Launcher 1.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.9) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -133,8 +133,8 @@ Connect two phones directly for communication.<br>இரு கைபேசி�
 
 Record daily collections. This separate ledger cannot import Weekly Money backups.<br>தினசரி வசூலைப் பதிவிடலாம். வார வசூல் காப்புப் பிரதியைப் பயன்படுத்த முடியாது.
 
-**[Download APK · 1.0](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk)** · 7.5 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-daily-collection) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Source](dailycollection/)
+**[Download APK · 1.1](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.1/Daily-Collection-v1.1.apk)** · 12.4 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-daily-collection) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.1) · [Source](dailycollection/)
 
 ### Weekly Money (வார வசூல்)
 

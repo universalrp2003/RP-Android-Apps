@@ -168,7 +168,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "dailycollection", name = "Daily Collection", tamilName = "தின வசூல்",
-            tagPrefix = "daily-collection", version = "1.0", publishedVersion = "1.0",
+            tagPrefix = "daily-collection", version = "1.1", publishedVersion = "1.1",
             packageName = "com.universalrp.dailycollection.preview.notebook",
             aboutLabel = "தின வசூல் / Daily Collection — GitHub release",
         ),
