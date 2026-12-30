@@ -23,7 +23,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'kurippu', 'pulseeq', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard'):
+            if app not in ('radio', 'kurippu', 'pulseeq', 'oorarivippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard'):
                 self.assertEqual(old[app], live[app], app)
         # Animal Sounds 0.23 was published after Store 0.27 shipped: the bundled fallback keeps the
         # 0.22 entry, the live feed names the receipt's exact bytes.
@@ -78,10 +78,10 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertEqual(live['liveguard']['sha256'], receipt['apk_sha256'])
         self.assertEqual(live['liveguard']['size'], receipt['bytes'])
         self.assertEqual(live['liveguard']['url'], receipt['url'])
-        oor = json.loads((ROOT/'docs/oor-1.1.26-publication.json').read_text())
+        oor = json.loads((ROOT/'docs/oor-1.1.27-publication.json').read_text())
         self.assertEqual((old['oorarivippu']['version'], old['oorarivippu']['sha256']),
             ('1.1.26', '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'))
-        self.assertEqual(live['oorarivippu']['version'], '1.1.26')
+        self.assertEqual(live['oorarivippu']['version'], '1.1.27')
         for key, field in [('sha256','apk_sha256'),('size','bytes'),('url','url')]:
             self.assertEqual(live['oorarivippu'][key], oor[field])
         ledger = (ROOT/'docs/published-release-digests.md').read_text()
