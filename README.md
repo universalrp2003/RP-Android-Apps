@@ -12,16 +12,16 @@
 Browse and update all 25 regular apps in one place. Prefer a single APK? Choose a category below.<br>
 ஸ்டோர் கட்டாயமில்லை. கீழே ஒரு பிரிவைத் திறந்து செயலியை நேரடியாகப் பதிவிறக்கலாம்.
 
-**[Download Tamilan Store 0.33 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.33/Tamilan-Store-v0.33.apk)** · 1.4 MB · Android 8.0+<br>
-[Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.33) · [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store) · [Source](tamilanstore/)
+**[Download Tamilan Store 0.34 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.34/Tamilan-Store-v0.34.apk)** · 1.4 MB · Android 8.0+<br>
+[Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34) · [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-store) · [Source](tamilanstore/)
 
 <a id="current-releases-and-updates"></a>
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Tamilan Store 0.34](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34) · 2026-12-30
 - [Oor Arivippu 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27) · 2026-12-30
 - [PulseEQ 1.15](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.15) · 2026-12-29
-- [Kurippu · Note 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.5) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
