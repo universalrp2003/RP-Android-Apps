@@ -8,8 +8,8 @@ android {
     namespace = "com.universalrp.animalvoice"
     defaultConfig {
         applicationId = "com.universalrp.animalvoice.experimental"
-        versionCode = 24
-        versionName = "0.24"
+        versionCode = 26
+        versionName = "0.26"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Signing comes from the convention plugin. Release minification is

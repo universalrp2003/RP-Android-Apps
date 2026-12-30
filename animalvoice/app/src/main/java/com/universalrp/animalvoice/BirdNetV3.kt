@@ -10,6 +10,7 @@ import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 import java.security.MessageDigest
 import kotlin.math.sqrt
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Optional v3.0 research model and label table, imported independently; not bundled. */
 object BirdNetV3 {
@@ -111,43 +112,87 @@ object BirdNetV3 {
 
     fun analyze(context: Context, pcm: ShortArray): List<Guess> = analyzeRecording(context, pcm).guesses
 
+    /**
+     * A reusable analysis session: the label table is parsed once and the interpreter (and its
+     * memory-mapped model file) stays open across windows, instead of being rebuilt every
+     * 3 seconds. Field Walk drives one session from a single consumer coroutine; [close] is
+     * idempotent and releases the interpreter and file mapping.
+     */
+    class Session(context: Context) : AutoCloseable {
+        private val table: List<List<String>>
+        private val commonIdx: Int
+        private val scientificIdx: Int
+        private val taxonIdx: Int
+        private val raf: RandomAccessFile
+        private val interpreter: Interpreter
+        private val input: ByteBuffer
+        private val outputs: List<ByteBuffer>
+        private val scoresBuffer: ByteBuffer
+        private val closed = AtomicBoolean(false)
+
+        init {
+            require(ready(context))
+            val parsed = parseCsv(labels(context).readText(Charsets.UTF_8).removePrefix("\uFEFF"))
+            require(parsed.size == CLASSES + 1)
+            table = parsed
+            commonIdx = parsed.first().indexOf("common_name")
+            scientificIdx = parsed.first().indexOf("scientific_name")
+            taxonIdx = parsed.first().indexOf("taxon_group") // Optional column; display badge only, never filtering.
+            require(commonIdx >= 0 && scientificIdx >= 0 && parsed.drop(1).all { it.size > maxOf(commonIdx, scientificIdx, taxonIdx) })
+            raf = RandomAccessFile(model(context), "r")
+            val mapped = raf.channel.map(FileChannel.MapMode.READ_ONLY, 0, raf.length())
+            interpreter = Interpreter(mapped, Interpreter.Options().setNumThreads(2))
+            interpreter.resizeInput(0, intArrayOf(1, SAMPLES)); interpreter.allocateTensors()
+            require(interpreter.inputTensorCount == 1 && interpreter.outputTensorCount == 2)
+            val sizes = (0 until 2).map { interpreter.getOutputTensor(it).shape().reduce(Int::times) }
+            require(sizes.toSet() == setOf(CLASSES, 1280))
+            input = ByteBuffer.allocateDirect(SAMPLES * 4).order(ByteOrder.nativeOrder())
+            outputs = sizes.map { ByteBuffer.allocateDirect(it * 4).order(ByteOrder.nativeOrder()) }
+            scoresBuffer = outputs[sizes.indexOf(CLASSES)]
+        }
+
+        /** One exact 3-second window; digital silence yields no guesses (the model returns NaNs on it). */
+        fun analyzeWindow(pcm: ShortArray, shouldContinue: () -> Boolean = { true }): List<Guess> {
+            require(pcm.size == SAMPLES)
+            check(!closed.get()) { "Session closed" }
+            if (!shouldContinue()) throw InterruptedException("Analysis stopped")
+            var energy = 0.0
+            for (i in pcm.indices) { val a = pcm[i] / 32768.0; energy += a * a }
+            if (sqrt(energy / SAMPLES) < 0.003) return emptyList()
+            synchronized(this) {
+                check(!closed.get()) { "Session closed" }
+                input.clear()
+                for (i in pcm.indices) input.putFloat(pcm[i] / 32768f)
+                input.rewind(); outputs.forEach { it.clear() }
+                interpreter.runForMultipleInputsOutputs(arrayOf(input), outputs.mapIndexed { i, b -> i to b as Any }.toMap())
+                scoresBuffer.rewind()
+                val scores = FloatArray(CLASSES) { scoresBuffer.float }
+                require(scores.all { it.isFinite() && it in 0f..1f })
+                return scores.indices.filter { scores[it] >= SCORE_GATE }
+                    .sortedByDescending { scores[it] }.take(3)
+                    .map { i -> Guess(table[i + 1][commonIdx], table[i + 1][scientificIdx], scores[i], if (taxonIdx >= 0) table[i + 1][taxonIdx] else "") }
+            }
+        }
+
+        override fun close() {
+            if (closed.compareAndSet(false, true)) {
+                runCatching { interpreter.close() }
+                runCatching { raf.close() }
+            }
+        }
+    }
+
+    fun openSession(context: Context): Session = Session(context)
+
     /** 3s or 9s; more windows can increase both detections and false positives. */
     fun analyzeRecording(context: Context, pcm: ShortArray, shouldContinue: () -> Boolean = { true }): Analysis {
         require(pcm.size in setOf(SAMPLES, 3 * SAMPLES) && ready(context))
-        val table = parseCsv(labels(context).readText(Charsets.UTF_8).removePrefix("\uFEFF"))
-        require(table.size == CLASSES + 1)
-        val common = table.first().indexOf("common_name"); val scientific = table.first().indexOf("scientific_name")
-        val taxon = table.first().indexOf("taxon_group") // Optional column; only used for a display badge, never filtering.
-        require(common >= 0 && scientific >= 0 && table.drop(1).all { it.size > maxOf(common, scientific, taxon) })
         val results = mutableListOf<List<Guess>>()
-        RandomAccessFile(model(context), "r").use { f ->
-            val mapped = f.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length())
-            Interpreter(mapped, Interpreter.Options().setNumThreads(2)).use { interpreter ->
-                interpreter.resizeInput(0, intArrayOf(1, SAMPLES)); interpreter.allocateTensors()
-                require(interpreter.inputTensorCount == 1 && interpreter.outputTensorCount == 2)
-                val sizes = (0 until 2).map { interpreter.getOutputTensor(it).shape().reduce(Int::times) }
-                require(sizes.toSet() == setOf(CLASSES, 1280))
-                val input = ByteBuffer.allocateDirect(SAMPLES * 4).order(ByteOrder.nativeOrder())
-                val outputs = sizes.map { ByteBuffer.allocateDirect(it * 4).order(ByteOrder.nativeOrder()) }
-                repeat(pcm.size / SAMPLES) { window ->
-                    if (!shouldContinue()) throw InterruptedException("Analysis stopped")
-                    val offset = window * SAMPLES
-                    var energy = 0.0
-                    for (i in offset until offset + SAMPLES) { val a = pcm[i] / 32768.0; energy += a * a }
-                    if (sqrt(energy / SAMPLES) < 0.003) {
-                        results.add(emptyList()) // Digital silence gives NaNs in this model.
-                    } else {
-                        input.clear()
-                        for (i in offset until offset + SAMPLES) input.putFloat(pcm[i] / 32768f)
-                        input.rewind(); outputs.forEach { it.clear() }
-                        interpreter.runForMultipleInputsOutputs(arrayOf(input), outputs.mapIndexed { i, b -> i to b as Any }.toMap())
-                        val data = outputs[sizes.indexOf(CLASSES)]; data.rewind()
-                        val scores = FloatArray(CLASSES) { data.float }
-                        require(scores.all { it.isFinite() && it in 0f..1f })
-                        results.add(scores.indices.filter { scores[it] >= SCORE_GATE }
-                            .sortedByDescending { scores[it] }.take(3).map { i -> Guess(table[i + 1][common], table[i + 1][scientific], scores[i], if (taxon >= 0) table[i + 1][taxon] else "") })
-                    }
-                }
+        openSession(context).use { session ->
+            repeat(pcm.size / SAMPLES) { window ->
+                if (!shouldContinue()) throw InterruptedException("Analysis stopped")
+                val offset = window * SAMPLES
+                results.add(session.analyzeWindow(pcm.copyOfRange(offset, offset + SAMPLES), shouldContinue))
             }
         }
         return strongestWindow(results).copy(windows = results)

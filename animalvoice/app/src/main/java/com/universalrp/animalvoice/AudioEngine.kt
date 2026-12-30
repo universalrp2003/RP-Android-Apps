@@ -51,6 +51,51 @@ class AudioEngine(private val context: Context) {
         }
     }
 
+    /**
+     * Continuous Field Walk capture: keeps the microphone open and hands each completed
+     * fixed-size window (a copy; the rolling buffer is reused) to [onWindow] as soon as it
+     * fills. [onRead] optionally receives every raw read for the live sound picture.
+     * Returns when [stop] is called; a partially filled final window is discarded.
+     * Audio stays in RAM only, exactly like [capture].
+     */
+    @SuppressLint("MissingPermission") // Activity checks permission immediately before this call.
+    fun stream(rate: Int, windowSamples: Int, onRead: ((ShortArray, Int) -> Unit)? = null, onWindow: (ShortArray) -> Unit) {
+        check(!stopped) { "Recording stopped" }
+        require(windowSamples > 0)
+        val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        check(minimum > 0) { "Microphone format is unavailable" }
+        val input = AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 4096))
+        try {
+            check(input.state == AudioRecord.STATE_INITIALIZED) { "Microphone could not be opened" }
+            synchronized(lock) {
+                check(!stopped) { "Recording stopped" }
+                record = input
+                input.startRecording()
+            }
+            check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone did not start" }
+            val window = ShortArray(windowSamples)
+            var filled = 0
+            while (!stopped) {
+                val n = input.read(window, filled, minOf(2048, windowSamples - filled))
+                if (n <= 0) {
+                    if (stopped) break
+                    check(n > 0) { "Microphone could not read audio" }
+                }
+                onRead?.invoke(window.copyOfRange(filled, filled + n), rate)
+                filled += n
+                if (filled == windowSamples) {
+                    onWindow(window.copyOf())
+                    filled = 0
+                }
+            }
+        } finally {
+            synchronized(lock) { record = null }
+            runCatching { input.stop() }
+            input.release()
+        }
+    }
+
     data class Analysis(val guesses: List<SoundGuess>, val windowStart: Int?)
 
     fun analyze(samples: ShortArray, selected: Set<String>? = null, selectionId: String? = null): Analysis {

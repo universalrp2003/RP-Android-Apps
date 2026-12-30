@@ -16,6 +16,8 @@ object SpeciesPresentation {
         regionalEntries = entries.associateBy { it.scientific.trim().lowercase() }
     }
     fun regionalName(scientific: String): String? = regionalEntries[scientific.trim().lowercase()]?.tamilName
+    /** Tamil name for the field journal; blank when neither dictionary knows this species. */
+    fun tamilName(scientific: String): String = names[scientific.trim().lowercase()] ?: regionalName(scientific) ?: ""
     fun display(scientific: String, common: String, tamil: Boolean): String {
         val prefix = if (tamil) names[scientific.trim().lowercase()] ?: regionalName(scientific) ?: common else common
         return if (scientific.isBlank()) prefix else "$prefix ($scientific)"
