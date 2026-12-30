@@ -16,7 +16,7 @@ h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 
 PKG = 'com.universalrp.tamilanstore'
-OLD_SHA = '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850'  # public Store 0.32 APK
+OLD_SHA = '3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b'  # public Store 0.33 APK
 out = Path('store-027-upgrade-results')
 out.mkdir(exist_ok=True)
 
