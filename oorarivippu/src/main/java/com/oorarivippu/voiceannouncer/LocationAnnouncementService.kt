@@ -100,6 +100,23 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
     private var isTtsReady = false
     @Volatile private var serviceDestroyed = false
     private val defaultTtsVoices = mutableMapOf<String, Voice?>()
+    /**
+     * Utterances in flight, keyed by their unique utterance ID. One progress listener per
+     * TextToSpeech instance looks entries up here, so a later announcement can never overwrite
+     * the callbacks (and lose the audio-focus release) of an earlier one still playing.
+     */
+    private data class UtteranceEntry(
+        val focusRequest: AudioFocusRequest?,
+        val audioManager: AudioManager?,
+        val speech: PendingSpeech,
+        val text: String,
+        val reported: java.util.concurrent.atomic.AtomicBoolean =
+            java.util.concurrent.atomic.AtomicBoolean(false),
+    )
+    private val activeUtterances = java.util.concurrent.ConcurrentHashMap<String, UtteranceEntry>()
+    private val utteranceIdCounter = java.util.concurrent.atomic.AtomicLong(0L)
+    private val ttsEnginesWithListener =
+        java.util.Collections.synchronizedSet(mutableSetOf<TextToSpeech>())
     private data class PendingSpeech(
         val text: String,
         val alternateLanguageText: String,
@@ -389,14 +406,27 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
         AppPreferences.updateLiveStatus(isGpsEnabled = isGpsOn)
 
         val notification = buildForegroundNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (_: SecurityException) {
+            // Missing background-location permission: tracking cannot run in the foreground.
+            AppPreferences.setTrackingEnabled(false)
+            stopSelf()
+            return
+        } catch (_: IllegalStateException) {
+            // Includes ForegroundServiceStartNotAllowedException (Android 12+): a START_STICKY
+            // restart without background location cannot re-enter the foreground state.
+            AppPreferences.setTrackingEnabled(false)
+            stopSelf()
+            return
         }
         isForegroundStarted = true
         AppPreferences.setTrackingEnabled(true)
@@ -1562,6 +1592,53 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Registers the single shared progress listener for this engine (once per instance).
+     * One row per utterance: whichever of start/error arrives first is the answer, so a failed
+     * utterance can never also be logged as delivered.
+     */
+    private fun ensureUtteranceListener(engine: TextToSpeech) {
+        if (!ttsEnginesWithListener.add(engine)) return
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                val entry = utteranceId?.let { activeUtterances[it] } ?: return
+                if (entry.reported.compareAndSet(false, true)) {
+                    logDelivery(entry.speech.logTitle, entry.text, AnnouncementDeliveryReport.Outcome.SPOKEN)
+                }
+            }
+            override fun onDone(utteranceId: String?) = finishUtterance(utteranceId, delivered = true)
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) = finishUtterance(utteranceId, delivered = false)
+            override fun onStop(utteranceId: String?) = finishUtterance(utteranceId, delivered = false)
+        })
+    }
+
+    private fun finishUtterance(utteranceId: String?, delivered: Boolean) {
+        val entry = utteranceId?.let { activeUtterances.remove(it) } ?: return
+        if (!delivered && entry.reported.compareAndSet(false, true)) {
+            logDelivery(entry.speech.logTitle, entry.text, AnnouncementDeliveryReport.Outcome.VOICE_UNAVAILABLE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && entry.focusRequest != null) {
+            entry.audioManager?.abandonAudioFocusRequest(entry.focusRequest)
+        }
+        if (!delivered) playOfflineBeepIfRelevant(entry.speech)
+        stopSelfIfIdle()
+    }
+
+    private fun stopSelfIfIdle() {
+        if (!AppPreferences.state.value.isTrackingEnabled && activeUtterances.isEmpty()) stopSelf()
+    }
+
+    private fun abandonAllUtteranceFocus() {
+        val entries = activeUtterances.values.toList()
+        activeUtterances.clear()
+        for (entry in entries) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && entry.focusRequest != null) {
+                entry.audioManager?.abandonAudioFocusRequest(entry.focusRequest)
+            }
+        }
+    }
+
     private fun requestAudioFocusAndSpeak(
         engine: TextToSpeech,
         text: String,
@@ -1583,44 +1660,20 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
                 .build()
             val granted=audioManager.requestAudioFocus(focusRequest)
             if(speech.isFamilyUpdate && granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                if(!AppPreferences.state.value.isTrackingEnabled)stopSelf()
+                stopSelfIfIdle()
                 return
             }
         }
         if(speech.isFamilyUpdate && !familyAudioAllowed()) {
             if(focusRequest!=null)audioManager?.abandonAudioFocusRequest(focusRequest)
-            if(!AppPreferences.state.value.isTrackingEnabled)stopSelf()
+            stopSelfIfIdle()
             return
         }
 
         engine.setAudioAttributes(audioAttributes)
-        // One row per utterance: whichever of start/error arrives first is the answer, so a failed
-        // utterance can never also be logged as delivered.
-        val reported = java.util.concurrent.atomic.AtomicBoolean(false)
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                if (reported.compareAndSet(false, true)) {
-                    logDelivery(speech.logTitle, text, AnnouncementDeliveryReport.Outcome.SPOKEN)
-                }
-            }
-            override fun onDone(utteranceId: String?) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
-                    audioManager?.abandonAudioFocusRequest(focusRequest)
-                }
-                if (!AppPreferences.state.value.isTrackingEnabled) stopSelf()
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                if (reported.compareAndSet(false, true)) {
-                    logDelivery(speech.logTitle, text, AnnouncementDeliveryReport.Outcome.VOICE_UNAVAILABLE)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
-                    audioManager?.abandonAudioFocusRequest(focusRequest)
-                }
-                playOfflineBeepIfRelevant(speech)
-                if (!AppPreferences.state.value.isTrackingEnabled) stopSelf()
-            }
-        })
+        ensureUtteranceListener(engine)
+        val utteranceId = "place_announce_${utteranceIdCounter.incrementAndGet()}"
+        activeUtterances[utteranceId] = UtteranceEntry(focusRequest, audioManager, speech, text)
 
         val speakParameters = Bundle().apply {
             putFloat(
@@ -1628,7 +1681,18 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
                 SpeechVolumePolicy.ttsVolume(AppPreferences.state.value.speechVolumePercent),
             )
         }
-        engine.speak(text, queueMode, speakParameters, "place_announce_${System.currentTimeMillis()}")
+        val speakResult = engine.speak(text, queueMode, speakParameters, utteranceId)
+        if (speakResult == TextToSpeech.ERROR) {
+            // The engine refused the utterance outright: no progress callback will ever arrive,
+            // so clean up here instead of leaking the entry and its audio focus.
+            activeUtterances.remove(utteranceId)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
+                audioManager?.abandonAudioFocusRequest(focusRequest)
+            }
+            logDelivery(speech.logTitle, text, AnnouncementDeliveryReport.Outcome.VOICE_UNAVAILABLE)
+            playOfflineBeepIfRelevant(speech)
+            stopSelfIfIdle()
+        }
     }
 
     private fun monitorCallModeDuringSpeech(engine: TextToSpeech) {
@@ -1660,6 +1724,7 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopVoiceImmediately() {
         neuralGeneration.incrementAndGet()
+        abandonAllUtteranceFocus()
         runCatching { activeMediaPlayer?.stop() }
         pendingSpeechQueue = null
         latestSpeakingRequest = null

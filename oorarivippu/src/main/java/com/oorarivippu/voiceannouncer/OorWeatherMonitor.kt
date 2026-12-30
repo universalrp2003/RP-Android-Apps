@@ -34,6 +34,8 @@ object OorWeatherMonitor {
     private var activeVoiceJob: Job? = null
     @Volatile private var windowOpen: Boolean = false
 
+    private val checkingFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private val _state = MutableStateFlow(SharedWeatherState())
     val state: StateFlow<SharedWeatherState> = _state.asStateFlow()
 
@@ -148,9 +150,10 @@ object OorWeatherMonitor {
 
     fun checkNow(context: Context, manual: Boolean) {
         val app = context.applicationContext
-        if (_state.value.checkingNow) return
+        if (!checkingFlag.compareAndSet(false, true)) return
         _state.update { it.copy(checkingNow = true, statusNote = "") }
         scope.launch {
+          try {
             val saved = SharedWeatherRuntime.savedPlace(app) ?: destinationFallbackCandidate()
             val resolved = WeatherPlaceResolver.resolveActiveLocationSuspend(
                 context = app,
@@ -225,6 +228,10 @@ object OorWeatherMonitor {
             }
             _state.update { it.copy(checkingNow = false, statusNote = errNote) }
             refreshState(app)
+          } finally {
+            checkingFlag.set(false)
+            _state.update { it.copy(checkingNow = false) }
+          }
         }
     }
 

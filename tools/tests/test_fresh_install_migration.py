@@ -80,7 +80,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # type fix for older Android versions).
             'equalizer': ('1.15', '16', 'pulseeq-v1.15'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
-            'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
+            # 1.1.27 is the owner-authorized candidate (shared TTS utterance listener with
+            # per-utterance audio-focus release, guarded foreground-service start, weather
+            # check reentrancy guard, API-30+ display rotation for the ball compass).
+            'oorarivippu': ('1.1.27', '32', 'oor-arivippu-v1.1.27'),
             # 1.1.26 is published (a received SMS is read aloud, and on time).
             'smsguard': ('1.1.28', '34', 'sms-guard-v1.1.28'),
             'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),

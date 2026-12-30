@@ -24,7 +24,7 @@ class CatalogGenerationTest(unittest.TestCase):
         # Honest-catalog corrections in generate(): these two apps use the network, so live
         # feeds must not inherit the frozen snapshot's offlineOnly flag (see build_store_catalog).
         for app in expected['apps']:
-            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'pulseeq'):
+            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'pulseeq', 'oorarivippu'):
                 app['offlineOnly'] = False
         self.assertEqual(expected, module.generate(self.snapshot, self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):

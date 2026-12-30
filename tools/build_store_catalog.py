@@ -58,7 +58,7 @@ def generate(snapshot, releases):
         # TV Guard 1.5.13 sweep regeneration, 2026-12-29). Committed
         # site/catalog-v*.json carry the same values; without this override the Pages
         # regeneration silently reverts them to true.
-        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq'):
+        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq', 'oorarivippu'):
             entry['offlineOnly'] = False
         apps.append(entry)
     return dict(snapshot, apps=apps, updated=updated)

@@ -1,0 +1,40 @@
+name: Publish verified Oor Arivippu 1.1.27
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish the exact pinned candidate (off = verify candidate bytes only)'
+        type: boolean
+        default: false
+      candidate_run_id:
+        description: 'Run ID of the pinned oorarivippu-release candidate dispatch'
+        type: string
+        required: true
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: oor-publish-1-1-27
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          path: /tmp/oor-release
+      - name: Verify exact signed tested bytes (and publish when requested)
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.publish_release }}" = "true" ]; then
+            python3 tools/publish_oor_1_1_27.py
+          else
+            python3 tools/publish_oor_1_1_27.py --verify-only
+          fi
