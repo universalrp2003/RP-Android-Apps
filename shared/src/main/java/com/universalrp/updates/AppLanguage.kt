@@ -142,6 +142,22 @@ object AppStrings {
                 }
             }
         }
+        Regex("^(\\d+) files? added to the background queue\\.(.*)$").matchEntire(text)?.let { match ->
+            val count = match.groupValues[1]
+            val suffix = match.groupValues[2]
+            return buildString {
+                append("$count கோப்புகள் பின்னணி வரிசையில் சேர்க்கப்பட்டன.")
+                Regex(" (\\d+) duplicate files? (?:was|were) already queued\\.").find(suffix)?.let {
+                    append(" ${it.groupValues[1]} நகல் கோப்பு ஏற்கெனவே வரிசையில் உள்ளது.")
+                }
+                Regex(" (\\d+) skipped: the queue supports up to 100 pending songs\\.").find(suffix)?.let {
+                    append(" ${it.groupValues[1]} தவிர்க்கப்பட்டது: வரிசையில் அதிகபட்சம் 100 நிலுவைப் பாடல்கள் அனுமதிக்கப்படும்.")
+                }
+                Regex(" (\\d+) files? could not be kept accessible after restart\\.").find(suffix)?.let {
+                    append(" மறுதொடக்கத்திற்குப் பிறகும் அணுகக்கூடியதாக ${it.groupValues[1]} கோப்பை வைத்திருக்க முடியவில்லை.")
+                }
+            }
+        }
         Regex("^Preamp (-?[0-9.]+) dB$").matchEntire(text)?.let { return "முன்பெருக்கம் ${it.groupValues[1]} dB" }
         Regex("^preamp (-?[0-9.]+) dB$").matchEntire(text)?.let { return "முன்பெருக்கம் ${it.groupValues[1]} dB" }
         Regex("^Volume boost: ([0-9.]+) dB$").matchEntire(text)?.let { return "ஒலி உயர்வு: ${it.groupValues[1]} dB" }
@@ -702,5 +718,55 @@ object AppStrings {
         "universalrp2003@gmail.com" to "universalrp2003@gmail.com",
         "Rain & cyclone voice alert" to "மழை & புயல் குரல் எச்சரிக்கை",
         "Speaks ~30 min before rain, ducks radio volume smoothly, 24x7 cyclone priority" to "மழைக்கு ~30 நிமிடம் முன் வானொலி ஒலியைக் குறைத்துத் தெளிவாக அறிவிக்கும் • 24x7 புயல் எச்சரிக்கை",
+
+        // RP Vocal Remover Studio 0.1.17: stem modes, multi-format input, and seek/pitch/speed player.
+        "Output stem mode" to "வெளியீட்டு ஒலி வகை",
+        "JOB OUTPUT" to "பணி வெளியீடு",
+        "Music only" to "இசை மட்டும்",
+        "Vocals only" to "குரல் மட்டும்",
+        "Both stems" to "இசை + குரல் இரண்டும்",
+        "Karaoke guide" to "கரோக்கி வழிகாட்டி",
+        "instrumental" to "கருவியிசை",
+        "lead voice" to "முன்னணி குரல்",
+        "music + vocals" to "இசை + குரல்",
+        "15% vocals" to "15% குரல்",
+        "Vocals WAV saved" to "குரல் WAV சேமிக்கப்பட்டது",
+        "Karaoke guide WAV saved" to "கரோக்கி வழிகாட்டி WAV சேமிக்கப்பட்டது",
+        "Music & vocals WAVs saved" to "இசை & குரல் WAV-கள் சேமிக்கப்பட்டன",
+        "Vocals" to "குரல்",
+        "Vocals ready" to "குரல் தயார்",
+        "Karaoke guide ready" to "கரோக்கி வழிகாட்டி தயார்",
+        "Music & vocals ready" to "இசை & குரல் தயார்",
+        "Play vocals" to "குரலை இயக்கு",
+        "Play karaoke guide" to "கரோக்கி வழிகாட்டியை இயக்கு",
+        "Play vocals MP3 · 320 kb/s" to "குரல் MP3-ஐ இயக்கு · 320 kb/s",
+        "Playback position" to "ஒலிப்பு இடம்",
+        "Speed" to "வேகம்",
+        "Pitch" to "சுருதி",
+        "Choosing files…" to "கோப்புகளைத் தேர்ந்தெடுக்கிறது…",
+        "Add multiple audio or MP4 files" to "பல ஒலி அல்லது MP4 கோப்புகளைச் சேர்",
+        "Choose an audio or MP4 file…" to "ஒலி அல்லது MP4 கோப்பைத் தேர்ந்தெடு…",
+        "Choose an audio or MP4 video" to "ஒலி அல்லது MP4 காணொலியைத் தேர்ந்தெடு",
+        "Model downloaded and checksum verified. Choose an audio or MP4 video file to begin." to "மாடல் பதிவிறக்கப்பட்டு சரிபார்ப்பு மதிப்பு உறுதிசெய்யப்பட்டது. தொடங்க ஒலி அல்லது MP4 காணொலியைத் தேர்ந்தெடுக்கவும்.",
+        "Preparing audio decoder" to "ஒலி குறியாக்க நீக்கியைத் தயாரிக்கிறது",
+        "Decoding audio" to "ஒலி குறியாக்க நீக்கம்",
+        "The selected audio or MP4 video could not be opened" to "தேர்ந்தெடுத்த ஒலி அல்லது MP4 காணொலியைத் திறக்க முடியவில்லை",
+        "Saving vocals WAV" to "குரல் WAV-ஐச் சேமிக்கிறது",
+        "Saving karaoke-guide WAV" to "கரோக்கி வழிகாட்டி WAV-ஐச் சேமிக்கிறது",
+        "Saving isolated vocals as a stereo PCM WAV in Music/Vocal Remover Studio." to "தனிப்படுத்திய குரல் ஸ்டீரியோ PCM WAV ஆக Music/Vocal Remover Studio-வில் சேமிக்கப்படுகிறது.",
+        "Saving the karaoke guide mix as a stereo PCM WAV in Music/Vocal Remover Studio." to "கரோக்கி வழிகாட்டி கலவை ஸ்டீரியோ PCM WAV ஆக Music/Vocal Remover Studio-வில் சேமிக்கப்படுகிறது.",
+        "Writing vocals WAV" to "குரல் WAV எழுதப்படுகிறது",
+        "Writing karaoke-guide WAV" to "கரோக்கி வழிகாட்டி WAV எழுதப்படுகிறது",
+        "Writing instrumental WAV" to "கருவியிசை WAV எழுதப்படுகிறது",
+        "Saved both instrumental and vocals WAVs in Music/Vocal Remover Studio. The source song was left unchanged." to "கருவியிசை மற்றும் குரல் WAV-கள் இரண்டும் Music/Vocal Remover Studio-வில் சேமிக்கப்பட்டன. அசல் பாடல் மாற்றப்படவில்லை.",
+        "The completed WAV output could not be found" to "முடிந்த WAV வெளியீட்டைக் கண்டறிய முடியவில்லை",
+        "Converting vocals WAV to MP3" to "குரல் WAV-ஐ MP3-ஆக மாற்றுகிறது",
+        "Android could not read the selected file" to "தேர்ந்தெடுத்த கோப்பை Android படிக்க முடியவில்லை",
+        "The selected audio or MP4 video file is empty" to "தேர்ந்தெடுத்த ஒலி அல்லது MP4 காணொலி கோப்பு காலியாக உள்ளது",
+        "Vocals WAV saved; original unchanged" to "குரல் WAV சேமிக்கப்பட்டது; அசல் மாற்றமில்லை",
+        "Karaoke guide WAV saved; original unchanged" to "கரோக்கி வழிகாட்டி WAV சேமிக்கப்பட்டது; அசல் மாற்றமில்லை",
+        "Music and vocals WAVs saved; original unchanged" to "இசை மற்றும் குரல் WAV-கள் சேமிக்கப்பட்டன; அசல் மாற்றமில்லை",
+        "Saved in Music/Vocal Remover Studio. The selected original remains unchanged." to "Music/Vocal Remover Studio-வில் சேமிக்கப்பட்டது. தேர்ந்தெடுத்த அசல் மாற்றமின்றி உள்ளது.",
+        "WAV and MP3 are saved. The WAV and selected original remain unchanged." to "WAV மற்றும் MP3 சேமிக்கப்பட்டுள்ளன. WAV மற்றும் தேர்ந்தெடுத்த அசல் மாற்றமின்றி உள்ளன.",
     )
 }

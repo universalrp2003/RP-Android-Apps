@@ -101,12 +101,14 @@ import androidx.core.content.ContextCompat
 import com.universalrp.vocalremover.audio.WavPlaybackController
 import com.universalrp.vocalremover.audio.WavPlaybackState
 import com.universalrp.vocalremover.audio.WavPlaybackStatus
+import androidx.compose.foundation.layout.PaddingValues
 import com.universalrp.vocalremover.health.DeviceMonitor
 import com.universalrp.vocalremover.health.DeviceSnapshot
 import com.universalrp.vocalremover.model.ModelRepository
 import com.universalrp.vocalremover.processing.JobStatus
 import com.universalrp.vocalremover.processing.AudioQueueItem
 import com.universalrp.vocalremover.processing.AudioQueueStatus
+import com.universalrp.vocalremover.processing.OutputStemMode
 import com.universalrp.vocalremover.processing.PauseReason
 import com.universalrp.vocalremover.processing.ProcessingProfile
 import com.universalrp.vocalremover.processing.ProcessingQueueStore
@@ -115,10 +117,12 @@ import com.universalrp.vocalremover.processing.SeparationJobStore
 import com.universalrp.vocalremover.processing.SeparationPass
 import com.universalrp.vocalremover.processing.SeparationService
 import com.universalrp.vocalremover.processing.ServiceTelemetry
+import com.universalrp.updates.AppLanguage
 import com.universalrp.updates.AppLanguageState
 import com.universalrp.updates.AppLanguageToggle
 import com.universalrp.updates.AppStrings
 import com.universalrp.updates.AppUpdates
+import com.universalrp.updates.RpIdeasAboutSection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -227,6 +231,7 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
     var localSnapshot by remember { mutableStateOf<DeviceSnapshot?>(null) }
     var keepScreenAwake by remember { mutableStateOf(AppPreferences.keepScreenAwake(context)) }
     var selectedProfile by remember { mutableStateOf(job?.profile ?: ProcessingProfile.BALANCED) }
+    var selectedStemMode by remember { mutableStateOf(job?.outputStemMode ?: AppPreferences.outputStemMode(context)) }
     var modelReady by remember { mutableStateOf(false) }
     val modelDownloadStateFlow = remember { MutableStateFlow(ModelDownloadUiState()) }
     val modelDownloadState by modelDownloadStateFlow.collectAsState()
@@ -245,18 +250,18 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
     val queueItems by ProcessingQueueStore.items.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         isChoosingAudio = false
-        if (uri != null) enqueueAudioUris(context, listOf(uri), selectedProfile)
+        if (uri != null) enqueueAudioUris(context, listOf(uri), selectedProfile, selectedStemMode)
     }
     val multiplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         isChoosingAudio = false
-        if (uris.isNotEmpty()) enqueueAudioUris(context, uris, selectedProfile)
+        if (uris.isNotEmpty()) enqueueAudioUris(context, uris, selectedProfile, selectedStemMode)
     }
     val savedFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         isChoosingAudio = false
         if (granted) {
-            if (chooseMultipleAfterPermission) multiplePicker.launch(arrayOf("audio/mpeg"))
-            else picker.launch(arrayOf("audio/mpeg"))
+            if (chooseMultipleAfterPermission) multiplePicker.launch(arrayOf("audio/*", "video/mp4"))
+            else picker.launch(arrayOf("audio/*", "video/mp4"))
         } else {
             showToast(context, "Allow notifications so the long-running foreground queue stays visible and controllable.")
         }
@@ -270,7 +275,7 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             isChoosingAudio = true
-            if (multiple) multiplePicker.launch(arrayOf("audio/mpeg")) else picker.launch(arrayOf("audio/mpeg"))
+            if (multiple) multiplePicker.launch(arrayOf("audio/*", "video/mp4")) else picker.launch(arrayOf("audio/*", "video/mp4"))
         }
     }
     val refreshSavedOutputs: () -> Unit = {
@@ -301,7 +306,7 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
                     }
                     modelReady = true
                     modelDownloadStateFlow.value = ModelDownloadUiState()
-                    showToast(context, "Model downloaded and checksum verified. Choose an MP3 to begin.")
+                    showToast(context, "Model downloaded and checksum verified. Choose an audio or MP4 video file to begin.")
                 } catch (cancelled: CancellationException) {
                     modelDownloadStateFlow.value = ModelDownloadUiState(
                         errorMessage = "Download was interrupted. Tap Retry to try again.",
@@ -389,13 +394,18 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
                     onRetry = { startServiceAction(context, SeparationService.ACTION_RETRY) },
                     playbackState = playbackState,
                     onPlay = { wavPlaybackController.play(job!!.outputUri) },
+                    onPlayVocals = { wavPlaybackController.play(job!!.vocalsOutputUri) },
                     onPlayFirstPass = { wavPlaybackController.play(job!!.firstPassOutputUri) },
                     onPlayMp3 = { wavPlaybackController.play(job!!.mp3OutputUri) },
+                    onPlayVocalsMp3 = { wavPlaybackController.play(job!!.vocalsMp3OutputUri) },
                     onExtraVocalReduction = { showExtraPassConfirmation = true },
                     onExportMp3 = { showMp3Confirmation = true },
                     onPausePlayback = { wavPlaybackController.pause() },
                     onResumePlayback = { wavPlaybackController.resume() },
                     onStopPlayback = { wavPlaybackController.stop() },
+                    onSeekTo = { wavPlaybackController.seekTo(it) },
+                    onSpeedChange = { wavPlaybackController.setSpeed(it) },
+                    onPitchChange = { wavPlaybackController.setPitchSemitones(it) },
                     onVolumeChange = { wavPlaybackController.setVolume(it) },
                     onNewSong = {
                         wavPlaybackController.stop()
@@ -423,6 +433,7 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
                         }
                     },
                     onPlay = { item -> wavPlaybackController.play(item.outputUri) },
+                    onPlayVocals = { item -> wavPlaybackController.play(item.vocalsOutputUri) },
                     onSelect = { item ->
                         if (active || queueItems.any { it.status == AudioQueueStatus.WAITING }) {
                             showToast(context, "Wait until the queue is idle before opening an earlier result.")
@@ -448,7 +459,7 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
             ) {
                 androidx.compose.material3.Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (isChoosingAudio) "Choosing MP3 files…" else "Add multiple MP3s to queue", fontWeight = FontWeight.Bold)
+                Text(if (isChoosingAudio) "Choosing files…" else "Add multiple audio or MP4 files", fontWeight = FontWeight.Bold)
             }
 
             if (queueItems.any { it.status == AudioQueueStatus.WAITING } &&
@@ -465,6 +476,15 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
                     Text("Resume queued songs", fontWeight = FontWeight.Bold)
                 }
             }
+
+            OutputStemModeCard(
+                selected = job?.outputStemMode?.takeIf { active } ?: selectedStemMode,
+                enabled = !active,
+                onSelect = {
+                    selectedStemMode = it
+                    AppPreferences.setOutputStemMode(context, it)
+                },
+            )
 
             ProfileCard(
                 selected = job?.profile?.takeIf { active } ?: selectedProfile,
@@ -503,9 +523,9 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         when {
-                            isChoosingAudio -> "Choose an MP3…"
+                            isChoosingAudio -> "Choose an audio or MP4 file…"
                             modelDownloadState.downloading -> "Model downloading…"
-                            else -> "Choose an MP3"
+                            else -> "Choose an audio or MP4 video"
                         },
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
@@ -550,6 +570,9 @@ private fun VocalRemoverScreen(wavPlaybackController: WavPlaybackController) {
             onPause = { wavPlaybackController.pause() },
             onResume = { wavPlaybackController.resume() },
             onStop = { wavPlaybackController.stop() },
+            onSeekTo = { wavPlaybackController.seekTo(it) },
+            onSpeedChange = { wavPlaybackController.setSpeed(it) },
+            onPitchChange = { wavPlaybackController.setPitchSemitones(it) },
             onVolumeChange = { wavPlaybackController.setVolume(it) },
             onOpen = { openSavedOutput(context, it) },
         )
@@ -662,6 +685,63 @@ private fun HeroCard() {
         ) {
             Text("FIRST PASS · WAV", color = Color(0xFFBFE7D7), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text("Keep the music.\nLose the lead vocals.", fontSize = 23.sp, lineHeight = 27.sp, color = Color.White, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun OutputStemModeCard(selected: OutputStemMode, enabled: Boolean, onSelect: (OutputStemMode) -> Unit) {
+    val firstRow = listOf(OutputStemMode.MUSIC_ONLY, OutputStemMode.VOCALS_ONLY)
+    val secondRow = listOf(OutputStemMode.BOTH_STEMS, OutputStemMode.KARAOKE_GUIDE)
+    Card(colors = CardDefaults.cardColors(containerColor = SoftWhite), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(Icons.Default.Audiotrack, null, tint = Teal, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Output stem mode", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Spacer(Modifier.weight(1f))
+                Text(if (enabled) "CHOOSE ONE" else "JOB OUTPUT", fontSize = 9.sp, color = Muted, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+            }
+            listOf(firstRow, secondRow).forEach { rowModes ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowModes.forEach { mode ->
+                        val chosen = selected == mode
+                        Surface(
+                            color = if (chosen) Teal else Paper,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).clickable(enabled = enabled) { onSelect(mode) },
+                        ) {
+                            Column(
+                                Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    mode.title,
+                                    color = if (chosen) Color.White else Ink,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    when (mode) {
+                                        OutputStemMode.MUSIC_ONLY -> "instrumental"
+                                        OutputStemMode.VOCALS_ONLY -> "lead voice"
+                                        OutputStemMode.BOTH_STEMS -> "music + vocals"
+                                        OutputStemMode.KARAOKE_GUIDE -> "15% vocals"
+                                    },
+                                    color = if (chosen) Color.White.copy(alpha = .82f) else Muted,
+                                    fontSize = 10.sp,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -836,6 +916,7 @@ private fun ProcessingQueueCard(
     onRemoveWaiting: (AudioQueueItem) -> Unit,
     onRetry: (AudioQueueItem) -> Unit,
     onPlay: (AudioQueueItem) -> Unit,
+    onPlayVocals: (AudioQueueItem) -> Unit,
     onSelect: (AudioQueueItem) -> Unit,
     onClearFinished: () -> Unit,
 ) {
@@ -901,7 +982,12 @@ private fun ProcessingQueueCard(
                                     AudioQueueStatus.WAITING -> "Waiting · ${item.profile.title} profile"
                                     AudioQueueStatus.PROCESSING -> if (currentJob?.id == item.id) currentJob.phase else "Processing on device"
                                     AudioQueueStatus.PAUSED -> "Paused · resume from the current job card"
-                                    AudioQueueStatus.COMPLETED -> "Instrumental WAV saved"
+                                    AudioQueueStatus.COMPLETED -> when (item.outputStemMode) {
+                                        OutputStemMode.VOCALS_ONLY -> "Vocals WAV saved"
+                                        OutputStemMode.KARAOKE_GUIDE -> "Karaoke guide WAV saved"
+                                        OutputStemMode.BOTH_STEMS -> "Music & vocals WAVs saved"
+                                        OutputStemMode.MUSIC_ONLY -> "Instrumental WAV saved"
+                                    }
                                     AudioQueueStatus.FAILED -> item.message.ifBlank { "Failed · retry available" }
                                     AudioQueueStatus.CANCELED -> "Stopped"
                                 },
@@ -916,6 +1002,9 @@ private fun ProcessingQueueCard(
                             item.status == AudioQueueStatus.FAILED -> TextButton(onClick = { onRetry(item) }) { Text("Retry") }
                             item.status == AudioQueueStatus.COMPLETED && item.outputUri.isNotBlank() -> Row {
                                 TextButton(onClick = { onPlay(item) }) { Text("Play") }
+                                if (item.vocalsOutputUri.isNotBlank()) {
+                                    TextButton(onClick = { onPlayVocals(item) }) { Text("Vocals") }
+                                }
                                 TextButton(onClick = { onSelect(item) }) { Text("Use") }
                             }
                         }
@@ -943,13 +1032,18 @@ private fun JobCard(
     onRetry: () -> Unit,
     playbackState: WavPlaybackState,
     onPlay: () -> Unit,
+    onPlayVocals: () -> Unit,
     onPlayFirstPass: () -> Unit,
     onPlayMp3: () -> Unit,
+    onPlayVocalsMp3: () -> Unit,
     onExtraVocalReduction: () -> Unit,
     onExportMp3: () -> Unit,
     onPausePlayback: () -> Unit,
     onResumePlayback: () -> Unit,
     onStopPlayback: () -> Unit,
+    onSeekTo: (Int) -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onPitchChange: (Int) -> Unit,
     onVolumeChange: (Float) -> Unit,
     onNewSong: () -> Unit,
     onDiscard: () -> Unit,
@@ -959,7 +1053,8 @@ private fun JobCard(
     val isFailed = job.status == JobStatus.FAILED
     val isComplete = job.status == JobStatus.COMPLETED
     val isCanceled = job.status == JobStatus.CANCELED
-    val hasCurrentMp3 = job.mp3OutputUri.isNotBlank() && job.mp3SourceUri == job.outputUri
+    val hasPrimaryMp3 = job.mp3OutputUri.isNotBlank() && job.mp3SourceUri == job.outputUri
+    val hasAllMp3s = hasPrimaryMp3 && (job.vocalsOutputUri.isBlank() || job.vocalsMp3OutputUri.isNotBlank())
     val tint = when {
         isComplete -> Teal
         isFailed -> Coral
@@ -986,8 +1081,11 @@ private fun JobCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            isComplete && hasCurrentMp3 -> "WAV and MP3 ready"
+                            isComplete && hasAllMp3s -> "WAV and MP3 ready"
                             isComplete && job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION -> "Extra reduction ready"
+                            isComplete && job.outputStemMode == OutputStemMode.VOCALS_ONLY -> "Vocals ready"
+                            isComplete && job.outputStemMode == OutputStemMode.KARAOKE_GUIDE -> "Karaoke guide ready"
+                            isComplete && job.outputStemMode == OutputStemMode.BOTH_STEMS -> "Music & vocals ready"
                             isComplete -> "Instrumental ready"
                             isFailed -> "Processing needs attention"
                             isCanceled -> "Job canceled"
@@ -1049,6 +1147,12 @@ private fun JobCard(
                     OutlinedButton(onClick = onDiscard, shape = RoundedCornerShape(13.dp)) { Text("Discard") }
                 }
                 isComplete -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val primaryPlayLabel = when {
+                        job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION -> "Play instrumental"
+                        job.outputStemMode == OutputStemMode.VOCALS_ONLY -> "Play vocals"
+                        job.outputStemMode == OutputStemMode.KARAOKE_GUIDE -> "Play karaoke guide"
+                        else -> "Play instrumental"
+                    }
                     when (playbackState.status) {
                         WavPlaybackStatus.STOPPED -> Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1057,7 +1161,7 @@ private fun JobCard(
                             Button(onClick = onPlay, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) {
                                 androidx.compose.material3.Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Play instrumental")
+                                Text(primaryPlayLabel)
                             }
                             OutlinedButton(onClick = onNewSong, shape = RoundedCornerShape(13.dp)) { Text("Add songs") }
                         }
@@ -1103,23 +1207,32 @@ private fun JobCard(
                             }
                         }
                     }
-                    if (playbackState.status != WavPlaybackStatus.STOPPED) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Playback volume", fontSize = 11.sp, color = Muted, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.weight(1f))
-                            Text("${(playbackState.volume * 100).roundToInt()}%", fontSize = 11.sp, color = Ink, fontWeight = FontWeight.Bold)
+                    if (job.vocalsOutputUri.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = onPlayVocals,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                        ) {
+                            androidx.compose.material3.Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Play vocals")
                         }
-                        Slider(
-                            value = playbackState.volume,
-                            onValueChange = onVolumeChange,
-                            valueRange = 0f..1f,
-                            modifier = Modifier.fillMaxWidth().height(28.dp),
+                    }
+                    if (playbackState.status != WavPlaybackStatus.STOPPED) {
+                        PlaybackControlsSection(
+                            playbackState = playbackState,
+                            onSeekTo = onSeekTo,
+                            onSpeedChange = onSpeedChange,
+                            onPitchChange = onPitchChange,
+                            onVolumeChange = onVolumeChange,
                         )
                     }
                     playbackState.errorMessage?.let { message ->
                         Text(message, color = Coral, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (job.separationPass == SeparationPass.FIRST) {
+                    if (job.separationPass == SeparationPass.FIRST &&
+                        job.outputStemMode in setOf(OutputStemMode.MUSIC_ONLY, OutputStemMode.BOTH_STEMS)
+                    ) {
                         Text(
                             "Listen to this WAV first. If singing remains, you can choose one extra on-device reduction pass; it may also change instruments.",
                             color = Muted,
@@ -1135,7 +1248,7 @@ private fun JobCard(
                             Spacer(Modifier.width(7.dp))
                             Text("Optional: reduce vocals again")
                         }
-                    } else if (job.firstPassOutputUri.isNotBlank()) {
+                    } else if (job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION && job.firstPassOutputUri.isNotBlank()) {
                         OutlinedButton(
                             onClick = onPlayFirstPass,
                             modifier = Modifier.fillMaxWidth(),
@@ -1146,7 +1259,7 @@ private fun JobCard(
                             Text("Play first-pass WAV for comparison")
                         }
                     }
-                    if (hasCurrentMp3) {
+                    if (hasPrimaryMp3) {
                         OutlinedButton(
                             onClick = onPlayMp3,
                             modifier = Modifier.fillMaxWidth(),
@@ -1156,7 +1269,19 @@ private fun JobCard(
                             Spacer(Modifier.width(7.dp))
                             Text("Play saved MP3 · 320 kb/s")
                         }
-                    } else {
+                    }
+                    if (job.vocalsMp3OutputUri.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = onPlayVocalsMp3,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                        ) {
+                            androidx.compose.material3.Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Play vocals MP3 · 320 kb/s")
+                        }
+                    }
+                    if (!hasAllMp3s) {
                         OutlinedButton(
                             onClick = onExportMp3,
                             modifier = Modifier.fillMaxWidth(),
@@ -1176,6 +1301,116 @@ private fun JobCard(
                 }
                 isCanceled -> OutlinedButton(onClick = onNewSong, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) { Text("Add more songs") }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlaybackControlsSection(
+    playbackState: WavPlaybackState,
+    onSeekTo: (Int) -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onPitchChange: (Int) -> Unit,
+    onVolumeChange: (Float) -> Unit,
+) {
+    var isSeeking by remember(playbackState.activeUri) { mutableStateOf(false) }
+    var seekPreviewMs by remember(playbackState.activeUri) { mutableStateOf(0f) }
+    val durationMs = playbackState.durationMs.coerceAtLeast(0)
+    val shownPosMs = if (isSeeking) {
+        seekPreviewMs.roundToInt().coerceIn(0, durationMs.coerceAtLeast(1))
+    } else {
+        playbackState.positionMs.coerceIn(0, durationMs.coerceAtLeast(playbackState.positionMs))
+    }
+
+    Surface(color = Paper, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Playback position", fontSize = 11.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                MaterialText(
+                    "${WavPlaybackController.formatDurationMs(shownPosMs)} / ${WavPlaybackController.formatDurationMs(durationMs)}",
+                    fontSize = 11.sp,
+                    color = Ink,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Slider(
+                value = shownPosMs.coerceIn(0, durationMs.coerceAtLeast(1)).toFloat(),
+                onValueChange = {
+                    isSeeking = true
+                    seekPreviewMs = it
+                },
+                onValueChangeFinished = {
+                    val target = seekPreviewMs.roundToInt()
+                    isSeeking = false
+                    onSeekTo(target)
+                },
+                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
+                enabled = durationMs > 0 && playbackState.status != WavPlaybackStatus.PREPARING,
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = SoftWhite, shape = RoundedCornerShape(11.dp), modifier = Modifier.weight(1f)) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Speed", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            TextButton(
+                                onClick = { onSpeedChange(((playbackState.speed - 0.05f) * 20f).roundToInt() / 20f) },
+                                enabled = playbackState.speed > WavPlaybackController.MIN_SPEED + 0.005f,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) { MaterialText("-", fontWeight = FontWeight.Bold, color = TealDark) }
+                            MaterialText(
+                                String.format(java.util.Locale.US, "%.2fx", playbackState.speed),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Ink,
+                                modifier = Modifier.clickable { onSpeedChange(1.0f) }.padding(horizontal = 4.dp),
+                            )
+                            TextButton(
+                                onClick = { onSpeedChange(((playbackState.speed + 0.05f) * 20f).roundToInt() / 20f) },
+                                enabled = playbackState.speed < WavPlaybackController.MAX_SPEED - 0.005f,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) { MaterialText("+", fontWeight = FontWeight.Bold, color = TealDark) }
+                        }
+                    }
+                }
+                Surface(color = SoftWhite, shape = RoundedCornerShape(11.dp), modifier = Modifier.weight(1f)) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Pitch", fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            TextButton(
+                                onClick = { onPitchChange(playbackState.pitchSemitones - 1) },
+                                enabled = playbackState.pitchSemitones > WavPlaybackController.MIN_PITCH_SEMITONES,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) { MaterialText("-", fontWeight = FontWeight.Bold, color = TealDark) }
+                            MaterialText(
+                                if (playbackState.pitchSemitones > 0) "+${playbackState.pitchSemitones} st"
+                                else "${playbackState.pitchSemitones} st",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Ink,
+                                modifier = Modifier.clickable { onPitchChange(0) }.padding(horizontal = 4.dp),
+                            )
+                            TextButton(
+                                onClick = { onPitchChange(playbackState.pitchSemitones + 1) },
+                                enabled = playbackState.pitchSemitones < WavPlaybackController.MAX_PITCH_SEMITONES,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) { MaterialText("+", fontWeight = FontWeight.Bold, color = TealDark) }
+                        }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Playback volume", fontSize = 11.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                MaterialText("${(playbackState.volume * 100).roundToInt()}%", fontSize = 11.sp, color = Ink, fontWeight = FontWeight.Bold)
+            }
+            Slider(
+                value = playbackState.volume,
+                onValueChange = onVolumeChange,
+                valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+            )
         }
     }
 }
@@ -1251,13 +1486,21 @@ private fun TextButtonCompact(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun AboutDialog(onDismiss: () -> Unit, onModelCredits: () -> Unit, onGuide: () -> Unit) {
-    val context = LocalContext.current
-    // All six apps from one shared list (this used to be four links to the old repository).
-    val releaseLinks = com.universalrp.updates.SisterApps.releaseLinks()
+    val tamil = AppLanguageState.current == AppLanguage.TAMIL
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SoftWhite,
-        title = { Text("About RP VOCAL REMOVER STUDIO", fontWeight = FontWeight.Bold, color = Ink) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("About RP VOCAL REMOVER STUDIO", fontWeight = FontWeight.Bold, color = Ink)
+                MaterialText(
+                    if (tamil) "பதிப்பு ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                    else "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    color = Muted,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 590.dp).verticalScroll(rememberScrollState()),
@@ -1268,26 +1511,19 @@ private fun AboutDialog(onDismiss: () -> Unit, onModelCredits: () -> Unit, onGui
                     Spacer(Modifier.weight(1f))
                     AppLanguageToggle()
                 }
-                androidx.compose.material3.TextButton(onClick = onGuide) {
-                    Text(
-                        if (com.universalrp.updates.AppLanguageState.current == com.universalrp.updates.AppLanguage.TAMIL)
-                            "வழிகாட்டி — எப்படிப் பயன்படுத்துவது" else "Guide — how to use this app",
-                        color = Teal, fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Text("Project development & credits", fontWeight = FontWeight.Bold, color = Teal)
-                Text("Contributors", fontWeight = FontWeight.SemiBold, color = Ink)
-                Text("Project development: Ramesh prathap .R · universalrp2003@gmail.com", color = Muted)
-                Text("AI software-assistance contributor: Arena.ai Agent Mode", color = Muted)
-                com.universalrp.updates.SisterApps.projectLinks().forEach { (label, url) ->
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure {
-                            showToast(context, "Could not open the release page.")
-                        }
-                    }) { Text(label) }
-                }
+                RpIdeasAboutSection(
+                    appId = "vocalremover",
+                    versionName = BuildConfig.VERSION_NAME,
+                    versionCode = BuildConfig.VERSION_CODE,
+                    offlineOnly = false,
+                    privacyNote = if (tamil) {
+                        "தேர்ந்தெடுத்த ஒலி அல்லது MP4 காணொலி ஒலி இந்தச் சாதனத்திலேயே செயலாக்கப்படும்; பதிவேற்றப்படாது. பிரிப்பு மாடலைப் பதிவிறக்கவும் பயன்பாட்டு புதுப்பிப்புகளைச் சரிபார்க்கவும் மட்டுமே இணையம் பயன்படும்."
+                    } else {
+                        "Selected audio or MP4 video audio is processed on this device and is not uploaded. Internet access is used only to download the separation model and check app updates."
+                    },
+                    onOpenGuide = onGuide,
+                    tamil = tamil,
+                )
                 Text("Processing and privacy", fontWeight = FontWeight.Bold, color = Ink)
                 Text(
                     "Selected audio is processed on this device and is not uploaded. Internet access is used to download the separation model and check app updates. The original file is preserved. The first pass saves a separate instrumental stereo WAV; the second reduction pass is optional and starts only when you tap it. A separate 320 kb/s CBR MP3 export is available; MP3 is lossy and the WAV is retained. Separation quality varies by mix; residual vocals or musical artifacts are possible.",
@@ -1307,17 +1543,6 @@ private fun AboutDialog(onDismiss: () -> Unit, onModelCredits: () -> Unit, onGui
                     style = MaterialTheme.typography.bodySmall,
                 )
                 TextButton(onClick = onModelCredits) { Text("Model credits, licences and notices") }
-                Text("Other RP Ideas Android Apps", fontWeight = FontWeight.Bold, color = Teal)
-                Text("App releases", fontWeight = FontWeight.SemiBold, color = Ink)
-                releaseLinks.forEach { (label, url) ->
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure {
-                            showToast(context, "Could not open the release page.")
-                        }
-                    }) { Text(label) }
-                }
                 com.universalrp.updates.BrowserReleaseUpdates("RP-Vocal-Remover-Studio")
             }
         },
@@ -1337,6 +1562,9 @@ private fun SavedAudioDialog(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
+    onSeekTo: (Int) -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onPitchChange: (Int) -> Unit,
     onVolumeChange: (Float) -> Unit,
     onOpen: (SavedAudioOutput) -> Unit,
 ) {
@@ -1375,11 +1603,13 @@ private fun SavedAudioDialog(
                     }
                 }
                 if (playbackState.status != WavPlaybackStatus.STOPPED) {
-                    Text("Playback volume", fontWeight = FontWeight.SemiBold, color = Ink)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Slider(value = playbackState.volume, onValueChange = onVolumeChange, valueRange = 0f..1f, modifier = Modifier.weight(1f))
-                        Text("${(playbackState.volume * 100).roundToInt()}%", fontWeight = FontWeight.Bold, color = Ink)
-                    }
+                    PlaybackControlsSection(
+                        playbackState = playbackState,
+                        onSeekTo = onSeekTo,
+                        onSpeedChange = onSpeedChange,
+                        onPitchChange = onPitchChange,
+                        onVolumeChange = onVolumeChange,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         when (playbackState.status) {
                             WavPlaybackStatus.PLAYING -> TextButton(onClick = onPause) { Text("Pause") }
@@ -1528,6 +1758,13 @@ private fun selectCompletedQueueItem(context: Context, item: AudioQueueItem) {
         showToast(context, "Wait for the active queue to finish before opening an earlier result.")
         return
     }
+    val readyPhase = when {
+        item.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION -> "Extra vocal reduction ready"
+        item.outputStemMode == OutputStemMode.VOCALS_ONLY -> "Vocals ready"
+        item.outputStemMode == OutputStemMode.KARAOKE_GUIDE -> "Karaoke guide ready"
+        item.outputStemMode == OutputStemMode.BOTH_STEMS -> "Music & vocals ready"
+        else -> "Instrumental ready"
+    }
     SeparationJobStore.save(
         context,
         SeparationJob(
@@ -1536,7 +1773,7 @@ private fun selectCompletedQueueItem(context: Context, item: AudioQueueItem) {
             sourceUri = item.sourceUri,
             profile = item.profile,
             status = JobStatus.COMPLETED,
-            phase = if (item.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION) "Extra vocal reduction ready" else "Instrumental ready",
+            phase = readyPhase,
             progress = 1f,
             message = if (item.mp3OutputUri.isNotBlank() && item.mp3SourceUri == item.outputUri) {
                 "WAV and MP3 are saved. The WAV and selected original remain unchanged."
@@ -1550,11 +1787,19 @@ private fun selectCompletedQueueItem(context: Context, item: AudioQueueItem) {
             separationPass = item.separationPass,
             mp3SourceUri = item.mp3SourceUri,
             mp3OutputUri = item.mp3OutputUri,
+            outputStemMode = item.outputStemMode,
+            vocalsOutputUri = item.vocalsOutputUri,
+            vocalsMp3OutputUri = item.vocalsMp3OutputUri,
         ),
     )
 }
 
-private fun enqueueAudioUris(context: Context, uris: List<Uri>, profile: ProcessingProfile) {
+private fun enqueueAudioUris(
+    context: Context,
+    uris: List<Uri>,
+    profile: ProcessingProfile,
+    stemMode: OutputStemMode = OutputStemMode.MUSIC_ONLY,
+) {
     var permissionFailures = 0
     val candidates = uris.distinctBy(Uri::toString).mapNotNull { uri ->
         val persisted = runCatching {
@@ -1574,6 +1819,7 @@ private fun enqueueAudioUris(context: Context, uris: List<Uri>, profile: Process
             sourceName = name,
             sourceUri = uri.toString(),
             profile = profile,
+            outputStemMode = stemMode,
         )
     }
     val result = ProcessingQueueStore.enqueue(context, candidates)
@@ -1585,7 +1831,7 @@ private fun enqueueAudioUris(context: Context, uris: List<Uri>, profile: Process
     if (result.added > 0) startServiceAction(context, SeparationService.ACTION_QUEUE)
 
     val message = buildString {
-        append("${result.added} MP3${if (result.added == 1) "" else "s"} added to the background queue.")
+        append("${result.added} file${if (result.added == 1) "" else "s"} added to the background queue.")
         if (result.duplicates > 0) append(" ${result.duplicates} duplicate file${if (result.duplicates == 1) " was" else "s were"} already queued.")
         if (result.queueFull > 0) append(" ${result.queueFull} skipped: the queue supports up to 100 pending songs.")
         if (permissionFailures > 0) append(" $permissionFailures file${if (permissionFailures == 1) " could" else "s could"} not be kept accessible after restart.")

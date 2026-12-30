@@ -7,8 +7,21 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
 
-/** Result contains the estimated non-vocal/accompaniment stem, de-interleaved by channel. */
-data class SeparatedPcm(val channels: Array<FloatArray>, val sampleRate: Int)
+/** Result contains de-interleaved vocals (`stems[0]`) and accompaniment/music (`stems[1]`) PCM channels. */
+data class SeparatedPcm(
+    val vocalsChannels: Array<FloatArray>,
+    val accompanimentChannels: Array<FloatArray>,
+    val sampleRate: Int,
+) {
+    constructor(channels: Array<FloatArray>, sampleRate: Int) : this(
+        vocalsChannels = Array(channels.size) { FloatArray(channels[it].size) },
+        accompanimentChannels = channels,
+        sampleRate = sampleRate,
+    )
+
+    val channels: Array<FloatArray>
+        get() = accompanimentChannels
+}
 
 /**
  * Thin JNA binding for sherpa-onnx's public C source-separation API. This runs entirely in
@@ -78,29 +91,38 @@ class SherpaUvrEngine(modelPath: String, threads: Int) : AutoCloseable {
 
         try {
             val nativeOutput = SourceOutput(separated).apply { read() }
-            check(nativeOutput.num_stems >= 2) { "The model did not return an instrumental stem" }
+            check(nativeOutput.num_stems >= 2) { "The model did not return both stems" }
             check(nativeOutput.sample_rate == outputSampleRateHz && nativeOutput.sample_rate > 0) {
                 "The model returned an unexpected output sample rate"
             }
             val stemsPointer = nativeOutput.stems
                 ?: throw IllegalStateException("The model returned no stems")
             val stemSize = Stem().size().toLong()
-            val accompaniment = Stem(stemsPointer.share(stemSize)).apply { read() }
-            val outputChannels = accompaniment.num_channels
-            val outputFrames = accompaniment.n
-            check(outputChannels in 1..2 && outputFrames > 0) {
-                "The model returned an unsupported audio layout"
-            }
-            val samplePointers = accompaniment.samples
-                ?: throw IllegalStateException("The model returned no channel samples")
-            val result = Array(outputChannels) { channel ->
-                val samplePointer = samplePointers.getPointer(channel.toLong() * Native.POINTER_SIZE)
-                    ?: throw IllegalStateException("Missing output channel")
-                samplePointer.getFloatArray(0, outputFrames)
-            }
-            return SeparatedPcm(result, nativeOutput.sample_rate)
+            val vocals = readStemChannels(stemsPointer)
+            val accompaniment = readStemChannels(stemsPointer.share(stemSize))
+            return SeparatedPcm(
+                vocalsChannels = vocals,
+                accompanimentChannels = accompaniment,
+                sampleRate = nativeOutput.sample_rate,
+            )
         } finally {
             destroyOutput.invokeVoid(arrayOf(separated))
+        }
+    }
+
+    private fun readStemChannels(stemPointer: Pointer): Array<FloatArray> {
+        val stem = Stem(stemPointer).apply { read() }
+        val outputChannels = stem.num_channels
+        val outputFrames = stem.n
+        check(outputChannels in 1..2 && outputFrames > 0) {
+            "The model returned an unsupported audio layout"
+        }
+        val samplePointers = stem.samples
+            ?: throw IllegalStateException("The model returned no channel samples")
+        return Array(outputChannels) { channel ->
+            val samplePointer = samplePointers.getPointer(channel.toLong() * Native.POINTER_SIZE)
+                ?: throw IllegalStateException("Missing output channel")
+            samplePointer.getFloatArray(0, outputFrames)
         }
     }
 

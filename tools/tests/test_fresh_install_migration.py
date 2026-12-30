@@ -79,7 +79,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # handling, player-listener and device-effect race fixes, foreground-service
             # type fix for older Android versions).
             'equalizer': ('1.15', '16', 'pulseeq-v1.15'),
-            'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
+            'vocalremover': ('0.1.17', '18', 'rp-vocal-remover-studio-v0.1.17'),
             # 1.1.27 is the owner-authorized candidate (shared TTS utterance listener with
             # per-utterance audio-focus release, guarded foreground-service start, weather
             # check reentrancy guard, API-30+ display rotation for the ball compass).

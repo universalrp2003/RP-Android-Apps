@@ -19,7 +19,7 @@ data class DecodedPcmInfo(
     val durationUs: Long,
 )
 
-/** Decode a local MP3 with Android's platform decoder into a disk-backed interleaved float file. */
+/** Decode an audio file or MP4/video audio track with Android's platform decoder into interleaved float PCM. */
 class Mp3Decoder {
     suspend fun decodeToFloatFile(
         source: File,
@@ -27,7 +27,7 @@ class Mp3Decoder {
         checkpoint: suspend () -> Boolean,
         onProgress: (Float) -> Unit,
     ): DecodedPcmInfo = withContext(Dispatchers.IO) {
-        require(source.isFile && source.length() > 0L) { "The selected MP3 is empty or missing" }
+        require(source.isFile && source.length() > 0L) { "The selected audio or MP4 video file is empty or missing" }
         destination.parentFile?.mkdirs()
         destination.delete()
         val part = File(destination.parentFile, destination.name + ".part").apply { delete() }
@@ -43,13 +43,13 @@ class Mp3Decoder {
             for (index in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(index)
                 val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
-                if (mime.equals("audio/mpeg", ignoreCase = true)) {
+                if (mime.startsWith("audio/", ignoreCase = true)) {
                     audioTrack = index
                     inputFormat = format
                     break
                 }
             }
-            check(audioTrack >= 0 && inputFormat != null) { "This prototype accepts MP3 audio only" }
+            check(audioTrack >= 0 && inputFormat != null) { "This file has no decodable audio track (audio or MP4 video required)" }
             extractor.selectTrack(audioTrack)
             val format = inputFormat!!
             val mime = format.getString(MediaFormat.KEY_MIME)!!
@@ -57,7 +57,7 @@ class Mp3Decoder {
                 .getOrDefault(0L).coerceAtLeast(0L)
             val configuredRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             val configuredChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            check(configuredChannels in 1..2) { "Only mono or stereo MP3 is supported" }
+            check(configuredChannels in 1..2) { "Only mono or stereo audio is supported" }
 
             codec = MediaCodec.createDecoderByType(mime)
             codec.configure(format, null, null, 0)
@@ -76,12 +76,12 @@ class Mp3Decoder {
             var frames = 0L
 
             while (!outputEnded) {
-                if (!checkpoint()) throw CancellationException("Canceled while decoding MP3")
+                if (!checkpoint()) throw CancellationException("Canceled while decoding audio")
                 if (!inputEnded) {
                     val inputIndex = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (inputIndex >= 0) {
                         val inputBuffer = codec.getInputBuffer(inputIndex)
-                            ?: throw IllegalStateException("MP3 decoder returned no input buffer")
+                            ?: throw IllegalStateException("Audio decoder returned no input buffer")
                         inputBuffer.clear()
                         val size = extractor.readSampleData(inputBuffer, 0)
                         if (size < 0) {
@@ -101,19 +101,19 @@ class Mp3Decoder {
                         val decodedFormat = codec.outputFormat
                         sampleRate = decodedFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         channels = decodedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                        check(channels in 1..2) { "The MP3 decoder produced more than two channels" }
+                        check(channels in 1..2) { "The audio decoder produced more than two channels" }
                         pcmEncoding = runCatching {
                             decodedFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
                         }.getOrDefault(AudioFormat.ENCODING_PCM_16BIT)
                         check(pcmEncoding == AudioFormat.ENCODING_PCM_16BIT || pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
-                            "The Android MP3 decoder returned an unsupported PCM format"
+                            "The Android audio decoder returned an unsupported PCM format"
                         }
-                        check(sampleRate > 0) { "The MP3 decoder returned an invalid sample rate" }
+                        check(sampleRate > 0) { "The audio decoder returned an invalid sample rate" }
                     }
                     else -> if (outputIndex >= 0) {
                         if (info.size > 0) {
                             val output = codec.getOutputBuffer(outputIndex)
-                                ?: throw IllegalStateException("MP3 decoder returned no output buffer")
+                                ?: throw IllegalStateException("Audio decoder returned no output buffer")
                             val bytes = output.duplicate().apply {
                                 position(info.offset)
                                 limit(info.offset + info.size)
@@ -121,7 +121,7 @@ class Mp3Decoder {
                             val bytesPerSample = if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
                             val frameBytes = bytesPerSample * channels
                             check(frameBytes > 0 && bytes.remaining() % frameBytes == 0) {
-                                "The MP3 decoder returned a partial audio frame"
+                                "The audio decoder returned a partial audio frame"
                             }
                             val frameCount = bytes.remaining() / frameBytes
                             if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) {

@@ -24,6 +24,9 @@ data class AudioQueueItem(
     val mp3OutputUri: String = "",
     val separationPass: SeparationPass = SeparationPass.FIRST,
     val addedAtMs: Long = System.currentTimeMillis(),
+    val outputStemMode: OutputStemMode = OutputStemMode.MUSIC_ONLY,
+    val vocalsOutputUri: String = "",
+    val vocalsMp3OutputUri: String = "",
 )
 
 enum class AudioQueueStatus { WAITING, PROCESSING, PAUSED, COMPLETED, FAILED, CANCELED }
@@ -67,6 +70,8 @@ internal fun planQueueAdmission(
                 firstPassOutputUri = "",
                 mp3SourceUri = "",
                 mp3OutputUri = "",
+                vocalsOutputUri = "",
+                vocalsMp3OutputUri = "",
                 separationPass = SeparationPass.FIRST,
             )
             activeUris += candidate.sourceUri
@@ -183,6 +188,9 @@ object ProcessingQueueStore {
                     put("mp3OutputUri", item.mp3OutputUri)
                     put("separationPass", item.separationPass.name)
                     put("addedAtMs", item.addedAtMs)
+                    put("outputStemMode", item.outputStemMode.name)
+                    put("vocalsOutputUri", item.vocalsOutputUri)
+                    put("vocalsMp3OutputUri", item.vocalsMp3OutputUri)
                 })
             }
         }
@@ -227,6 +235,9 @@ object ProcessingQueueStore {
                         separationPass = runCatching { SeparationPass.valueOf(json.optString("separationPass")) }
                             .getOrDefault(SeparationPass.FIRST),
                         addedAtMs = json.optLong("addedAtMs", System.currentTimeMillis()),
+                        outputStemMode = OutputStemMode.fromStorage(json.optString("outputStemMode")),
+                        vocalsOutputUri = json.optString("vocalsOutputUri"),
+                        vocalsMp3OutputUri = json.optString("vocalsMp3OutputUri"),
                     ),
                 )
             }
