@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "Prepared under the owner's Animal Sounds 0.24 work order: apply the audit fixes and Phase 1 offline bioacoustics upgrades, bump 0.23 (code 23) to 0.24 (code 24), and verify with unit tests and a release build. Candidate run 52726923185 verified the exact signed bytes in CI; publication of that candidate, and nothing rebuilt, is the release step of the work order.",
+  "tag": "animal-sounds-v0.24",
+  "version": "0.24",
+  "version_code": 24,
+  "source": "63a854e7542100ccd4633f6d0bd26957acf40dfa",
+  "candidate_run": 52726923185,
+  "artifact_id": 18231022581,
+  "artifact_name": "Animal-Sounds-0.24-candidate",
+  "artifact_sha256": "c7083b8fa01cf193db2d38b783a1c446e173250fc740846da8697891e8523324",
+  "apk_sha256": "baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a",
+  "apk_bytes": 21660956,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical phone was used for 0.24. Candidate run 52726923185 passed 38 unit tests, lint, badging, permission and signer checks and the release build in CI, and on an Android 15 x86_64 emulator the published 0.23 opened, the 0.24 debug candidate opened, and 17 instrumented tests passed at 2.0x font scale. The release APK is ARM-only (arm64-v8a/armeabi-v7a), so it cannot install on that emulator; the in-place update from 0.23 to 0.24 was therefore not emulator-tested, and the Region filter, call-pattern hint and live spectrogram were verified by unit tests and emulator screens, not on a phone and not with real animals. The 'Update available' card announcing 0.24 has not been seen anywhere yet.",
+  "emulator_candidate_test": true
+}
