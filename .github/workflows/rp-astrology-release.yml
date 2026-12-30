@@ -155,6 +155,7 @@ jobs:
             echo "- Wisdom disclaimer on first launch and for every new date of birth"
             echo "- About page (எங்களைப் பற்றி) with official links and the full RP app family"
             echo "- KP Brain specialist answers with near/peak windows and risk-coloured verdicts"
+            echo "- 5-Gate convergence badge: KP 4-step, Moon Vimshottari dasha, transit Kakshya, Tajaka/BNN/Western cross-check and boundary sensitivity are shown as how many of the five systems agree, with birth-time warnings when a cusp sits within minutes of a sub-lord boundary"
             echo "- Top bars fit the full ஆர்.பி. ஜோதிடம் title on narrow screens"
           } > "$RUNNER_TEMP/notes.md"
           if [ "$PUBLISH_REQUESTED" = "true" ]; then

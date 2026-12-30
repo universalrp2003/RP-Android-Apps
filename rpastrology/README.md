@@ -8,11 +8,12 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.4.2 (not yet published). Phases 1–6 are
+- **Status:** preview candidate 0.8.15 (not yet published). Phases 1–9 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
-  cuspal links, and the full bilingual prediction engine). The horary
-  screen was dropped by the owner (its 1-249 engine stays in the codebase).
+  cuspal links, the bilingual prediction engine, the offline KP Brain and
+  the 5-Gate Multi-System Convergence architecture). The horary screen was
+  dropped by the owner (its 1-249 engine stays in the codebase).
 
 ## How the accuracy is guaranteed
 
@@ -54,7 +55,9 @@ rpastrology/app/
   .../kp/                Nakshatra, SubLordTable (243), HoraryTable (249),
                          Vimshottari, KpSignificatorEngine, KpAspectEngine,
                          PanchangamEngine, Vargas, names, PlaceAtlas,
-                         RulingPlanets
+                         RulingPlanets, BoundarySensitivityEngine,
+                         FourStepEngine, TajakaVarshaphalaEngine, BnnEngine,
+                         WesternTimingEngine, ConvergenceEngine
   .../ui/                Compose screens: birth input with atlas/Maps paste,
                          saved profiles, Live Ruling Planets (Now) card;
                          the nine-tab result screen; KP bhava wheel;
@@ -277,6 +280,61 @@ From 0.4.1 device testing (2026-12-26 screenshots):
   the wrapped context previously threw and read as "not found"), the
   query prefers exact lat/lon, and short links (maps.app.goo.gl) get
   a specific offline guidance message.
+
+## Phase 9 (0.8.15 candidate update): 5-Gate Multi-System Convergence
+
+One KP answer is only as trustworthy as the number of independent systems
+that agree with it. 0.8.15 scores every KP Brain answer with five gates,
+all pure Kotlin over `ChartResult` (so they are JVM-tested without a
+device) and all bilingual:
+
+1. **KP 4-Step + SSL natal promise** — `kp/FourStepEngine.kt`. Planet →
+   Star Lord → Sub-Lord → Star Lord of the Sub-Lord, graded Primary or
+   Secondary by the classical rules: a planet is primary for its occupied
+   house only when it is *untenanted* or sits in its own star; empty owned
+   houses are always primary; Star Lords are automatically primary for
+   their occupied and empty owned houses. Conjunction agency at 3.33° and
+   the Rahu/Ketu represented houses are folded into the secondary set.
+2. **Moon Vimshottari Dasha–Bhukti–Antara** — the same running chain and
+   windows the answer card prints; at least two of the three lords must
+   promise the question's favorable houses.
+3. **KP transit + Ashtakavarga Kakshya** — `AshtakavargaEngine` gains the
+   classical 8-Kakshya order per sign (Saturn, Jupiter, Mars, Sun, Venus,
+   Mercury, Moon, Lagna; 3°45' each) with `kakshyaIndex`, `kakshyaLord`,
+   `kakshyaHasBindu` and `transitKakshyaScore`, so a transit only counts
+   when the Kakshya it stands in actually gave that planet a Bindu in this
+   natal chart.
+4. **Independent cross-check (majority vote)** — `kp/TajakaVarshaphalaEngine.kt`,
+   `kp/BnnEngine.kt`, `kp/WesternTimingEngine.kt`:
+   * *Tajaka Varshaphala* — the annual solar return solved by
+     Newton-Raphson to 0.0001° with the chart's own ayanamsa, the Muntha
+     `(natal Lagna sign + completed years) mod 12`, and the 365.25-day
+     compressed Mudda Dasha from the annual Moon's Nakshatra balance.
+   * *Bhrigu Nandi Nadi* — Lagna-independent Rasi trines (1-5-9),
+     forward/backward support (2-12) and opposition/activation (3-7-11)
+     from each significator Karaka, plus active Jupiter (12-year) and
+     Saturn (30-year) transit trines. Works when the birth time is unsure.
+   * *Western timing* — Hellenistic annual profection
+     `(completedYears mod 12) + 1` with its Time Lord, and 90°-dial
+     midpoints `(mod90(A) + mod90(B)) / 2` hit within 1.5°.
+5. **Boundary & birth-time penalty** — `kp/BoundarySensitivityEngine.kt`
+   measures the exact distance (degrees and arc-minutes) from the Lagna
+   Sub-Lord, the Lagna Sub-Sub-Lord, all twelve cuspal Sub-Lords and the
+   Moon's Nakshatra edge, estimates the seconds-to-flip at ≈0.25°/minute
+   (≈15″/second) and flags Sub-Lord < 0.10°, Sub-Sub < 0.03° or Moon
+   Nakshatra < 0.15°.
+
+`kp/ConvergenceEngine.kt` combines them into a bilingual badge — e.g.
+"4/5 Systems Agree" / "4/5 கணிப்புகள் ஒத்துப்போகின்றன" — with the
+one-line gate breakdown and any boundary warning. The badge is shown on
+the KP Brain answer card, shared with the answer text, written into the
+"Share to AI" dossier and printed on the Prediction page of every PDF.
+`BrainAnswer` gains `convergenceGatesPassed`, `convergenceSummaryEn/Ta`
+and `boundaryWarningsEn/Ta` with safe defaults, so every existing caller
+keeps working. Confidence is **not** rewritten by the gates: they inform
+the reader, they never inflate a verdict — `WisdomDisclaimer` stays, and
+no gate can produce a "100 %" claim. Gates that need the ephemeris
+degrade to "not confirmed" with a stated reason rather than guessing.
 
 ## License
 

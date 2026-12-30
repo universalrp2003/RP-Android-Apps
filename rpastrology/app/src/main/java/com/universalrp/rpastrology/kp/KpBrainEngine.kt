@@ -78,7 +78,16 @@ data class BrainAnswer(
     val narratorTa: List<String> = emptyList(),
     /** Next-12-months segmented forecast lines (special "next12"). */
     val forecastEn: List<String> = emptyList(),
-    val forecastTa: List<String> = emptyList()
+    val forecastTa: List<String> = emptyList(),
+    /** 5-Gate Convergence (owner 0.8.15): how many of the five systems
+     *  agree (0..5). Defaulted so older callers stay binary-compatible. */
+    val convergenceGatesPassed: Int = 0,
+    /** One-line gate breakdown, e.g. "①KP 4-step ✓ · ②… ✗". */
+    val convergenceSummaryEn: String = "",
+    val convergenceSummaryTa: String = "",
+    /** Birth-time boundary warnings (Gate 5); empty = nothing to flag. */
+    val boundaryWarningsEn: List<String> = emptyList(),
+    val boundaryWarningsTa: List<String> = emptyList()
 )
 
 /**
@@ -469,6 +478,57 @@ object KpBrainEngine {
         shadbalaTotals: Map<Graha, Double>? = null,
         /** Year extracted from free-text questions (owner 0.8.4). */
         requestedYear: Int? = null
+    ): BrainAnswer {
+        val base = answerCore(chart, question, settings, today, siderealLonAt, shadbalaTotals, requestedYear)
+        return withConvergenceGates(chart, base, settings, today, siderealLonAt)
+    }
+
+    /**
+     * 5-Gate Convergence layer (owner 0.8.15): scores the answer with
+     * [ConvergenceEngine] and attaches the badge counts, the bilingual
+     * breakdown and any birth-time boundary warnings. Confidence is
+     * deliberately **not** rewritten here — the gates inform the reader,
+     * they never inflate or erase the KP verdict.
+     */
+    private fun withConvergenceGates(
+        chart: ChartResult,
+        answer: BrainAnswer,
+        settings: AstrologySettings,
+        today: LocalDate,
+        siderealLonAt: (Graha, Instant) -> Double?
+    ): BrainAnswer {
+        val zone = chart.input.zoneId
+        val instant = today.atTime(12, 0).atZone(zone).toInstant()
+        val transit = ConvergenceEngine.transitSnapshot(chart, instant, siderealLonAt)
+        val report = runCatching {
+            ConvergenceEngine.evaluate(
+                natal = chart,
+                question = answer.question,
+                settings = settings,
+                today = today,
+                transitChart = transit,
+                transitPlanets = transit?.planets.orEmpty(),
+                activeDashaLord = answer.currentChain.firstOrNull()
+            )
+        }.getOrNull() ?: return answer
+        return answer.copy(
+            convergenceGatesPassed = report.passedCount,
+            convergenceSummaryEn = report.summaryEn,
+            convergenceSummaryTa = report.summaryTa,
+            boundaryWarningsEn = report.boundaryWarningsEn,
+            boundaryWarningsTa = report.boundaryWarningsTa
+        )
+    }
+
+    /** The five KP layers plus special handlers, before the Gate layer. */
+    private fun answerCore(
+        chart: ChartResult,
+        question: BrainQuestion,
+        settings: AstrologySettings,
+        today: LocalDate,
+        siderealLonAt: (Graha, Instant) -> Double?,
+        shadbalaTotals: Map<Graha, Double>?,
+        requestedYear: Int?
     ): BrainAnswer {
         // Today's full prediction (owner 0.8.8): dedicated daily
         // engine — day verdict, DBAS, Hora/Gowri windows, avoid times.

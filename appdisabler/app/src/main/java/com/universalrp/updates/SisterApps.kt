@@ -189,7 +189,11 @@ object SisterApps {
             name = "RP Astrology",
             tamilName = "ஆர்.பி. ஜோதிடம்",
             tagPrefix = "rp-astrology",
-            version = "0.8.14",
+            // 0.8.15 (5-Gate Multi-System Convergence: KP 4-step, Moon Vimshottari
+            // DBA, transit Kakshya, Tajaka/BNN/Western cross-check, boundary
+            // sensitivity) is a candidate. publishedVersion stays at the verified
+            // public 0.8.14 until its own signed release asset is live.
+            version = "0.8.15",
             publishedVersion = "0.8.14",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",

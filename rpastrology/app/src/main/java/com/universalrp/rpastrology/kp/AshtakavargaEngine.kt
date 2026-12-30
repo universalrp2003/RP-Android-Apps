@@ -1,6 +1,8 @@
 package com.universalrp.rpastrology.kp
 
+import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.ChartResult
+import com.universalrp.rpastrology.engine.PlanetPosition
 
 /**
  * Ashtakavarga (BPHS): each of the seven grahas distributes benefic
@@ -144,4 +146,67 @@ object AshtakavargaEngine {
         allBav(signsOf(result), lagnaSignOf(result))
 
     fun sav(result: ChartResult): IntArray = sav(allBav(result))
+
+    // ------------------------------------------------------------------
+    // Kakshya day-level transit filter (owner 0.8.15, Gate 3)
+    //
+    // Every 30° sign is split into the eight classical Kakshyas of 3°45'
+    // (3.75°), in the fixed order Saturn, Jupiter, Mars, Sun, Venus,
+    // Mercury, Moon, Lagna. A transit is beneficial for an owner only when
+    // the Kakshya it currently stands in belongs to a contributor that
+    // actually gave that owner a Bindu in this natal chart — the same
+    // contribution tables used by [bav], read one contributor at a time.
+    // ------------------------------------------------------------------
+
+    /** Classical 8-Kakshya order inside a sign; `null` is the Lagna. */
+    val KAKSHYA_ORDER: List<Graha?> = listOf(
+        Graha.SATURN, Graha.JUPITER, Graha.MARS, Graha.SUN,
+        Graha.VENUS, Graha.MERCURY, Graha.MOON, null /* Lagna */
+    )
+
+    /** 30° / 8 = 3°45' per Kakshya. */
+    const val KAKSHYA_LEN_DEG: Double = 3.75
+
+    /** 0..7 Kakshya index inside the sign of [siderealLon]. */
+    fun kakshyaIndex(siderealLon: Double): Int =
+        ((AstroMath.normalize360(siderealLon) % 30.0) / KAKSHYA_LEN_DEG).toInt().coerceIn(0, 7)
+
+    /** Kakshya lord of [siderealLon]; `null` means the Lagna Kakshya. */
+    fun kakshyaLord(siderealLon: Double): Graha? = KAKSHYA_ORDER[kakshyaIndex(siderealLon)]
+
+    /**
+     * Did the Kakshya lord at [transitSiderealLon] contribute a Bindu to
+     * [owner]'s Bhinnashtakavarga in the sign the transit occupies?
+     */
+    fun kakshyaHasBindu(owner: Graha, transitSiderealLon: Double, natal: ChartResult): Boolean {
+        val table = BENEFIC[owner] ?: return false
+        val lord = kakshyaLord(transitSiderealLon)
+        val contributor = if (lord == null) 7 else OWNERS.indexOf(lord)
+        if (contributor !in 0..7) return false
+        val natalSigns = signsOf(natal)
+        val contributorSign = if (contributor == 7) lagnaSignOf(natal) else natalSigns[contributor]
+        val transitSign = Nakshatra.signIndexOf(transitSiderealLon)
+        val countedFromContributor = ((transitSign - contributorSign + 12) % 12) + 1
+        return countedFromContributor in table[contributor]
+    }
+
+    /**
+     * Day-level transit score for every BAV owner present in
+     * [transitPlanets]: `(SAV bindus in the transited sign,
+     * kakshyaHasBindu for that owner)`.
+     */
+    fun transitKakshyaScore(
+        natal: ChartResult,
+        transitPlanets: List<PlanetPosition>
+    ): Map<Graha, Pair<Int, Boolean>> {
+        val sav = sav(natal)
+        val out = LinkedHashMap<Graha, Pair<Int, Boolean>>()
+        for (position in transitPlanets) {
+            if (position.graha !in OWNERS) continue
+            val sign = Nakshatra.signIndexOf(position.siderealLon)
+            out[position.graha] = sav[sign] to
+                kakshyaHasBindu(position.graha, position.siderealLon, natal)
+        }
+        return out
+    }
 }

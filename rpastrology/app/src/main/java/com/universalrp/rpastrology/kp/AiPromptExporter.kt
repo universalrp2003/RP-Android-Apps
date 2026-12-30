@@ -5,6 +5,7 @@ import com.universalrp.rpastrology.engine.Ayanamsa
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.SwissEphBridge
 import java.time.Instant
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -220,6 +221,56 @@ object AiPromptExporter {
             }
         }
         line()
+        // 5-Gate Convergence (owner 0.8.15): the same gate scoring the
+        // Brain uses, so an AI assistant can see how many independent
+        // systems agree before it writes anything.
+        line(h(
+            "5-Gate Convergence (KP 4-step · Vimshottari DBA · transit Kakshya · cross-check · boundary)",
+            "5-நிலை ஒருமித்த கணிப்பு (KP 4-படி · விம்சோத்தரி · கட்சியா · சரிபார்ப்பு · எல்லை)"
+        ))
+        runCatching {
+            val asked = customQuestion.trim().ifEmpty {
+                presetQuestion?.let { if (tamil) it.second else it.first } ?: ""
+            }
+            val gateQuestion = KpBrainEngine.matchQuestion(asked)
+                ?: KpBrainEngine.QUESTIONS.firstOrNull { it.id == "current_dbas" }
+            if (gateQuestion != null) {
+                val today = now.atZone(zone).toLocalDate()
+                val transit = ConvergenceEngine.transitSnapshot(
+                    result, now, ConvergenceEngine.swissTransitProvider(settings)
+                )
+                val report = ConvergenceEngine.evaluate(
+                    natal = result,
+                    question = gateQuestion,
+                    settings = settings,
+                    today = today,
+                    transitChart = transit,
+                    transitPlanets = transit?.planets.orEmpty()
+                )
+                line(
+                    "- ${lbl("Question scored", "மதிப்பிடப்பட்ட கேள்வி")}: " +
+                        (if (tamil) gateQuestion.titleTa else gateQuestion.titleEn) +
+                        " · ${lbl("systems agreeing", "ஒத்துப்போகும் கணிப்புகள்")} " +
+                        "${report.passedCount}/5 (" + report.badge(tamil) + ")"
+                )
+                for (gate in report.gates) {
+                    line(
+                        "- Gate ${gate.index} " + (if (tamil) gate.titleTa else gate.titleEn) +
+                            ": ${gate.mark} " + (if (tamil) gate.detailTa else gate.detailEn)
+                    )
+                }
+                val warnings = if (tamil) report.boundaryWarningsTa else report.boundaryWarningsEn
+                for (warning in warnings) {
+                    line("- ${lbl("Boundary warning", "எல்லை எச்சரிக்கை")}: $warning")
+                }
+                line(
+                    "- " + (if (tamil) ConvergenceEngine.CERTAINTY_NOTE_TA
+                    else ConvergenceEngine.CERTAINTY_NOTE_EN)
+                )
+            }
+        }
+        line()
+
         line(h("Shadbala totals (of 315)", "ஷட்பல மொத்தம் (315 இல்)"))
         runCatching {
             // Identical inputs to the Details PDF: real sunrise/

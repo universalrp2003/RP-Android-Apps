@@ -87,8 +87,21 @@ object ChartEngine {
         settings: AstrologySettings = AstrologySettings.DEFAULT
     ): ChartResult {
         SwissEphBridge.ensureEphemerisFiles(context)
+        return calculateAtJd(input, AstroMath.juldayUt(input.localDateTime, input.zoneId), settings)
+    }
 
-        val jdUt = AstroMath.juldayUt(input.localDateTime, input.zoneId)
+    /**
+     * Chart for an already-solved Julian Day (owner 0.8.15): the annual
+     * solar-return chart (Tajaka Varshaphala) needs a chart at an instant
+     * that is not the birth instant, without re-extracting the ephemeris
+     * files. [calculate] is exactly this function after
+     * [SwissEphBridge.ensureEphemerisFiles].
+     */
+    fun calculateAtJd(
+        input: BirthInput,
+        jdUt: Double,
+        settings: AstrologySettings = AstrologySettings.DEFAULT
+    ): ChartResult {
         val ayanamsa = Ayanamsa.degFor(settings.ayanamsa, jdUt)
         val flags = SwissEphBridge.FLAGS_TRUEPOS_SPEED
 
@@ -135,6 +148,17 @@ object ChartEngine {
             dashaBalanceDays = balanceDays
         )
     }
+
+    /**
+     * Builds one KP [PlanetPosition] from a sidereal longitude (owner
+     * 0.8.15). Used for ephemeris-free snapshots such as the transit chart
+     * the 5-Gate Convergence engine feeds to the cross-check systems.
+     */
+    fun positionOf(
+        graha: Graha,
+        siderealLon: Double,
+        speedDegPerDay: Double = 0.0
+    ): PlanetPosition = buildPosition(graha, AstroMath.normalize360(siderealLon), speedDegPerDay)
 
     private fun buildPosition(graha: Graha, siderealLon: Double, speedLon: Double): PlanetPosition {
         val star = Nakshatra.starIndexOf(siderealLon)
