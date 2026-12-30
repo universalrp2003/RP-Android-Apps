@@ -58,10 +58,12 @@ def generate(snapshot, releases):
         # TV Guard 1.5.13 sweep regeneration, 2026-12-29). DailyVault makes a daily
         # foreground release-metadata check over INTERNET (0.6 honest-catalog correction).
         # Voice Notes sends the selected note to the online HD neural voice service and
-        # checks for updates automatically (1.3.5 honest-catalog correction).
+        # checks for updates automatically (1.3.5 honest-catalog correction). Vocal Remover
+        # downloads its AI model over INTERNET, and Smart Gallery / RP Astrology declare
+        # INTERNET in their manifests (offlineOnly-truth guardrail correction).
         # Committed site/catalog-v*.json carry the same values; without this override the Pages
         # regeneration silently reverts them to true.
-        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq', 'oorarivippu', 'dailyvault', 'voicenotes'):
+        if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'voiceengine', 'pulseeq', 'oorarivippu', 'dailyvault', 'voicenotes', 'vocalremover', 'smartgallery', 'rpastrology'):
             entry['offlineOnly'] = False
         apps.append(entry)
     return dict(snapshot, apps=apps, updated=updated)

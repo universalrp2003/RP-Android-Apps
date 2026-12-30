@@ -9,14 +9,14 @@ and 27 an app that does not set `usesCleartextTraffic` **is allowed to send plai
 | App | Declared `usesCleartextTraffic` | Plaintext possible? |
 |---|---|---|
 | Ramesh Radio | `true` | Yes — 202 of 616 seeded stations are `http://` |
-| Live Guard (cleaner), PulseEQ, Oorarivippu, SMS Guard, Expense Tracker, Vasanthi, Podcast, Launcher, App Disabler, TV Guard, Secret Message | **undeclared** (11 apps) | **Yes on API 26–27**, blocked on API 28+ |
-| Animal Sounds, Daily Vault, Kurippu, Voice Notes (since 1.3.5), Tamilan Store, Tamilan Keyboard, Vocal Remover, Weekly Money | `false` | No |
+| :shared, :shared-voice (library modules; host apps declare their own posture) | **undeclared** (libraries only) | Host-dependent; every app module now declares `false` (Radio excepted) |
+| Every other active app — incl. Live Guard, Expense Tracker, Podcast, Secret Message (product manifest; the published build comes from wifi-test/) and Voice Notes (since 1.3.5) | `false` | No |
 | Any app | no `networkSecurityConfig` anywhere | — |
 
 No app in the repository has a `res/xml/network_security_config.xml`. The single-attribute approach
 is doing all the work.
 
-Every one of those eleven apps holds `android.permission.INTERNET`, so none of this is theoretical.
+Every active app now states its posture explicitly (guarded by `tools/tests/test_release_security_and_abi.py`); only the two library modules inherit their hosts' declarations.
 
 ## Ramesh Radio — deliberate and correct
 
@@ -60,7 +60,7 @@ Two things are wrong and only the first is easy:
 1. **The example is unreachable on most devices.** Ollama should be reached on `localhost` from the
    phone itself, or over `https://` through a tunnel. The placeholder should show an `https://`
    example, and a `http://` entry should be rejected with a message that says why.
-2. **The app's own security posture is implicit.** Live Guard is one of the nine undeclared apps, so
+2. **The app's own security posture is implicit.** Live Guard was one of the undeclared apps (it now declares `false` explicitly), so
    it inherits permissive-on-26/27 behaviour it never asked for.
 
 Because this is a user-visible functional failure, it should be fixed in the app, not merely

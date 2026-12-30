@@ -73,7 +73,7 @@
       "sha256": "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16",
       "category": "audio",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Remove vocals from a song on this phone and keep only the music.",
       "whatsNewTa": "பாடலிலிருந்து குரலை நீக்கி இசையை மட்டும் கைபேசியிலேயே வைத்திருக்கலாம்."
     },
@@ -313,7 +313,7 @@
       "sha256": "6840ea24867c975f201045eb4dce6237e61836b5a6b6acf11daeacaab39c05d7",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.12",
       "category": "daily",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Vault media now blocks screenshots and Recent Apps previews while unlocked. OCR handles huge photos safely; exports leak no memory. Still 100% offline. Not phone-tested…",
       "whatsNewTa": "வால்ட் ஊடகம் திறந்திருக்கும்போது திரைப்படங்களும் முன்னோட்டங்களும் தடுக்கப்படும். பெரிய படங்களுக்கு OCR பாதுகாப்பு. 100% ஆஃப்லைன். கைபேசியில் சோதிக்கப்படவில்லை…"
     }
