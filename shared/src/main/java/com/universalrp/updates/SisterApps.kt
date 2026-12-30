@@ -174,7 +174,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "animalvoice", name = "Animal Sounds (விலங்கு ஒலிகள்)", tamilName = "விலங்கு ஒலிகள்",
-            tagPrefix = "animal-sounds", version = "0.23", publishedVersion = "0.23",
+            tagPrefix = "animal-sounds", version = "0.24", publishedVersion = "0.24",
             packageName = "com.universalrp.animalvoice.experimental",
             aboutLabel = "Animal Sounds (விலங்கு ஒலிகள்) — GitHub release",
         ),

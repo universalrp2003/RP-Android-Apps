@@ -881,6 +881,13 @@ Exact `CleanSweep-v2.97.apk`: **14,784,299B**, SHA-256 `121b2c757996910849c76b70
 - APK: `Tamilan-Store-v0.15.apk`, 20,713,379 bytes, SHA-256 `c9284fbf067c664bf496c39bc0dee9230b8e1510a4882757d933013d9bcfb84b`, same package and signer, code 17. Ships 17 catalog entries (adds Animal Sounds 0.21 experimental); catalog-v4.json with the frozen v3/v2/legacy endpoints.
 - Android 15 same-key in-place upgrade over public 0.14: same UID, private marker, language and motion preferences preserved, restart and manual catalog refresh passed, debug-over-release rejected, identical permissions. Not installed on a physical phone. [Receipt](tamilan-store-0.15-publication-receipt.json).
 
+## Animal Sounds 0.24 — public
+
+- Release: https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.24
+- Published: 2026-12-30T10:19:23Z (release 503753264, asset 970944907). Exact file of candidate run 52726923185 (source `63a854e7542100ccd4633f6d0bd26957acf40dfa`, artifact 18231022581, archive SHA-256 `c7083b8fa01cf193db2d38b783a1c446e173250fc740846da8697891e8523324`), published without rebuilding by publisher run 52729437292 from main (tag points directly at the pinned source). Never dispatch `animalvoice` for this tag again.
+- APK: `Animal-Sounds-v0.24.apk`, 21,660,956 bytes, SHA-256 `baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a`, signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`, package `com.universalrp.animalvoice.experimental`, code 24. Much smaller than 0.23 (52,813,729) because the release build no longer packages x86/x86_64 TFLite libraries (ARM only). Audit fixes (results/downloads survive backgrounding, partial V3 installs removable) plus Phase 1: 208-species Tamil dictionary with region filter, acoustic call-pattern hints, live spectrogram; live catalogs now mark the app not-offline-only. [Receipt](animal-sounds-0.24-publication-receipt.json)
+- 38 unit tests, lint, badging/permission/signer checks and 17 Android 15 emulator tests passed in the candidate (emulator opened the published 0.23 and the 0.24 debug build; the ARM-only release bytes were verified by aapt/apksigner). Not tested on a physical phone; the in-place 0.23→0.24 update was not emulator-tested. The "Update available" card announcing 0.24 has not been seen yet. [Approval](animal-sounds-v0.24-publication-authorization.json)
+
 ## Animal Sounds 0.23 — public
 
 - Release: https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23

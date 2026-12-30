@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Animal Sounds 0.24](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.24) · 2026-12-30
 - [Tamilan Store 0.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.35) · 2026-12-30
 - [Daily Collection 1.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.1) · 2026-12-30
-- [Weekly Money 1.8.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.8.1) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -180,8 +180,8 @@ Separate vocals from instrumental music.<br>பாடலில் குரல�
 
 Explore animal calls and sounds.<br>விலங்குகளின் ஒலிகளைக் கேட்கலாம்.
 
-**[Download APK · 0.23](https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.23/Animal-Sounds-v0.23.apk)** · 52.8 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-animal-sounds) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23) · [Source](animalvoice/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/animal-sounds-guide.html)
+**[Download APK · 0.24](https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.24/Animal-Sounds-v0.24.apk)** · 21.7 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-animal-sounds) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.24) · [Source](animalvoice/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/animal-sounds-guide.html)
 
 </details>
 
