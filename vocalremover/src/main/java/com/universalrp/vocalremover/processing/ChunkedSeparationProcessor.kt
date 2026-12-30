@@ -44,6 +44,17 @@ interface ProcessorHost {
  * when the WAV is assembled; each chunk also includes one second of inference context on
  * either side to reduce edge artifacts.
  */
+internal data class SeparationOutputs(
+    val primaryWav: File,
+    val vocalsWav: File? = null,
+)
+
+/**
+ * Bounded-window offline processing. Completed 12-second cores are fsynced and atomically
+ * renamed before the durable completed-chunk count advances. One-second overlap is blended
+ * when the WAV is assembled; each chunk also includes one second of inference context on
+ * either side to reduce edge artifacts.
+ */
 class ChunkedSeparationProcessor(
     private val readDeviceSnapshot: () -> DeviceSnapshot,
 ) {
@@ -55,14 +66,56 @@ class ChunkedSeparationProcessor(
         modelFile: File,
         host: ProcessorHost,
         modelCacheKey: String = modelFile.nameWithoutExtension,
-    ): File = withContext(Dispatchers.IO) {
+    ): File = processDualStem(
+        job = job,
+        workDir = workDir,
+        inputPcmFile = inputPcmFile,
+        decoded = decoded,
+        modelFile = modelFile,
+        host = host,
+        modelCacheKey = modelCacheKey,
+    ).primaryWav
+
+    internal suspend fun processDualStem(
+        job: SeparationJob,
+        workDir: File,
+        inputPcmFile: File,
+        decoded: DecodedPcmInfo,
+        modelFile: File,
+        host: ProcessorHost,
+        modelCacheKey: String = modelFile.nameWithoutExtension,
+    ): SeparationOutputs = withContext(Dispatchers.IO) {
         check(decoded.channels in 1..2 && decoded.sampleRate > 0 && decoded.frames > 0L)
         check(inputPcmFile.isFile && modelFile.isFile) { "Local input or model file is missing" }
 
         require(modelCacheKey.matches(Regex("[A-Za-z0-9._-]{1,64}"))) { "Invalid model cache key" }
-        val chunkDir = File(workDir, "chunks-$modelCacheKey").apply { mkdirs() }
-        val wavFile = File(workDir, "instrumental-$modelCacheKey.wav")
-        removeStaleModelCaches(workDir, chunkDir, wavFile)
+        val mode = if (job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION) {
+            OutputStemMode.MUSIC_ONLY
+        } else {
+            job.outputStemMode
+        }
+        val primaryTag = when (mode) {
+            OutputStemMode.VOCALS_ONLY -> "vocals"
+            OutputStemMode.KARAOKE_GUIDE -> "karaoke_guide"
+            OutputStemMode.MUSIC_ONLY, OutputStemMode.BOTH_STEMS -> "instrumental"
+        }
+        val chunkDir = File(
+            workDir,
+            if (primaryTag == "instrumental") "chunks-$modelCacheKey" else "chunks-$primaryTag-$modelCacheKey",
+        ).apply { mkdirs() }
+        val wavFile = File(workDir, "$primaryTag-$modelCacheKey.wav")
+        val vocalsChunkDir = if (mode == OutputStemMode.BOTH_STEMS) {
+            File(workDir, "chunks-vocals-$modelCacheKey").apply { mkdirs() }
+        } else null
+        val vocalsWavFile = if (mode == OutputStemMode.BOTH_STEMS) {
+            File(workDir, "vocals-$modelCacheKey.wav")
+        } else null
+
+        removeStaleModelCaches(
+            workDir = workDir,
+            activeChunkDirs = listOfNotNull(chunkDir, vocalsChunkDir).toSet(),
+            activeWavs = listOfNotNull(wavFile, vocalsWavFile).toSet(),
+        )
         val coreFrames = CORE_SECONDS.toLong() * decoded.sampleRate
         val overlapFrames = OVERLAP_SECONDS.toLong() * decoded.sampleRate
         val strideFrames = coreFrames - overlapFrames
@@ -93,7 +146,9 @@ class ChunkedSeparationProcessor(
                 ensureNotCanceled(host)
                 val coreStart = starts[index]
                 val coreEnd = min(decoded.frames, coreStart + coreFrames)
-                val segment = File(chunkDir, "chunk_${index.toString().padStart(5, '0')}.f32")
+                val chunkName = "chunk_${index.toString().padStart(5, '0')}.f32"
+                val segment = File(chunkDir, chunkName)
+                val vocalsSegment = vocalsChunkDir?.let { File(it, chunkName) }
                 var expectedOutFrames = 0L
 
                 // A recovered chunk does not need the native model to be loaded again. This is
@@ -108,13 +163,17 @@ class ChunkedSeparationProcessor(
                         overlapFrames = scaleFrame(overlapFrames, decoded.sampleRate, outputRate),
                         chunkDir = chunkDir,
                         wavFile = wavFile,
+                        vocalsChunkDir = vocalsChunkDir,
+                        vocalsWavFile = vocalsWavFile,
                         host = host,
                         beforePause = ::releaseEngineForPause,
                     )
                     val startOut = scaleFrame(coreStart, decoded.sampleRate, outputRate)
                     val endOut = scaleFrame(coreEnd, decoded.sampleRate, outputRate)
                     expectedOutFrames = (endOut - startOut).coerceAtLeast(1L)
-                    if (segmentIsValid(segment, expectedOutFrames)) {
+                    if (segmentIsValid(segment, expectedOutFrames) &&
+                        (vocalsSegment == null || segmentIsValid(vocalsSegment, expectedOutFrames))
+                    ) {
                         completed++
                         host.update(
                             phase = "Resuming separation",
@@ -159,6 +218,8 @@ class ChunkedSeparationProcessor(
                     overlapFrames = scaleFrame(overlapFrames, decoded.sampleRate, outputRate),
                     chunkDir = chunkDir,
                     wavFile = wavFile,
+                    vocalsChunkDir = vocalsChunkDir,
+                    vocalsWavFile = vocalsWavFile,
                     host = host,
                     beforePause = ::releaseEngineForPause,
                 )
@@ -166,7 +227,9 @@ class ChunkedSeparationProcessor(
                 val startOut = scaleFrame(coreStart, decoded.sampleRate, outputRate)
                 val endOut = scaleFrame(coreEnd, decoded.sampleRate, outputRate)
                 expectedOutFrames = (endOut - startOut).coerceAtLeast(1L)
-                if (segmentIsValid(segment, expectedOutFrames)) {
+                if (segmentIsValid(segment, expectedOutFrames) &&
+                    (vocalsSegment == null || segmentIsValid(vocalsSegment, expectedOutFrames))
+                ) {
                     completed++
                     host.update(
                         phase = "Resuming separation",
@@ -214,16 +277,66 @@ class ChunkedSeparationProcessor(
                 )
                 val separated = engine!!.separate(input, decoded.sampleRate)
                 check(separated.sampleRate == outputRate) { "The model changed output sample rate mid-job" }
-                writeInstrumentalSegment(
-                    target = segment,
-                    separatedChannels = separated.channels,
-                    inputStartFrame = windowStart,
-                    coreStartFrame = coreStart,
-                    coreEndFrame = coreEnd,
-                    expectedOutputFrames = expectedOutFrames,
-                    inputRate = decoded.sampleRate,
-                    outputRate = outputRate,
-                )
+                when (mode) {
+                    OutputStemMode.MUSIC_ONLY -> writeStemSegment(
+                        target = segment,
+                        separatedChannels = separated.accompanimentChannels,
+                        inputStartFrame = windowStart,
+                        coreStartFrame = coreStart,
+                        coreEndFrame = coreEnd,
+                        expectedOutputFrames = expectedOutFrames,
+                        inputRate = decoded.sampleRate,
+                        outputRate = outputRate,
+                    )
+                    OutputStemMode.VOCALS_ONLY -> writeStemSegment(
+                        target = segment,
+                        separatedChannels = separated.vocalsChannels,
+                        inputStartFrame = windowStart,
+                        coreStartFrame = coreStart,
+                        coreEndFrame = coreEnd,
+                        expectedOutputFrames = expectedOutFrames,
+                        inputRate = decoded.sampleRate,
+                        outputRate = outputRate,
+                    )
+                    OutputStemMode.KARAOKE_GUIDE -> {
+                        val mixed = mixKaraokeGuideChannels(
+                            musicChannels = separated.accompanimentChannels,
+                            vocalsChannels = separated.vocalsChannels,
+                        )
+                        writeStemSegment(
+                            target = segment,
+                            separatedChannels = mixed,
+                            inputStartFrame = windowStart,
+                            coreStartFrame = coreStart,
+                            coreEndFrame = coreEnd,
+                            expectedOutputFrames = expectedOutFrames,
+                            inputRate = decoded.sampleRate,
+                            outputRate = outputRate,
+                        )
+                    }
+                    OutputStemMode.BOTH_STEMS -> {
+                        writeStemSegment(
+                            target = segment,
+                            separatedChannels = separated.accompanimentChannels,
+                            inputStartFrame = windowStart,
+                            coreStartFrame = coreStart,
+                            coreEndFrame = coreEnd,
+                            expectedOutputFrames = expectedOutFrames,
+                            inputRate = decoded.sampleRate,
+                            outputRate = outputRate,
+                        )
+                        writeStemSegment(
+                            target = vocalsSegment!!,
+                            separatedChannels = separated.vocalsChannels,
+                            inputStartFrame = windowStart,
+                            coreStartFrame = coreStart,
+                            coreEndFrame = coreEnd,
+                            expectedOutputFrames = expectedOutFrames,
+                            inputRate = decoded.sampleRate,
+                            outputRate = outputRate,
+                        )
+                    }
+                }
                 completed++
                 host.update(
                     phase = "Separating audio",
@@ -246,8 +359,13 @@ class ChunkedSeparationProcessor(
                 ?: throw IllegalStateException("The output sample rate is unavailable")
             // All inference is complete; release the model's large native allocations before WAV stitching.
             releaseEngineForPause()
+            val writingPhase = when (mode) {
+                OutputStemMode.VOCALS_ONLY -> "Writing vocals WAV"
+                OutputStemMode.KARAOKE_GUIDE -> "Writing karaoke-guide WAV"
+                OutputStemMode.MUSIC_ONLY, OutputStemMode.BOTH_STEMS -> "Writing instrumental WAV"
+            }
             host.update(
-                phase = "Writing instrumental WAV",
+                phase = writingPhase,
                 progress = 0.91f,
                 message = "Blending chunk boundaries and writing a standard stereo WAV",
                 completedChunks = totalChunks,
@@ -271,11 +389,12 @@ class ChunkedSeparationProcessor(
                     host = host,
                     completedChunks = totalChunks,
                     totalChunks = totalChunks,
+                    phase = writingPhase,
                 )
             } else {
                 host.update(
                     phase = "Saving instrumental WAV",
-                    progress = 0.97f,
+                    progress = 0.94f,
                     message = "Recovered the completed WAV from the previous run",
                     completedChunks = totalChunks,
                     totalChunks = totalChunks,
@@ -283,19 +402,51 @@ class ChunkedSeparationProcessor(
                     privateOutputPath = wavFile.absolutePath,
                 )
             }
-            wavFile
+
+            if (vocalsChunkDir != null && vocalsWavFile != null) {
+                val vocalsSegments = starts.indices.map {
+                    File(vocalsChunkDir, "chunk_${it.toString().padStart(5, '0')}.f32")
+                }
+                val expectedVocalsFrames = vocalsSegments.sumOf { it.length() / STEREO_FLOAT_BYTES_PER_FRAME } -
+                    overlapOutFrames * (vocalsSegments.size.toLong() - 1L)
+                check(WavStitcher.isFrameCountSupported(expectedVocalsFrames)) {
+                    "This song would exceed the 4 GB WAV file limit. Try a shorter song."
+                }
+                if (!WavStitcher.isValid(vocalsWavFile, rate, expectedVocalsFrames)) {
+                    WavStitcher.write(
+                        segments = vocalsSegments,
+                        output = vocalsWavFile,
+                        sampleRate = rate,
+                        overlapFrames = overlapOutFrames,
+                        host = host,
+                        completedChunks = totalChunks,
+                        totalChunks = totalChunks,
+                        phase = "Writing vocals WAV",
+                    )
+                }
+            }
+            SeparationOutputs(primaryWav = wavFile, vocalsWav = vocalsWavFile)
         } finally {
             runCatching { engine?.close() }
         }
     }
 
-    private fun removeStaleModelCaches(workDir: File, activeChunkDir: File, activeWav: File) {
+    private fun removeStaleModelCaches(
+        workDir: File,
+        activeChunkDirs: Set<File>,
+        activeWavs: Set<File>,
+    ) {
         workDir.listFiles()?.forEach { entry ->
             val isOldChunks = entry.isDirectory &&
-                (entry.name == "chunks" || entry.name.startsWith("chunks-")) && entry != activeChunkDir
-            val isOldInstrumental = entry.isFile &&
-                entry.name.startsWith("instrumental") && entry.extension.equals("wav", ignoreCase = true) && entry != activeWav
-            if (isOldChunks || isOldInstrumental) runCatching { entry.deleteRecursively() }
+                (entry.name == "chunks" || entry.name.startsWith("chunks-")) &&
+                entry !in activeChunkDirs
+            val isOldStemWav = entry.isFile &&
+                entry.extension.equals("wav", ignoreCase = true) &&
+                (entry.name.startsWith("instrumental") ||
+                    entry.name.startsWith("vocals") ||
+                    entry.name.startsWith("karaoke_guide")) &&
+                entry !in activeWavs
+            if (isOldChunks || isOldStemWav) runCatching { entry.deleteRecursively() }
         }
     }
 
@@ -308,19 +459,25 @@ class ChunkedSeparationProcessor(
         overlapFrames: Long,
         chunkDir: File,
         wavFile: File,
+        vocalsChunkDir: File?,
+        vocalsWavFile: File?,
         host: ProcessorHost,
         beforePause: () -> Unit,
     ) {
         // A killed process can leave only uncommitted .part files. They are not resumable;
         // discard them before estimating space because completed .f32/WAV files are durable.
-        chunkDir.listFiles { _, name -> name.endsWith(".part") }?.forEach { part ->
-            if (part.exists() && !part.delete()) {
-                throw IllegalStateException("Could not remove an incomplete audio chunk; free app storage, then retry.")
+        listOfNotNull(chunkDir, vocalsChunkDir).forEach { dir ->
+            dir.listFiles { _, name -> name.endsWith(".part") }?.forEach { part ->
+                if (part.exists() && !part.delete()) {
+                    throw IllegalStateException("Could not remove an incomplete audio chunk; free app storage, then retry.")
+                }
             }
         }
-        val wavPart = File(wavFile.parentFile, wavFile.name + ".part")
-        if (wavPart.exists() && !wavPart.delete()) {
-            throw IllegalStateException("Could not remove an incomplete private WAV; free app storage, then retry.")
+        listOfNotNull(wavFile, vocalsWavFile).forEach { targetWav ->
+            val wavPart = File(targetWav.parentFile, targetWav.name + ".part")
+            if (wavPart.exists() && !wavPart.delete()) {
+                throw IllegalStateException("Could not remove an incomplete private WAV; free app storage, then retry.")
+            }
         }
         while (true) {
             if (!host.checkpoint(beforePause = beforePause)) throw CancellationException("Canceled by user")
@@ -331,12 +488,22 @@ class ChunkedSeparationProcessor(
                 val frames = (scaleFrame(end, inputRate, outputRate) -
                     scaleFrame(start, inputRate, outputRate)).coerceAtLeast(1L)
                 totalSegmentFrames += frames
-                val file = File(chunkDir, "chunk_${index.toString().padStart(5, '0')}.f32")
+                val chunkName = "chunk_${index.toString().padStart(5, '0')}.f32"
+                val file = File(chunkDir, chunkName)
                 if (!segmentIsValid(file, frames)) {
                     if (file.exists() && !file.delete()) {
                         throw IllegalStateException("Could not remove a damaged audio chunk; free app storage, then retry.")
                     }
                     missingSegmentBytes += frames * STEREO_FLOAT_BYTES_PER_FRAME
+                }
+                if (vocalsChunkDir != null) {
+                    val vocalsFile = File(vocalsChunkDir, chunkName)
+                    if (!segmentIsValid(vocalsFile, frames)) {
+                        if (vocalsFile.exists() && !vocalsFile.delete()) {
+                            throw IllegalStateException("Could not remove a damaged audio chunk; free app storage, then retry.")
+                        }
+                        missingSegmentBytes += frames * STEREO_FLOAT_BYTES_PER_FRAME
+                    }
                 }
             }
             val expectedOutputFrames = (totalSegmentFrames - overlapFrames * (starts.size.toLong() - 1L)).coerceAtLeast(1L)
@@ -348,8 +515,16 @@ class ChunkedSeparationProcessor(
             if (!privateWavReady && wavFile.exists() && !wavFile.delete()) {
                 throw IllegalStateException("Could not remove an incomplete private WAV; free app storage, then retry.")
             }
-            val requiredBytes = missingSegmentBytes + (if (privateWavReady) 0L else wavBytes) +
-                wavBytes + ProcessingPolicy.STORAGE_SAFETY_RESERVE_BYTES
+            val privateVocalsWavReady = vocalsWavFile == null || WavStitcher.isValid(vocalsWavFile, outputRate, expectedOutputFrames)
+            if (vocalsWavFile != null && !privateVocalsWavReady && vocalsWavFile.exists() && !vocalsWavFile.delete()) {
+                throw IllegalStateException("Could not remove an incomplete private WAV; free app storage, then retry.")
+            }
+            val exportCopies = if (vocalsWavFile != null) 2L else 1L
+            val requiredBytes = missingSegmentBytes +
+                (if (privateWavReady) 0L else wavBytes) +
+                (if (privateVocalsWavReady) 0L else wavBytes) +
+                wavBytes * exportCopies +
+                ProcessingPolicy.STORAGE_SAFETY_RESERVE_BYTES
             val available = readDeviceSnapshot().availableStorageBytes
                 ?: throw IllegalStateException("Free app storage could not be measured safely; check device storage, then retry.")
             if (available >= requiredBytes) return
@@ -416,7 +591,7 @@ class ChunkedSeparationProcessor(
         return result
     }
 
-    private fun writeInstrumentalSegment(
+    private fun writeStemSegment(
         target: File,
         separatedChannels: Array<FloatArray>,
         inputStartFrame: Long,
@@ -496,9 +671,33 @@ class ChunkedSeparationProcessor(
         private const val STEREO_PCM16_BYTES_PER_FRAME = 4L
         private const val STEREO_FLOAT_BYTES_PER_FRAME = 8L
         private const val ALLOWED_EDGE_ROUNDING = 2L
+        internal const val KARAOKE_GUIDE_VOCAL_GAIN = 0.15f
 
         internal fun scaleFrame(frames: Long, sourceRate: Int, targetRate: Int): Long =
             ((frames * targetRate.toLong() + sourceRate / 2L) / sourceRate).coerceAtLeast(0L)
+
+        internal fun mixKaraokeGuideSample(musicSample: Float, vocalSample: Float): Float {
+            val safeMusic = if (musicSample.isFinite()) musicSample else 0f
+            val safeVocal = if (vocalSample.isFinite()) vocalSample else 0f
+            return (safeMusic + KARAOKE_GUIDE_VOCAL_GAIN * safeVocal).coerceIn(-1f, 1f)
+        }
+
+        internal fun mixKaraokeGuideChannels(
+            musicChannels: Array<FloatArray>,
+            vocalsChannels: Array<FloatArray>,
+        ): Array<FloatArray> {
+            require(musicChannels.isNotEmpty() && vocalsChannels.isNotEmpty()) {
+                "Both music and vocal stems are required for karaoke guide mix"
+            }
+            val frameCount = minOf(musicChannels[0].size, vocalsChannels[0].size)
+            return Array(musicChannels.size) { channel ->
+                val music = musicChannels[channel]
+                val vocals = vocalsChannels[min(channel, vocalsChannels.lastIndex)]
+                FloatArray(frameCount) { frame ->
+                    mixKaraokeGuideSample(music[frame], vocals[frame])
+                }
+            }
+        }
 
         private fun Float.finiteSample(): Float = if (isFinite()) coerceIn(-1f, 1f) else 0f
     }
@@ -547,6 +746,7 @@ internal object WavStitcher {
         host: ProcessorHost,
         completedChunks: Int,
         totalChunks: Int,
+        phase: String = "Writing instrumental WAV",
     ) {
         require(segments.isNotEmpty() && sampleRate > 0)
         check(segments.all { it.isFile && it.length() > 0L && it.length() % STEREO_FLOAT_BYTES == 0L }) {
@@ -623,7 +823,7 @@ internal object WavStitcher {
                         }
                     }
                     host.update(
-                        phase = "Writing instrumental WAV",
+                        phase = phase,
                         progress = 0.91f + 0.06f * (index + 1f) / segments.size,
                         message = "Joined audio chunk ${index + 1} of ${segments.size}",
                         completedChunks = completedChunks,

@@ -295,8 +295,8 @@ android {
         // API 29 is the current supported floor: scoped MediaStore output and Android thermal
         // status are used directly. Lower Android versions are not claimed as verified.
         minSdk = 29
-        versionCode = 17
-        versionName = "0.1.16"
+        versionCode = 18
+        versionName = "0.1.17"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -318,7 +318,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

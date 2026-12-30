@@ -18,7 +18,7 @@ SUITE_ABOUT = ROOT / 'shared/src/main/java/com/universalrp/updates/SuiteAbout.kt
 
 # Modules that have adopted the unified About standard (shared section or SuiteAbout).
 # Add a module here in the same change that migrates it; never remove one to pass.
-ADOPTED_ABOUT_MODULES = {'oorarivippu', 'equalizer', 'expensetracker', 'launcher', 'podcast', 'weeklymoney', 'dailycollection'}
+ADOPTED_ABOUT_MODULES = {'oorarivippu', 'equalizer', 'expensetracker', 'launcher', 'podcast', 'weeklymoney', 'dailycollection', 'vocalremover'}
 
 RULE_TITLE = 'NON-IGNORABLE RELEASE RULE: Unified RP Ideas About Page'
 

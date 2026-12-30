@@ -41,11 +41,71 @@ data class SeparationJob(
     val mp3OutputUri: String = "",
     val privateOutputPath: String = "",
     val updatedAtMs: Long = System.currentTimeMillis(),
+    val outputStemMode: OutputStemMode = OutputStemMode.MUSIC_ONLY,
+    val vocalsOutputUri: String = "",
+    val pendingVocalsWavUri: String = "",
+    val vocalsMp3OutputUri: String = "",
+    val pendingVocalsMp3Uri: String = "",
 )
 
 enum class JobStatus { QUEUED, RUNNING, PAUSING, PAUSED, COMPLETED, FAILED, CANCELED }
 enum class SeparationPass { FIRST, EXTRA_VOCAL_REDUCTION }
 enum class JobOperation { SEPARATION, MP3_EXPORT }
+
+enum class OutputStemMode {
+    MUSIC_ONLY,
+    VOCALS_ONLY,
+    BOTH_STEMS,
+    KARAOKE_GUIDE,
+    ;
+
+    val title: String
+        get() = when (this) {
+            MUSIC_ONLY -> "Music only"
+            VOCALS_ONLY -> "Vocals only"
+            BOTH_STEMS -> "Both stems"
+            KARAOKE_GUIDE -> "Karaoke guide"
+        }
+
+    companion object {
+        fun fromStorage(raw: String?): OutputStemMode =
+            entries.firstOrNull { it.name == raw } ?: MUSIC_ONLY
+    }
+}
+
+internal enum class ExportStem {
+    INSTRUMENTAL,
+    INSTRUMENTAL_EXTRA,
+    VOCALS,
+    KARAOKE_GUIDE,
+}
+
+internal object SeparationExportNaming {
+    fun safeOutputBaseName(sourceName: String): String =
+        sourceName.substringBeforeLast('.', sourceName).take(72)
+            .replace(Regex("[^A-Za-z0-9 _().-]"), "_")
+            .trim().ifBlank { "Song" }
+
+    fun suffixFor(stem: ExportStem): String = when (stem) {
+        ExportStem.INSTRUMENTAL -> "_instrumental"
+        ExportStem.INSTRUMENTAL_EXTRA -> "_instrumental_extra"
+        ExportStem.VOCALS -> "_vocals"
+        ExportStem.KARAOKE_GUIDE -> "_karaoke_guide"
+    }
+
+    fun wavDisplayName(sourceName: String, stem: ExportStem): String =
+        "${safeOutputBaseName(sourceName)}${suffixFor(stem)}.wav"
+
+    fun mp3DisplayName(sourceName: String, stem: ExportStem): String =
+        "${safeOutputBaseName(sourceName)}${suffixFor(stem)}.mp3"
+
+    fun primaryExportStem(mode: OutputStemMode, extraPass: Boolean): ExportStem = when {
+        extraPass -> ExportStem.INSTRUMENTAL_EXTRA
+        mode == OutputStemMode.VOCALS_ONLY -> ExportStem.VOCALS
+        mode == OutputStemMode.KARAOKE_GUIDE -> ExportStem.KARAOKE_GUIDE
+        else -> ExportStem.INSTRUMENTAL
+    }
+}
 
 object SeparationJobStore {
     private val lock = Any()
@@ -96,6 +156,11 @@ object SeparationJobStore {
             put("mp3OutputUri", value.mp3OutputUri)
             put("privateOutputPath", value.privateOutputPath)
             put("updatedAtMs", value.updatedAtMs)
+            put("outputStemMode", value.outputStemMode.name)
+            put("vocalsOutputUri", value.vocalsOutputUri)
+            put("pendingVocalsWavUri", value.pendingVocalsWavUri)
+            put("vocalsMp3OutputUri", value.vocalsMp3OutputUri)
+            put("pendingVocalsMp3Uri", value.pendingVocalsMp3Uri)
         }.toString().toByteArray(Charsets.UTF_8)
 
         var stream: FileOutputStream? = null
@@ -157,6 +222,11 @@ object SeparationJobStore {
             mp3OutputUri = json.optString("mp3OutputUri"),
             privateOutputPath = json.optString("privateOutputPath"),
             updatedAtMs = json.optLong("updatedAtMs", System.currentTimeMillis()),
+            outputStemMode = OutputStemMode.fromStorage(json.optString("outputStemMode")),
+            vocalsOutputUri = json.optString("vocalsOutputUri"),
+            pendingVocalsWavUri = json.optString("pendingVocalsWavUri"),
+            vocalsMp3OutputUri = json.optString("vocalsMp3OutputUri"),
+            pendingVocalsMp3Uri = json.optString("pendingVocalsMp3Uri"),
         )
     }.getOrNull()
 

@@ -50,7 +50,10 @@ class ModelRepository(context: Context) {
                 connection.instanceFollowRedirects = true
                 connection.connectTimeout = 20_000
                 connection.readTimeout = 45_000
-                connection.setRequestProperty("User-Agent", "VocalRemoverStudio/0.1")
+                connection.setRequestProperty(
+                    "User-Agent",
+                    "VocalRemoverStudio/${com.universalrp.vocalremover.BuildConfig.VERSION_NAME}",
+                )
                 connection.setRequestProperty("Accept", "application/octet-stream")
                 try {
                     connection.connect()

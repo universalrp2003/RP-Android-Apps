@@ -73,6 +73,7 @@ class SeparationService : Service() {
     private val lowMemoryAutoResumeGate = LowMemoryAutoResumeGate()
     private var partialWakeLock: PowerManager.WakeLock? = null
     private var foregroundStarted = false
+    @Volatile private var foregroundTimeoutReached = false
     @Volatile private var pauseMessage: String = "Paused by you. Resume when ready."
     @Volatile private var requestedPauseReason: PauseReason? = null
     @Volatile private var lastProgressWriteMs: Long = 0L
@@ -93,15 +94,36 @@ class SeparationService : Service() {
         return try {
             when (intent?.action) {
                 ACTION_PAUSE -> requestUserPause()
-                ACTION_RESUME -> resumeJob()
+                ACTION_RESUME -> {
+                    foregroundTimeoutReached = false
+                    resumeJob()
+                }
                 ACTION_CANCEL -> cancelJob()
-                ACTION_RETRY -> retryJob()
+                ACTION_RETRY -> {
+                    foregroundTimeoutReached = false
+                    retryJob()
+                }
                 ACTION_DISCARD -> discardJob()
-                ACTION_EXTRA_VOCAL_REDUCTION -> startExtraVocalReduction()
-                ACTION_EXPORT_MP3 -> startMp3Export()
-                ACTION_QUEUE -> restoreOrStart()
-                ACTION_START, null -> restoreOrStart()
-                else -> restoreOrStart()
+                ACTION_EXTRA_VOCAL_REDUCTION -> {
+                    foregroundTimeoutReached = false
+                    startExtraVocalReduction()
+                }
+                ACTION_EXPORT_MP3 -> {
+                    foregroundTimeoutReached = false
+                    startMp3Export()
+                }
+                ACTION_QUEUE -> {
+                    foregroundTimeoutReached = false
+                    restoreOrStart()
+                }
+                ACTION_START, null -> {
+                    foregroundTimeoutReached = false
+                    restoreOrStart()
+                }
+                else -> {
+                    foregroundTimeoutReached = false
+                    restoreOrStart()
+                }
             }
             START_STICKY
         } catch (failure: Exception) {
@@ -134,20 +156,21 @@ class SeparationService : Service() {
 
     /** Android 14 data-sync foreground-service time limit callback. */
     override fun onTimeout(startId: Int) {
-        pauseForForegroundTimeLimit()
+        pauseForForegroundTimeLimit(startId)
     }
 
     /** Android 15+ media-processing foreground-service time limit callback. */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        pauseForForegroundTimeLimit()
+        pauseForForegroundTimeLimit(startId)
     }
 
-    private fun pauseForForegroundTimeLimit() {
+    private fun pauseForForegroundTimeLimit(startId: Int) {
+        foregroundTimeoutReached = true
         val current = SeparationJobStore.current(this)
         if (current == null || current.status in TERMINAL_STATES) {
             setCpuWakeLock(false)
             stopForegroundNow()
-            stopSelf()
+            stopSelf(startId)
             return
         }
 
@@ -156,7 +179,8 @@ class SeparationService : Service() {
         pauseRequested.value = true
         runCatching {
             SeparationJobStore.update(this) { job ->
-                job?.copy(status = JobStatus.PAUSED, message = pauseMessage, pauseReason = PauseReason.SERVICE_LIMIT)
+                if (job == null || job.status in TERMINAL_STATES) job
+                else job.copy(status = JobStatus.PAUSED, message = pauseMessage, pauseReason = PauseReason.SERVICE_LIMIT)
             }
         }
         setCpuWakeLock(false)
@@ -168,13 +192,13 @@ class SeparationService : Service() {
             message = pauseMessage,
             pauseReason = PauseReason.SERVICE_LIMIT,
         )
-        syncQueueItemWithJob(paused)
+        runCatching { syncQueueItemWithJob(paused) }
         if (foregroundStarted) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
             foregroundStarted = false
         }
         postNotification(paused)
-        stopSelf()
+        stopSelf(startId)
     }
 
     override fun onDestroy() {
@@ -264,10 +288,17 @@ class SeparationService : Service() {
             status = JobStatus.QUEUED,
             phase = "Waiting to start",
             message = "Starting the next song in the queue. The selected original will remain unchanged.",
+            outputStemMode = item.outputStemMode,
         )
         SeparationJobStore.save(this, job)
         ProcessingQueueStore.update(this, item.id) { current ->
-            current.copy(status = AudioQueueStatus.PROCESSING, message = "Processing on this device", outputUri = "")
+            current.copy(
+                status = AudioQueueStatus.PROCESSING,
+                message = "Processing on this device",
+                outputUri = "",
+                vocalsOutputUri = "",
+                vocalsMp3OutputUri = "",
+            )
         }
         return job
     }
@@ -289,6 +320,9 @@ class SeparationService : Service() {
                 mp3SourceUri = job.mp3SourceUri.ifBlank { item.mp3SourceUri },
                 mp3OutputUri = job.mp3OutputUri.ifBlank { item.mp3OutputUri },
                 separationPass = job.separationPass,
+                outputStemMode = job.outputStemMode,
+                vocalsOutputUri = job.vocalsOutputUri.ifBlank { item.vocalsOutputUri },
+                vocalsMp3OutputUri = job.vocalsMp3OutputUri.ifBlank { item.vocalsMp3OutputUri },
             )
         }
         if (status == AudioQueueStatus.COMPLETED || status == AudioQueueStatus.CANCELED) {
@@ -362,7 +396,8 @@ class SeparationService : Service() {
         val current = SeparationJobStore.current(this) ?: return stopSelf()
         if (current.status != JobStatus.COMPLETED ||
             current.separationPass != SeparationPass.FIRST ||
-            current.outputUri.isBlank()
+            current.outputUri.isBlank() ||
+            current.outputStemMode !in setOf(OutputStemMode.MUSIC_ONLY, OutputStemMode.BOTH_STEMS)
         ) {
             if (worker?.isActive != true) stopSelf()
             return
@@ -423,7 +458,9 @@ class SeparationService : Service() {
             return
         }
         val sourceWav = current.outputUri
-        if (current.mp3SourceUri == sourceWav && current.mp3OutputUri.isNotBlank()) {
+        val needsPrimaryMp3 = current.mp3SourceUri != sourceWav || current.mp3OutputUri.isBlank()
+        val needsVocalsMp3 = current.vocalsOutputUri.isNotBlank() && current.vocalsMp3OutputUri.isBlank()
+        if (!needsPrimaryMp3 && !needsVocalsMp3) {
             stopSelf()
             return
         }
@@ -433,6 +470,8 @@ class SeparationService : Service() {
             mp3SourceUri = sourceWav,
             mp3OutputUri = if (canReusePending) current.mp3OutputUri else "",
             pendingMp3Uri = if (canReusePending) current.pendingMp3Uri else "",
+            vocalsMp3OutputUri = if (canReusePending) current.vocalsMp3OutputUri else current.vocalsMp3OutputUri,
+            pendingVocalsMp3Uri = if (canReusePending) current.pendingVocalsMp3Uri else "",
             status = JobStatus.QUEUED,
             phase = "Starting high-quality MP3 export",
             progress = 0f,
@@ -513,7 +552,9 @@ class SeparationService : Service() {
         if (job != null) {
             removePrivateWork(job)
             removePendingOutput(job.pendingWavUri)
+            removePendingOutput(job.pendingVocalsWavUri)
             removePendingOutput(job.pendingMp3Uri)
+            removePendingOutput(job.pendingVocalsMp3Uri)
         }
         SeparationJobStore.save(this, null)
         stopForegroundNow()
@@ -576,7 +617,10 @@ class SeparationService : Service() {
             } finally {
                 setCpuWakeLock(false)
                 val finalJob = SeparationJobStore.current(this@SeparationService)
-                if (finalJob == null || finalJob.status !in ACTIVE_STATES) {
+                if (foregroundTimeoutReached) {
+                    if (finalJob != null) postNotification(finalJob)
+                    stopSelfResult(workerStartId)
+                } else if (finalJob == null || finalJob.status !in ACTIVE_STATES) {
                     if (finalJob != null) updateNotification(finalJob)
                     stopForegroundNow()
                     stopSelfResult(workerStartId)
@@ -648,7 +692,7 @@ class SeparationService : Service() {
             )
         }
         updateJobProgress(
-            if (isExtraPass) "Preparing second-pass audio" else "Preparing MP3 decoder",
+            if (isExtraPass) "Preparing second-pass audio" else "Preparing audio decoder",
             0.12f,
             if (isExtraPass) "Reading the saved first-pass WAV locally; no audio is uploaded." else
                 "The downloaded model stays on this device and is checksum-verified.",
@@ -678,12 +722,12 @@ class SeparationService : Service() {
                 )
             } else {
                 Mp3Decoder().decodeToFloatFile(
-                    source = source ?: throw IllegalStateException("The selected MP3 could not be opened"),
+                    source = source ?: throw IllegalStateException("The selected audio or MP4 video could not be opened"),
                     destination = pcmFile,
                     checkpoint = { awaitCheckpoint() },
                     onProgress = { value ->
                         updateJobProgress(
-                            phase = "Decoding MP3",
+                            phase = "Decoding audio",
                             progress = 0.12f + 0.12f * value,
                             message = "Decoding locally · ${percent(value)}%",
                         )
@@ -708,7 +752,7 @@ class SeparationService : Service() {
         val processor = ChunkedSeparationProcessor(monitor::read)
         val baseModelKey = ModelRepository.MODEL_SHA256.take(16)
         val modelCacheKey = if (isExtraPass) "$baseModelKey-extra" else baseModelKey
-        val privateWav = processor.process(
+        val outputs = processor.processDualStem(
             job = job,
             workDir = workDir,
             inputPcmFile = pcmFile,
@@ -719,15 +763,25 @@ class SeparationService : Service() {
         )
         if (!awaitCheckpoint()) throw CancellationException("Canceled")
 
-        val outputName = outputDisplayName(job.sourceName, isExtraPass)
-        updateJobProgress(
-            if (isExtraPass) "Saving extra-reduction WAV" else "Saving WAV",
-            0.97f,
-            if (isExtraPass) "Saving the optional second-pass WAV separately. The first-pass WAV stays intact." else
-                "Saving the instrumental as a stereo PCM WAV in Music/Vocal Remover Studio.",
-        )
+        val effectiveMode = if (isExtraPass) OutputStemMode.MUSIC_ONLY else job.outputStemMode
+        val primaryStem = SeparationExportNaming.primaryExportStem(effectiveMode, isExtraPass)
+        val outputName = SeparationExportNaming.wavDisplayName(job.sourceName, primaryStem)
+        val savingPhase = when {
+            isExtraPass -> "Saving extra-reduction WAV"
+            effectiveMode == OutputStemMode.VOCALS_ONLY -> "Saving vocals WAV"
+            effectiveMode == OutputStemMode.KARAOKE_GUIDE -> "Saving karaoke-guide WAV"
+            else -> "Saving WAV"
+        }
+        val savingMessage = when {
+            isExtraPass -> "Saving the optional second-pass WAV separately. The first-pass WAV stays intact."
+            effectiveMode == OutputStemMode.VOCALS_ONLY -> "Saving isolated vocals as a stereo PCM WAV in Music/Vocal Remover Studio."
+            effectiveMode == OutputStemMode.KARAOKE_GUIDE -> "Saving the karaoke guide mix as a stereo PCM WAV in Music/Vocal Remover Studio."
+            else -> "Saving the instrumental as a stereo PCM WAV in Music/Vocal Remover Studio."
+        }
+        updateJobProgress(savingPhase, 0.97f, savingMessage)
+        val hasSecondWav = outputs.vocalsWav != null
         val outputUri = PublicWavExporter(this).export(
-            source = privateWav,
+            source = outputs.primaryWav,
             displayName = outputName,
             existingUri = (SeparationJobStore.current(this) ?: job).pendingWavUri,
             host = host,
@@ -736,25 +790,62 @@ class SeparationService : Service() {
             },
             onProgress = { value ->
                 updateJobProgress(
-                    phase = if (isExtraPass) "Saving extra-reduction WAV" else "Saving WAV",
-                    progress = 0.97f + 0.025f * value,
+                    phase = savingPhase,
+                    progress = 0.97f + (if (hasSecondWav) 0.015f else 0.025f) * value,
                     message = "Copying WAV to Music · ${percent(value)}%",
                 )
             },
         )
+
+        var vocalsUri = job.vocalsOutputUri
+        if (outputs.vocalsWav != null) {
+            val vocalsName = SeparationExportNaming.wavDisplayName(job.sourceName, ExportStem.VOCALS)
+            updateJobProgress(
+                "Saving vocals WAV",
+                0.985f,
+                "Saving isolated vocals as a stereo PCM WAV in Music/Vocal Remover Studio.",
+            )
+            vocalsUri = PublicWavExporter(this).export(
+                source = outputs.vocalsWav,
+                displayName = vocalsName,
+                existingUri = (SeparationJobStore.current(this) ?: job).pendingVocalsWavUri,
+                host = host,
+                onUriReady = { uri ->
+                    SeparationJobStore.update(this) { current -> current?.copy(pendingVocalsWavUri = uri) }
+                },
+                onProgress = { value ->
+                    updateJobProgress(
+                        phase = "Saving vocals WAV",
+                        progress = 0.985f + 0.012f * value,
+                        message = "Copying vocals WAV to Music · ${percent(value)}%",
+                    )
+                },
+            )
+        }
+
+        val readyPhase = when {
+            isExtraPass -> "Extra vocal reduction ready"
+            effectiveMode == OutputStemMode.VOCALS_ONLY -> "Vocals ready"
+            effectiveMode == OutputStemMode.KARAOKE_GUIDE -> "Karaoke guide ready"
+            effectiveMode == OutputStemMode.BOTH_STEMS -> "Music & vocals ready"
+            else -> "Instrumental ready"
+        }
+        val readyMessage = when {
+            isExtraPass -> "Saved the optional extra-reduction WAV. The first-pass WAV and source song were left unchanged."
+            effectiveMode == OutputStemMode.BOTH_STEMS -> "Saved both instrumental and vocals WAVs in Music/Vocal Remover Studio. The source song was left unchanged."
+            else -> "Saved to Music/Vocal Remover Studio. The source song was left unchanged."
+        }
         SeparationJobStore.update(this) { current ->
             current?.copy(
                 status = JobStatus.COMPLETED,
-                phase = if (isExtraPass) "Extra vocal reduction ready" else "Instrumental ready",
+                phase = readyPhase,
                 progress = 1f,
-                message = if (isExtraPass) {
-                    "Saved the optional extra-reduction WAV. The first-pass WAV and source song were left unchanged."
-                } else {
-                    "Saved to Music/Vocal Remover Studio. The source song was left unchanged."
-                },
+                message = readyMessage,
                 operation = JobOperation.SEPARATION,
                 outputUri = outputUri,
                 pendingWavUri = "",
+                vocalsOutputUri = vocalsUri,
+                pendingVocalsWavUri = "",
                 firstPassOutputUri = if (isExtraPass) {
                     current.firstPassOutputUri.ifBlank { current.extraPassInputUri }
                 } else {
@@ -773,9 +864,9 @@ class SeparationService : Service() {
     }
 
     private suspend fun runMp3Export(initial: SeparationJob, host: ProcessorHost) {
-        val job = SeparationJobStore.current(this) ?: initial
+        var job = SeparationJobStore.current(this) ?: initial
         val wavUri = job.mp3SourceUri.ifBlank { job.outputUri }
-        check(wavUri.isNotBlank()) { "The completed instrumental WAV could not be found" }
+        check(wavUri.isNotBlank()) { "The completed WAV output could not be found" }
         SeparationJobStore.update(this) { current ->
             current?.copy(
                 status = JobStatus.RUNNING,
@@ -787,27 +878,63 @@ class SeparationService : Service() {
             )
         }
         updateNotification(SeparationJobStore.current(this))
-        awaitMp3StorageHeadroom(wavUri, host)
+
+        val needsPrimaryMp3 = job.mp3SourceUri != wavUri || job.mp3OutputUri.isBlank()
+        val needsVocalsMp3 = job.vocalsOutputUri.isNotBlank() && job.vocalsMp3OutputUri.isBlank()
+        if (needsPrimaryMp3) awaitMp3StorageHeadroom(wavUri, host)
+        if (needsVocalsMp3) awaitMp3StorageHeadroom(job.vocalsOutputUri, host)
         if (!awaitCheckpoint()) throw CancellationException("Canceled before MP3 export")
 
-        val outputName = mp3DisplayName(job.sourceName, job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION)
-        updateJobProgress("Converting WAV to MP3", 0.03f, "LAME high-quality 320 kb/s CBR encoding · WAV stays untouched.")
-        val outputUri = PublicMp3Exporter(this).export(
-            sourceWavUri = wavUri,
-            displayName = outputName,
-            existingPendingUri = (SeparationJobStore.current(this) ?: job).pendingMp3Uri,
-            host = host,
-            onUriReady = { uri ->
-                SeparationJobStore.update(this) { current -> current?.copy(pendingMp3Uri = uri) }
-            },
-            onProgress = { value ->
-                updateJobProgress(
-                    phase = "Converting WAV to MP3",
-                    progress = 0.03f + 0.94f * value,
-                    message = "Encoding high-quality MP3 · ${percent(value)}%",
-                )
-            },
-        )
+        val isExtraPass = job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION
+        val primaryStem = SeparationExportNaming.primaryExportStem(job.outputStemMode, isExtraPass)
+        var primaryMp3Uri = job.mp3OutputUri
+        if (needsPrimaryMp3) {
+            val outputName = SeparationExportNaming.mp3DisplayName(job.sourceName, primaryStem)
+            updateJobProgress("Converting WAV to MP3", 0.03f, "LAME high-quality 320 kb/s CBR encoding · WAV stays untouched.")
+            primaryMp3Uri = PublicMp3Exporter(this).export(
+                sourceWavUri = wavUri,
+                displayName = outputName,
+                existingPendingUri = (SeparationJobStore.current(this) ?: job).pendingMp3Uri,
+                host = host,
+                onUriReady = { uri ->
+                    SeparationJobStore.update(this) { current -> current?.copy(pendingMp3Uri = uri) }
+                },
+                onProgress = { value ->
+                    val span = if (needsVocalsMp3) 0.47f else 0.94f
+                    updateJobProgress(
+                        phase = "Converting WAV to MP3",
+                        progress = 0.03f + span * value,
+                        message = "Encoding high-quality MP3 · ${percent(value)}%",
+                    )
+                },
+            )
+        }
+
+        job = SeparationJobStore.current(this) ?: job
+        var vocalsMp3Uri = job.vocalsMp3OutputUri
+        if (needsVocalsMp3) {
+            val vocalsMp3Name = SeparationExportNaming.mp3DisplayName(job.sourceName, ExportStem.VOCALS)
+            val baseProgress = if (needsPrimaryMp3) 0.50f else 0.03f
+            val span = if (needsPrimaryMp3) 0.47f else 0.94f
+            updateJobProgress("Converting vocals WAV to MP3", baseProgress, "LAME high-quality 320 kb/s CBR encoding · WAV stays untouched.")
+            vocalsMp3Uri = PublicMp3Exporter(this).export(
+                sourceWavUri = job.vocalsOutputUri,
+                displayName = vocalsMp3Name,
+                existingPendingUri = (SeparationJobStore.current(this) ?: job).pendingVocalsMp3Uri,
+                host = host,
+                onUriReady = { uri ->
+                    SeparationJobStore.update(this) { current -> current?.copy(pendingVocalsMp3Uri = uri) }
+                },
+                onProgress = { value ->
+                    updateJobProgress(
+                        phase = "Converting vocals WAV to MP3",
+                        progress = baseProgress + span * value,
+                        message = "Encoding vocals MP3 · ${percent(value)}%",
+                    )
+                },
+            )
+        }
+
         SeparationJobStore.update(this) { current ->
             current?.copy(
                 status = JobStatus.COMPLETED,
@@ -816,8 +943,10 @@ class SeparationService : Service() {
                 progress = 1f,
                 message = "Saved a separate 320 kb/s MP3 in Music/Vocal Remover Studio. MP3 is lossy; the WAV and source remain unchanged.",
                 outputUri = current.outputUri,
-                mp3OutputUri = outputUri,
+                mp3OutputUri = primaryMp3Uri,
                 pendingMp3Uri = "",
+                vocalsMp3OutputUri = vocalsMp3Uri,
+                pendingVocalsMp3Uri = "",
                 pauseReason = null,
             )
         }
@@ -895,15 +1024,17 @@ class SeparationService : Service() {
         workDir: File,
         host: ProcessorHost,
     ): File {
-        val destination = File(workDir, "source.mp3")
+        val ext = job.sourceName.substringAfterLast('.', "").lowercase()
+            .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "audio"
+        val destination = File(workDir, "source.$ext")
         PrivateSourceCopyRecovery.findExisting(job.sourceFilePath, workDir)?.let { return it }
 
         val uri = runCatching { Uri.parse(job.sourceUri) }.getOrElse {
             throw IllegalStateException("The selected song cannot be opened")
         }
         val input = contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("Android could not read the selected MP3")
-        val part = File(workDir, "source.mp3.part").apply { delete() }
+            ?: throw IllegalStateException("Android could not read the selected file")
+        val part = File(workDir, "source.$ext.part").apply { delete() }
         updateJobProgress("Copying song to app storage", 0.005f, "Copying a private working copy; the selected original is not modified.")
         var expectedBytes = runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -954,7 +1085,7 @@ class SeparationService : Service() {
                     }
                 }
             }
-            check(part.length() > 0L) { "The selected MP3 is empty" }
+            check(part.length() > 0L) { "The selected audio or MP4 video file is empty" }
             destination.delete()
             check(part.renameTo(destination)) { "Could not save the private song copy" }
             SeparationJobStore.update(this) { current -> current?.copy(sourceFilePath = destination.absolutePath) }
@@ -1159,6 +1290,9 @@ class SeparationService : Service() {
         val now = System.currentTimeMillis()
         val current = SeparationJobStore.current(this) ?: return
         if (current.status == JobStatus.PAUSED) return
+        if (completedChunks != null && !pauseRequested.value && !cancelRequested.value) {
+            setCpuWakeLock(true)
+        }
         val requestedProgress = progress.coerceIn(0f, 1f)
         val monotonicProgress = maxOf(current.progress.coerceIn(0f, 1f), requestedProgress)
         val completionChanged = completedChunks != null && completedChunks != current.completedChunks
@@ -1190,7 +1324,9 @@ class SeparationService : Service() {
         setCpuWakeLock(false)
         removePrivateWork(job)
         removePendingOutput(job.pendingWavUri)
+        removePendingOutput(job.pendingVocalsWavUri)
         removePendingOutput(job.pendingMp3Uri)
+        removePendingOutput(job.pendingVocalsMp3Uri)
 
         val fallbackWav = if (job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION) {
             job.firstPassOutputUri.ifBlank { job.extraPassInputUri }
@@ -1207,6 +1343,7 @@ class SeparationService : Service() {
                     progress = 1f,
                     message = "MP3 export canceled. The saved WAV and selected original were left unchanged.",
                     pendingMp3Uri = "",
+                    pendingVocalsMp3Uri = "",
                     pauseReason = null,
                     sourceFilePath = "",
                     pcmFilePath = "",
@@ -1223,6 +1360,7 @@ class SeparationService : Service() {
                     firstPassOutputUri = fallbackWav,
                     extraPassInputUri = "",
                     pendingWavUri = "",
+                    pendingVocalsWavUri = "",
                     pauseReason = null,
                     sourceFilePath = "",
                     pcmFilePath = "",
@@ -1243,7 +1381,9 @@ class SeparationService : Service() {
                     privateOutputPath = "",
                     outputUri = "",
                     pendingWavUri = "",
+                    pendingVocalsWavUri = "",
                     pendingMp3Uri = "",
+                    pendingVocalsMp3Uri = "",
                     pauseReason = null,
                 )
             }
@@ -1280,6 +1420,7 @@ class SeparationService : Service() {
     }
 
     private fun ensureForeground(job: SeparationJob) {
+        if (foregroundTimeoutReached) return
         val notification = buildNotification(job)
         if (Build.VERSION.SDK_INT >= 35) {
             // AndroidX Core 1.15 masks foreground types it doesn't know to type NONE.
@@ -1304,7 +1445,7 @@ class SeparationService : Service() {
 
     private fun updateNotification(job: SeparationJob?) {
         if (job == null) return
-        if (!foregroundStarted && job.status !in TERMINAL_STATES) {
+        if (!foregroundTimeoutReached && !foregroundStarted && job.status !in TERMINAL_STATES) {
             ensureForeground(job)
             return
         }
@@ -1374,6 +1515,9 @@ class SeparationService : Service() {
             JobStatus.COMPLETED -> when {
                 job.mp3OutputUri.isNotBlank() && job.mp3SourceUri == job.outputUri -> "WAV and 320 kb/s MP3 saved; original unchanged"
                 job.separationPass == SeparationPass.EXTRA_VOCAL_REDUCTION -> "Extra-reduction WAV saved; first WAV retained"
+                job.outputStemMode == OutputStemMode.VOCALS_ONLY -> "Vocals WAV saved; original unchanged"
+                job.outputStemMode == OutputStemMode.KARAOKE_GUIDE -> "Karaoke guide WAV saved; original unchanged"
+                job.outputStemMode == OutputStemMode.BOTH_STEMS -> "Music and vocals WAVs saved; original unchanged"
                 else -> "Instrumental WAV saved; original unchanged"
             }
             JobStatus.CANCELED -> "Canceled; original unchanged"
@@ -1410,22 +1554,6 @@ class SeparationService : Service() {
             foregroundStarted = false
         }
     }
-
-    private fun outputDisplayName(sourceName: String, extraPass: Boolean): String {
-        val base = safeOutputBaseName(sourceName)
-        return if (extraPass) "$base - Extra vocal reduction.wav" else "$base - Instrumental.wav"
-    }
-
-    private fun mp3DisplayName(sourceName: String, extraPass: Boolean): String {
-        val base = safeOutputBaseName(sourceName)
-        val stem = if (extraPass) "Extra vocal reduction" else "Instrumental"
-        return "$base - $stem 320kbps.mp3"
-    }
-
-    private fun safeOutputBaseName(sourceName: String): String =
-        sourceName.substringBeforeLast('.', sourceName).take(72)
-            .replace(Regex("[^A-Za-z0-9 _().-]"), "_")
-            .trim().ifBlank { "Song" }
 
     private fun percent(value: Float): Int = (value.coerceIn(0f, 1f) * 100).roundToInt()
 
