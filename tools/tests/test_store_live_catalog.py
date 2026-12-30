@@ -461,6 +461,12 @@ class GalleryCatalogTest(unittest.TestCase):
         # Honest-catalog correction: live feeds mark Vocal Remover not-offline-only
         # (one-time AI model download over INTERNET); shipped fallback keeps its flag.
         vocal = next(a for a in expected if a["id"] == "vocalremover")
+        self.assertEqual(vocal["version"], "0.1.16")  # shipped Store fallback remains immutable
+        vocal.update(version="0.1.17", size=22773778, sha256="025975e7938cd139ea8c803b2ae2568d7b85495049b90bb7d1555b70fe1959bb",
+                     url=vocal["url"].replace("0.1.16", "0.1.17"),
+                     releaseUrl=vocal["releaseUrl"].replace("v0.1.16", "v0.1.17"),
+                     whatsNewEn="Vocals-only, Both stems, and Karaoke guide modes, multi-format audio & MP4 video input, seek/speed/pitch player controls, and Android 15/16 service timeout fix.",
+                     whatsNewTa="குரல் மட்டும், இரண்டும் மற்றும் கரோக்கி வழிகாட்டி வகைகள், பல ஒலி மற்றும் MP4 உள்ளீடு, தேடல்/வேகம்/சுருதி கட்டுப்பாடுகள் மற்றும் Android 15/16 சேவை பாதுகாப்பு.")
         vocal["offlineOnly"] = False
         notes = next(a for a in expected if a["id"] == "voicenotes")
         self.assertEqual(notes["version"], "1.3.4")  # shipped Store fallback remains immutable

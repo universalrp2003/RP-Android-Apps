@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [RP Vocal Remover Studio 0.1.17](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.17) · 2026-12-30
 - [Voice Notes 1.3.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.5) · 2026-12-30
 - [DailyVault 0.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6) · 2026-12-30
-- [Animal Sounds 0.26](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.26) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -173,8 +173,8 @@ Adjust the equalizer for music playback.<br>இசையின் ஒலிய�
 
 Separate vocals from instrumental music.<br>பாடலில் குரலையும் இசையையும் பிரிக்கலாம்.
 
-**[Download APK · 0.1.16](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-vocal-remover-studio-v0.1.16/RP-Vocal-Remover-Studio-v0.1.16.apk)** · 65.2 MB · Android 10+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-rp-vocal-remover-studio) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16) · [Source](vocalremover/)
+**[Download APK · 0.1.17](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-vocal-remover-studio-v0.1.17/RP-Vocal-Remover-Studio-v0.1.17.apk)** · 22.8 MB · Android 10+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-rp-vocal-remover-studio) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.17) · [Source](vocalremover/)
 
 ### Animal Sounds (விலங்கு ஒலிகள்)
 
