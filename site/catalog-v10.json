@@ -127,15 +127,15 @@
       "name": "Vasanthi AI",
       "tamilName": "என்னைச் சுற்றி",
       "packageName": "com.universalrp.vasanthi",
-      "version": "1.1.6",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/vasanthi-ai-v1.1.6/Vasanthi-AI-v1.1.6.apk",
-      "size": 45794346,
-      "sha256": "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6",
+      "version": "1.1.7",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/vasanthi-ai-v1.1.7/Vasanthi-AI-v1.1.7.apk",
+      "size": 38508151,
+      "sha256": "f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7",
       "category": "daily",
       "offlineOnly": false,
-      "whatsNewEn": "Sound recognition: more names, clearer at a glance",
-      "whatsNewTa": "ஒலி அடையாளம்: மேலும் பெயர்கள், பார்த்தவுடன் தெளிவாகத் தெரியும்."
+      "whatsNewEn": "Fixes: switches apply at once, speech recovers on its own",
+      "whatsNewTa": "சரிசெய்தல்கள்: மாறுகோடுகள் உடனே செயல்படும், பேச்சு தானாக மீளும்"
     },
     {
       "id": "launcher",

@@ -955,3 +955,7 @@ SMS Guard 1.1.27 / code 33 was published from the exact candidate artifact witho
 ### RP Voice Engine 0.9 (20 December 2026)
 
 `RP-Voice-Engine-v0.9.apk` · 34,379,314 bytes · SHA-256 `d43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d` · exact candidate promoted without rebuild in run 50593896240. Owner reports the SPICOR-free version works; installed APK digest not independently checked. See `docs/rp-voice-engine-v0.9-publication-receipt.json` and release notes for voice-license caveats.
+
+## Vasanthi AI 1.1.7 · 30 December 2026
+
+`Vasanthi-AI-v1.1.7.apk` · 38,508,151 bytes · SHA-256 `f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606` · [release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7) · published by [run 52692480766](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52692480766) from the `[publish-vasanthi]` marker commit `95bbcb0614274cce3d01e3d6d0db9ba0eedd36b1` on the `arena` branch (tree identical to the merged PR #568 source `a51fc748b`); pre-merge candidate verified by [run 52691753294](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52691753294). The publish run rebuilt from source rather than promoting the candidate file. **This build has not been installed on a physical phone by anyone**; no device test has been done, so speech recovery, the live main-screen switches and the foreground-service behaviour on a real phone still need one.

@@ -1,0 +1,16 @@
+{
+  "tag": "vasanthi-ai-v1.1.7",
+  "source": "95bbcb0614274cce3d01e3d6d0db9ba0eedd36b1",
+  "release_id": 503508479,
+  "asset_id": 969820364,
+  "published_at": "2026-12-30T06:15:54Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/vasanthi-ai-v1.1.7/Vasanthi-AI-v1.1.7.apk",
+  "bytes": 38508151,
+  "apk_sha256": "f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "candidate_run": 52691753294,
+  "artifact_id": 18217111531,
+  "publication_run": 52692480766,
+  "rebuilt": true,
+  "physical_phone_tested": false
+}
