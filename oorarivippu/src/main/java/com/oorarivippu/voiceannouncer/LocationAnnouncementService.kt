@@ -1609,7 +1609,7 @@ class LocationAnnouncementService : Service(), TextToSpeech.OnInitListener {
             override fun onDone(utteranceId: String?) = finishUtterance(utteranceId, delivered = true)
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) = finishUtterance(utteranceId, delivered = false)
-            override fun onStop(utteranceId: String?) = finishUtterance(utteranceId, delivered = false)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = finishUtterance(utteranceId, delivered = false)
         })
     }
 
