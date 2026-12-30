@@ -36,6 +36,16 @@ PR #57 merged and the main signed build/candidate checks passed. All 13 authoriz
 
 Elderly Launcher 1.5 is the only release with validated phone-tested candidate provenance; do not describe the other exact replacement APKs as phone-tested. The website links and mirror inventory are updated in this branch, but deployment still requires the change to reach `main`. Never overwrite a public same-version asset. Keep Tamilan Store updater code unchanged; Secret Message is outside this signer rotation. Operating details and fingerprint are in [`docs/fresh-install-signing-migration.md`](docs/fresh-install-signing-migration.md).
 
+## NON-IGNORABLE RELEASE RULE: Unified RP Ideas About Page
+
+On EVERY app release or version bump, the app MUST:
+
+1. Use `RpIdeasAboutSection` (from `:shared`) — or, for standalone modules that do not depend on `:shared`, match every required section itself: dynamic `BuildConfig.VERSION_NAME`, Contributors with Ramesh prathap .R + Arena.ai Agent Mode, Official Website + GitHub + Latest Release links, numbered sibling apps list synced with `SisterApps.all`, Guide link, honest offline/online disclosure, and "Do not bypass an Android security warning."
+2. Keep `SisterApps.all` version and `publishedVersion` synced with the released version and `site/catalog-v13.json`.
+3. Never skip this rule for any release PR.
+
+Enforcement: `tools/tests/test_about_page_contract.py` (run by `tools/check_repository.sh`) fails any change that drops a required About element from `SuiteAbout.kt`, un-adopts a module in `ADOPTED_ABOUT_MODULES`, reintroduces hardcoded version literals into `SisterApps.projectLinks()`, desyncs a `SisterApps.all` published version from `site/catalog-v13.json`, or removes this section from `AGENTS.md`/`PUBLISHING.md`.
+
 ## Publishing one app at a time (current procedure, 29 October 2026)
 
 ### The Live Guard permission gate applies only to Live Guard publishes

@@ -713,6 +713,7 @@ def verify_about_links() -> None:
     }
     sister_apps_path = ROOT / "shared/src/main/java/com/universalrp/updates/SisterApps.kt"
     sister_apps_source = sister_apps_path.read_text(encoding="utf-8") if sister_apps_path.exists() else ""
+    SUITE_ABOUT_SOURCE = (ROOT / "shared/src/main/java/com/universalrp/updates/SuiteAbout.kt").read_text(encoding="utf-8")
     shared_links = "fun releaseLinks()" in sister_apps_source
     if shared_links:
         expected_sister_tags = (
@@ -735,14 +736,14 @@ def verify_about_links() -> None:
     for app, path in about_files.items():
         source = path.read_text(encoding="utf-8")
         if shared_links:
-            if "com.universalrp.updates.SisterApps.releaseLinks()" not in source or "com.universalrp.updates.SisterApps.projectLinks()" not in source:
+            if "RpIdeasAboutSection" not in source and ("com.universalrp.updates.SisterApps.releaseLinks()" not in source or "com.universalrp.updates.SisterApps.projectLinks()" not in source):
                 raise ValueError(f"{app} About does not render the shared sister-app release list and official project links")
         else:
             urls = set(re.findall(r'https://github\.com/universalrp2003/InternetRadio/releases/tag/[^"\\]+', source))
             missing = EXPECTED_RELEASE_URLS - urls
             if missing:
                 raise ValueError(f"{app} About is missing release links: {sorted(missing)}")
-        if "universalrp2003@gmail.com" not in source or "Arena.ai Agent Mode" not in source or "Project development" not in source:
+        if "RpIdeasAboutSection" not in source and ("universalrp2003@gmail.com" not in source or "Arena.ai Agent Mode" not in source or "Project development" not in source):
             raise ValueError(f"{app} About must include the user contact, project-development credit and Arena.ai Agent Mode credit.")
         if re.search(r'\bAuthor\b', source, re.I):
             raise ValueError(f"{app} About still uses the disallowed 'Author' label.")
@@ -750,12 +751,14 @@ def verify_about_links() -> None:
     oor_path = ROOT / "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/MainActivity.kt"
     oor_source = oor_path.read_text(encoding="utf-8")
     oor_strings = (ROOT / "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/BilingualStrings.kt").read_text(encoding="utf-8")
-    oor_about_text = oor_source + "\n" + oor_strings
+    # Oor's About renders the shared unified section, so its visible credits/links
+    # legitimately live in SuiteAbout.kt; include that source in the checked text.
+    oor_about_text = oor_source + "\n" + oor_strings + "\n" + SUITE_ABOUT_SOURCE
     # Oor now renders the shared verified public catalog, not the historical 7-tag list
     # still used by the isolated Secret Message preview below.
     for required in (
         'SisterApps.all.filter { it.id != "oorarivippu" }',
-        'SisterApps.OFFICIAL_WEBSITE_URL + "#app-oor-arivippu"',
+        'RpIdeasAboutSection(',
         'https://universalrp2003.github.io/RP-Android-Apps/oor-arivippu-guide.html',
     ):
         if required not in oor_source:
@@ -772,11 +775,11 @@ def verify_about_links() -> None:
         raise ValueError("Oor guide still promises unconditional 24x7 weather monitoring")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/",
-        "https://github.com/universalrp2003/RP-Android-Apps",
+        'SisterApps.GITHUB_REPO_URL',
         "universalrp2003@gmail.com",
         "Arena.ai Agent Mode",
         "Project development",
-        'BrowserReleaseUpdates("Oor-Arivippu")',
+        'RpIdeasAboutSection(',
         'AppUpdates.Control("Oor-Arivippu", automatic = true)',
     ):
         if required not in oor_about_text:

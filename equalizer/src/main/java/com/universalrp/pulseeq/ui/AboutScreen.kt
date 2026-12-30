@@ -80,50 +80,20 @@ fun AboutScreen(vm: EqViewModel) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            androidx.compose.material3.TextButton(onClick = { showGuide = true }) {
-                Text(
-                    if (AppLanguageState.current == AppLanguage.TAMIL) "வழிகாட்டி — எப்படிப் பயன்படுத்துவது"
-                    else "Guide — how to use this app",
-                    color = Cyan,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            androidx.compose.material3.TextButton(onClick = {
-                runCatching { sourceContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/universalrp2003/RP-Android-Apps"))) }
-            }) { Text("Source code · GNU GPL v3") }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("App language", Modifier.weight(1f), color = TextSecondary)
                 AppLanguageToggle()
             }
-            Text(AppStrings.translate("Audio processing stays on your phone. Selected audio is not uploaded."), color = TextSecondary)
-            com.universalrp.updates.BrowserReleaseUpdates("PulseEQ")
-            PanelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Project development & credits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Cyan)
-                    Text("Contributors", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    Text("Project development: Ramesh prathap .R", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                    androidx.compose.material3.TextButton(onClick = {
-                        runCatching { sourceContext.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,
-                            android.net.Uri.parse("mailto:universalrp2003@gmail.com"))) }
-                    }) { Text("universalrp2003@gmail.com", color = Cyan) }
-                    Text("AI software-assistance contributor: Arena.ai Agent Mode", color = TextSecondary)
-                    com.universalrp.updates.SisterApps.projectLinks().forEach { (label, url) ->
-                        androidx.compose.material3.TextButton(onClick = {
-                            runCatching { sourceContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                        }) { Text(label, color = Cyan) }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text("Other RP Ideas Android Apps", fontWeight = FontWeight.Bold, color = Cyan)
-                    Text("App releases", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    // All seven RP Ideas apps from one shared list.
-                    com.universalrp.updates.SisterApps.releaseLinks().forEach { (label, url) ->
-                        androidx.compose.material3.TextButton(onClick = {
-                            runCatching { sourceContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                        }) { Text(label, color = Cyan) }
-                    }
-                }
-            }
+            // Unified RP Ideas About standard (:shared): contributors, official links,
+            // numbered sibling directory and the honest update disclosure.
+            com.universalrp.updates.RpIdeasAboutSection(
+                appId = "pulseeq",
+                versionName = installedVersion,
+                offlineOnly = false,
+                privacyNote = AppStrings.translate("Audio processing stays on your phone. Selected audio is not uploaded."),
+                onOpenGuide = { showGuide = true },
+                tamil = AppLanguageState.current == AppLanguage.TAMIL,
+            )
             PanelCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
