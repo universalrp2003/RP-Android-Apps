@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "f05f96f63",
+  "derived_at_commit": "ce28b3651",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -21,7 +21,7 @@
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 897,
+    "kotlin_files_scanned": 899,
     "module_count": 29,
     "min_sdk_values": {
       "26": [
@@ -222,22 +222,22 @@
       "at1.api.radio-browser.info": 1,
       "build.nvidia.com": 1,
       "cloudflare-dns.com": 1,
-      "commons.wikimedia.org": 33,
+      "commons.wikimedia.org": 34,
       "console.cloud.google.com": 2,
       "console.groq.com": 1,
-      "creativecommons.org": 33,
+      "creativecommons.org": 34,
       "de1.api.radio-browser.info": 1,
       "de2.api.radio-browser.info": 1,
       "developers.google.com": 1,
       "dns.google": 1,
       "docs.tomorrow.io": 2,
       "docs.virustotal.com": 1,
-      "en.wikipedia.org": 8,
+      "en.wikipedia.org": 9,
       "feeds.bbci.co.uk": 3,
       "feeds.feedburner.com": 1,
       "generativelanguage.googleapis.com": 1,
       "geocoding-api.open-meteo.com": 1,
-      "github.com": 57,
+      "github.com": 58,
       "html.duckduckgo.com": 1,
       "huggingface.co": 4,
       "india.mongabay.com": 1,
@@ -599,7 +599,7 @@
     },
     "integrity_protected_downloads": {
       "github.com": {
-        "mentions": 57,
+        "mentions": 58,
         "why": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are re-checked before installer handoff, so a later decryption of the channel does not make a substituted file valid."
       },
       "universalrp2003.github.io": {
@@ -815,15 +815,15 @@
         "why": "Episode attribution and feed-link text in podcast tooling."
       },
       "commons.wikimedia.org": {
-        "mentions": 33,
+        "mentions": 34,
         "why": "Image source attribution strings."
       },
       "creativecommons.org": {
-        "mentions": 33,
+        "mentions": 34,
         "why": "Licence deed URLs inside image credits and about text."
       },
       "en.wikipedia.org": {
-        "mentions": 8,
+        "mentions": 9,
         "why": "Source attribution links for reference material."
       },
       "oor-family-relay": {

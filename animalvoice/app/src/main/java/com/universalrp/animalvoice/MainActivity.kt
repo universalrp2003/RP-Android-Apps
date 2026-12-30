@@ -7,6 +7,7 @@ import android.net.Uri
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.SystemClock
+import android.media.MediaPlayer
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.ComponentActivity
@@ -40,6 +41,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -56,6 +60,7 @@ import com.universalrp.updates.StoreUpdateRouter
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.roundToLong
 
 class MainActivity : ComponentActivity() {
     private var engine: AudioEngine? = null
@@ -115,6 +120,36 @@ class MainActivity : ComponentActivity() {
     private var regionFilter by mutableStateOf(RegionalSpecies.RegionFilter.ALL)
     private var hideNonRegional by mutableStateOf(false)
     private val spectrogramCols = mutableStateListOf<List<Float>>()
+    private data class WalkEvent(
+        val windowIndex: Int,
+        val epochMillis: Long,
+        val guesses: List<BirdNetV3.Guess>,
+        val callHintEn: String = "",
+        val callHintTa: String = "",
+    )
+    private data class PendingJournal(
+        val commonName: String,
+        val scientificName: String,
+        val tamilName: String,
+        val score: Float,
+        val timestamp: Long,
+        val callHintEn: String,
+        val callHintTa: String,
+    )
+    private var fieldWalkEnabled by mutableStateOf(false)
+    private var fieldWalkActive by mutableStateOf(false)
+    private val walkEvents = mutableStateListOf<WalkEvent>()
+    private val referenceAudios = mutableStateMapOf<String, ReferenceAudio.Result>()
+    private val referenceAudioFailures = mutableStateMapOf<String, Boolean>()
+    private var requestedAudio by mutableStateOf("")
+    private var audioLoading by mutableStateOf(false)
+    private var playingAudioSpecies by mutableStateOf("")
+    private var audioJob: Job? = null
+    private var audioEpoch = 0
+    private var mediaPlayer: MediaPlayer? = null
+    private var journalEntries by mutableStateOf<List<FieldJournal.Entry>>(emptyList())
+    private var pendingJournal by mutableStateOf<PendingJournal?>(null)
+    private var journalNote by mutableStateOf("")
     private fun tr(ta: String, en: String) = if (tamil) ta else en
     /**
      * Tamil glyphs fill more of the em box than Latin letters, so the same sp reads larger and wraps earlier
@@ -133,12 +168,13 @@ class MainActivity : ComponentActivity() {
         regionFilter = RegionalSpecies.RegionFilter.fromPref(getPreferences(MODE_PRIVATE).getString("region_filter", null))
         hideNonRegional = getPreferences(MODE_PRIVATE).getBoolean("hide_non_regional", false)
         SpeciesPresentation.registerRegionalNames(runCatching { RegionalSpecies.load(this) }.getOrDefault(emptyList()))
+        journalEntries = FieldJournal.load(this)
         birdnetReady = BirdNet.installed(this)
         updateV3Status()
         AppLanguageState.initialize(this)
         setContent {
             val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                if (granted) { if (wantV3) listenV3() else listen() } else setMessage("ஒலியைக் கேட்க மைக்ரோஃபோன் அனுமதி தேவை.", "Microphone permission is needed to listen.")
+                if (granted) { if (wantV3 && fieldWalkEnabled) startFieldWalk() else if (wantV3) listenV3() else listen() } else setMessage("ஒலியைக் கேட்க மைக்ரோஃபோன் அனுமதி தேவை.", "Microphone permission is needed to listen.")
             }
             val v3ModelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) importV3(uri, true)
@@ -159,6 +195,7 @@ class MainActivity : ComponentActivity() {
                     when (overlay) {
                         "guide" -> GuideScreen(AppGuides.animalSounds, tamil, onBack = { overlay = "" }, accent = Color(0xFF276A54), surface = Color(0xFFEAF3EB))
                         "about" -> AboutContent { overlay = "" }
+                        "journal" -> JournalContent { overlay = "" }
                         else -> Column(
                             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -209,6 +246,33 @@ class MainActivity : ComponentActivity() {
                     text = { Text(tr("இது AI பதில் அல்ல. உங்கள் பதிவில் மனிதர்களின் குரலும் இருக்கலாம். விலங்குகள் அருகே இயக்காதீர்கள்; இயர்போன் பயன்படுத்துங்கள்.", "This is not an AI reply. Your sample may contain people's voices. Do not play near animals; use headphones.")) },
                     confirmButton = { TextButton(onClick = { confirmReplay = false; replay() }) { Text(tr("மீண்டும் கேள்", "Replay")) } },
                     dismissButton = { TextButton(onClick = { confirmReplay = false }) { Text(tr("வேண்டாம்", "Cancel")) } })
+                pendingJournal?.let { pending ->
+                    AlertDialog(
+                        onDismissRequest = { pendingJournal = null; journalNote = "" },
+                        title = { Text(tr("குறிப்பேட்டில் சேமி", "Save to Journal")) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    if (pending.scientificName.isBlank()) pending.commonName else "${pending.commonName} (${pending.scientificName})",
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (pending.tamilName.isNotBlank()) Text(pending.tamilName)
+                                val hintText = if (tamil) pending.callHintTa else pending.callHintEn
+                                if (hintText.isNotBlank()) Text(hintText, style = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(
+                                    value = journalNote,
+                                    onValueChange = { journalNote = it.take(280) },
+                                    label = { Text(tr("குறிப்பு (விருப்பம்)", "Note (optional)")) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 2,
+                                )
+                                Text(tr("ஒலி சேமிக்கப்படாது; இந்த அடையாளம் மட்டும் இந்தப் போனில் சேமிக்கப்படும்.", "No audio is saved; only this identification is stored on this phone."), style = MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { savePendingJournal() }) { Text(tr("சேமி", "Save")) } },
+                        dismissButton = { TextButton(onClick = { pendingJournal = null; journalNote = "" }) { Text(tr("வேண்டாம்", "Cancel")) } },
+                    )
+                }
             }
             }
         }
@@ -223,27 +287,33 @@ class MainActivity : ComponentActivity() {
                         }
                         Text(tr("ஒலியைக் கேட்டு அறியுங்கள்", "Listen and identify"), fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
                         Text(tr("இது ஒலி வகையை ஊகிக்கும் ஒரு சோதனை. விலங்கின் எண்ணத்தை மொழிபெயர்க்காது. ஒலி இந்தப் போனிலிருந்து வெளியே போகாது.", "This experiment guesses sound categories. It does not translate an animal's thoughts. Audio never leaves this phone."), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = { overlay = "journal" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("📒  குறிப்பேடு", "📒  Journal")) }
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F1E7)), shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(tr("உயிரின மாடல்", "Species model"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 if (v3ModelReady && v3LabelsReady) {
                                     Text(tr("தயார் ✓ · பதிவிறக்கத்திற்குப் பிறகு இணையமின்றி வேலை செய்யும். மதிப்பெண்கள் சரிசெய்யப்படாத ஊகங்கள்.", "Ready ✓ · works offline after download. Scores are uncalibrated guesses."), style = MaterialTheme.typography.bodySmall)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = v3WindowCount == 1, role = Role.RadioButton, onClick = { v3WindowCount = 1 }, enabled = !busy), verticalAlignment = Alignment.CenterVertically) {
-                                            RadioButton(selected = v3WindowCount == 1, onClick = null, enabled = !busy)
+                                        Row(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = v3WindowCount == 1, role = Role.RadioButton, onClick = { v3WindowCount = 1 }, enabled = !busy && !fieldWalkEnabled), verticalAlignment = Alignment.CenterVertically) {
+                                            RadioButton(selected = v3WindowCount == 1, onClick = null, enabled = !busy && !fieldWalkEnabled)
                                             Text(tr("3 விநாடி", "3 seconds"))
                                         }
-                                        Row(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = v3WindowCount == 3, role = Role.RadioButton, onClick = { v3WindowCount = 3 }, enabled = !busy), verticalAlignment = Alignment.CenterVertically) {
-                                            RadioButton(selected = v3WindowCount == 3, onClick = null, enabled = !busy)
+                                        Row(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = v3WindowCount == 3, role = Role.RadioButton, onClick = { v3WindowCount = 3 }, enabled = !busy && !fieldWalkEnabled), verticalAlignment = Alignment.CenterVertically) {
+                                            RadioButton(selected = v3WindowCount == 3, onClick = null, enabled = !busy && !fieldWalkEnabled)
                                             Text(tr("9 விநாடி", "9 seconds"))
                                         }
                                     }
-                                    if (v3WindowCount == 3) Text(tr("மெல்லிய ஒலிக்காக அதிக நேரம் கேட்கும். தவறான ஊகங்களும் அதிகரிக்கலாம்.", "Longer listening may catch a quiet call, but may also increase false guesses."), style = MaterialTheme.typography.bodySmall)
+                                    if (v3WindowCount == 3 && !fieldWalkEnabled) Text(tr("மெல்லிய ஒலிக்காக அதிக நேரம் கேட்கும். தவறான ஊகங்களும் அதிகரிக்கலாம்.", "Longer listening may catch a quiet call, but may also increase false guesses."), style = MaterialTheme.typography.bodySmall)
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(tr("கள நடை (தொடர் கேட்பு)", "Field Walk (Continuous)"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                        Switch(checked = fieldWalkEnabled, enabled = !busy, onCheckedChange = { fieldWalkEnabled = it })
+                                    }
+                                    if (fieldWalkEnabled) Text(tr("மைக்ரோஃபோன் திறந்திருக்கும்; ஒவ்வொரு 3 விநாடி பகுதியும் தனித்தனியாக ஆய்வு செய்யப்பட்டு கீழே காலவரிசையில் சேர்க்கப்படும். ஒலி இந்தப் போனிலிருந்து வெளியே போகாது; நினைவகத்தில் மட்டுமே இருக்கும்.", "The microphone stays open; each 3-second section is analysed separately and added to the timeline below. Audio never leaves this phone and stays only in memory."), style = MaterialTheme.typography.bodySmall)
                                     Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), onClick = {
                                         wantV3 = true
-                                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listenV3()
+                                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { if (fieldWalkEnabled) startFieldWalk() else listenV3() }
                                         else permission.launch(Manifest.permission.RECORD_AUDIO)
-                                    }) { Text(tr("🎙  உயிரின ஒலியைக் கேள்", "🎙  Identify animal sound")) }
+                                    }) { Text(if (fieldWalkEnabled) tr("🚶  கள நடையைத் தொடங்கு", "🚶  Start Field Walk") else tr("🎙  உயிரின ஒலியைக் கேள்", "🎙  Identify animal sound")) }
                                 } else {
                                     Text(tr("உயிரின ஊகங்களுக்கு ஒரு முறை சுமார் 79 MB பதிவிறக்கவும். அடிப்படை இணையமில்லாத மாடல் ⚙ அமைப்புகளில் உள்ளது. ஒலி எப்போதும் பதிவேற்றப்படாது.", "Download about 79 MB once for species guesses. The basic offline model is in ⚙ Settings. Audio is never uploaded."), style = MaterialTheme.typography.bodyMedium)
                                     Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), onClick = { confirmDownload = true }) { Text(tr("உயிரின மாடலைப் பதிவிறக்கு (~79 MB)", "Download species model (~79 MB)")) }
@@ -252,9 +322,33 @@ class MainActivity : ComponentActivity() {
                                 if (v3Notice.isNotEmpty()) Text(v3Notice, color = if (v3NoticeOk || downloadingV3) Color(0xFF276A54) else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 if (busy && !downloadingV3) {
                                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                                    TextButton(onClick = { stopAndClear() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("நிறுத்து", "Stop")) }
+                                    TextButton(onClick = { if (fieldWalkActive) stopFieldWalk() else stopAndClear() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("நிறுத்து", "Stop")) }
                                 }
                                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        if (fieldWalkActive || walkEvents.isNotEmpty()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F2EE)), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(tr("கள நடை காலவரிசை", "Field Walk timeline"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (fieldWalkActive) tr("கேட்டுக்கொண்டிருக்கிறது… புதிய 3 விநாடி பகுதிகள் கீழே சேரும்.", "Listening… new 3-second sections are added below.") else tr("கள நடை முடிந்தது. கீழே காலவரிசை உள்ளது.", "Field Walk finished. The timeline is below."), style = MaterialTheme.typography.bodySmall)
+                                    Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (walkEvents.isEmpty()) Text(tr("முதல் 3 விநாடி பகுதிக்காகக் காத்திருக்கிறது…", "Waiting for the first 3-second section…"), style = MaterialTheme.typography.bodySmall)
+                                        walkEvents.forEach { event ->
+                                            val seconds = (event.windowIndex + 1) * 3
+                                            val stamp = "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"
+                                            val visibleGuesses = visibleV3Guesses(event.guesses)
+                                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(stamp, fontWeight = FontWeight.Bold)
+                                                if (visibleGuesses.isEmpty()) Text(if (event.guesses.isEmpty()) tr("தெளிவாகத் தெரியவில்லை.", "Unknown: no qualifying match.") else tr("இந்தப் பகுதியில் காட்டக்கூடிய ஊகம் இல்லை.", "No visible guess in this section."), style = MaterialTheme.typography.bodySmall)
+                                                else visibleGuesses.forEach { guess ->
+                                                    Text("• " + SpeciesPresentation.display(guess.scientific, guess.common, tamil) + " · " + (guess.score * 100).roundToLong().toString() + "%", style = MaterialTheme.typography.bodyMedium)
+                                                    TextButton(onClick = { requestJournalSave(guess, event.epochMillis, event.callHintEn, event.callHintTa) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("குறிப்பேட்டில் சேமி", "Save to Journal")) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                         if (spectrogramCols.isNotEmpty()) {
@@ -319,8 +413,23 @@ class MainActivity : ComponentActivity() {
                                                 OutlinedButton(enabled = !photoLoading, onClick = { requestedPhoto = guess.scientific; confirmPhoto = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (photoLoading && requestedPhoto == guess.scientific) tr("படம் வருகிறது…", "Loading photo…") else tr("மாதிரிப் படம் காட்டு", "Show reference photo")) }
                                                 if (photoFailures[guess.scientific] == true) Text(tr("படம் கிடைக்கவில்லை. இணையத்தைச் சரிபார்க்கவும்; எல்லா இனங்களுக்கும் படம் கிடைக்காது.", "Photo unavailable. Check your connection; not every species has a usable image."), style = MaterialTheme.typography.bodySmall)
                                             }
+                                            Text(tr("மாதிரி ஒலி", "Reference call"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                            val referenceAudio = referenceAudios[guess.scientific]
+                                            if (referenceAudio != null) {
+                                                Text("${referenceAudio.title} · ${referenceAudio.artist} · ${referenceAudio.licence} · Wikimedia Commons", style = MaterialTheme.typography.bodySmall)
+                                                OutlinedButton(enabled = playingAudioSpecies != guess.scientific && !audioLoading, onClick = { playReferenceAudio(guess.scientific, referenceAudio) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (playingAudioSpecies == guess.scientific) tr("மாதிரி ஒலி ஒலிக்கிறது…", "Playing reference call…") else tr("மாதிரி ஒலியைக் கேள்", "Hear reference call")) }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    TextButton(onClick = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(referenceAudio.creditUrl))) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(tr("ஒலி விவரம்", "Audio details")) }
+                                                    TextButton(onClick = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(referenceAudio.licenceUrl))) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(tr("உரிமம்", "Licence")) }
+                                                }
+                                            } else {
+                                                OutlinedButton(enabled = !audioLoading, onClick = { loadReferenceAudio(guess.scientific) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (audioLoading && requestedAudio == guess.scientific) tr("மாதிரி ஒலி வருகிறது…", "Loading reference call…") else tr("மாதிரி ஒலியைக் கேள்", "Hear reference call")) }
+                                                if (referenceAudioFailures[guess.scientific] == true) Text(tr("மாதிரி ஒலி கிடைக்கவில்லை. இணையத்தைச் சரிபார்க்கவும்; எல்லா இனங்களுக்கும் உரிமம் பெற்ற ஒலி கிடைக்காது.", "Reference call unavailable. Check your connection; not every species has a licence-verified recording."), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Text(tr("கற்றல் மற்றும் ஒப்பிடுவதற்கு மட்டும். கூடு கட்டும் பருவத்தில் காட்டுப் பறவைகள் அருகே உரத்த அழைப்புகளை இயக்க வேண்டாம்.", "For learning and comparison only. Avoid playing loud calls near wild birds during nesting season."), style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A5A00))
                                         }
                                         SpeciesPresentation.description(guess.scientific, tamil)?.let { detail -> Text(detail, style = MaterialTheme.typography.bodySmall) }
+                                        TextButton(onClick = { requestJournalSave(guess) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("குறிப்பேட்டில் சேமி", "Save to Journal")) }
                                     }
                                     Text(tr("இவை உறுதியற்ற ஊகங்கள். மனிதர் அல்லது பிற சத்தங்களையும் காட்டலாம். இடம் பயன்படுத்தப்படவில்லை. படங்கள் ஊகத்தை உறுதிப்படுத்தாது.", "Unverified guesses; results can include human or other sounds. No location filter is used. Images do not confirm the guess."), style = MaterialTheme.typography.bodySmall)
                                     if (samples != null) OutlinedButton(enabled = !busy, onClick = { confirmReplay = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("பதிவைக் கேள்", "Replay my sample")) }
@@ -332,7 +441,10 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(tr("அடிப்படை மாடல் முடிவு", "Basic model result"), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
                                             if (found.isEmpty()) Text(tr("தெளிவாக அடையாளம் காண முடியவில்லை. அமைதியான இடத்தில் மீண்டும் முயற்சிக்கவும்.", "Unknown. The sound was too quiet, ambiguous or not supported. Try again in a quieter place."))
-                                            else found.forEach { Text("• " + (if (tamil) "${it.tamil} (${it.label})" else it.label)) }
+                                            else found.forEach { basicGuess ->
+                                                Text("• " + (if (tamil) "${basicGuess.tamil} (${basicGuess.label})" else basicGuess.label))
+                                                TextButton(onClick = { requestBasicJournalSave(basicGuess) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("குறிப்பேட்டில் சேமி", "Save to Journal")) }
+                                            }
                                             Text(tr("இவை பரந்த ஒலி வகைகள் மட்டுமே; இனம் அல்லது பொருள் அல்ல. இதே ஒலி வேறு விலங்குகளுக்கும் இருக்கலாம்.", "Broad categories only; not species or meaning. Similar sounds can come from different animals."), style = MaterialTheme.typography.bodySmall)
                                             if (samples != null) OutlinedButton(enabled = !busy, onClick = { confirmReplay = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("பதிவைக் கேள்", "Replay my sample")) }
                                 }
@@ -479,6 +591,54 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Composable private fun JournalContent(onBack: () -> Unit) {
+        BackHandler { onBack() }
+        var confirmClear by remember { mutableStateOf(false) }
+        var shareFailed by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("←  பின்", "←  Back")) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { toggleLanguage() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (tamil) "English" else "தமிழ்") }
+            }
+            Text(tr("குறிப்பேடு", "Journal"), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(tr("நீங்கள் சேமித்த அடையாளங்கள் மட்டும் இந்தப் போனில் சேமிக்கப்படும். ஒலியோ இடமோ சேமிக்கப்படாது.", "Only identifications you save are stored on this phone. No audio or location is saved."), style = MaterialTheme.typography.bodyMedium)
+            Text(tr("பதிவுகள்: ${journalEntries.size} / ${FieldJournal.MAX_ENTRIES}", "Entries: ${journalEntries.size} / ${FieldJournal.MAX_ENTRIES}"), style = MaterialTheme.typography.bodySmall)
+            if (journalEntries.isEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(tr("குறிப்பேடு காலி. ஒரு முடிவில் 'குறிப்பேட்டில் சேமி' என்பதைத் தட்டவும்.", "The journal is empty. Tap 'Save to Journal' on a result."))
+                    }
+                }
+            } else {
+                OutlinedButton(onClick = { shareFailed = !shareJournal(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("சுருக்கத்தைப் பகிர்", "Share text summary")) }
+                OutlinedButton(onClick = { shareFailed = !shareJournal(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("CSV ஆகப் பகிர்", "Share as CSV")) }
+                TextButton(onClick = { confirmClear = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("அனைத்தையும் அழி", "Clear all")) }
+                journalEntries.forEach { entry ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (entry.scientificName.isBlank()) entry.commonName else "${entry.commonName} (${entry.scientificName})", fontWeight = FontWeight.Bold)
+                            if (entry.tamilName.isNotBlank() && entry.tamilName != entry.commonName) Text(entry.tamilName)
+                            Text("${FieldJournal.timestampLabel(entry.timestamp)} · ${(entry.score * 100).roundToLong()}%")
+                            val hint = if (tamil) entry.callHintTa else entry.callHintEn
+                            if (hint.isNotBlank()) Text(hint, style = MaterialTheme.typography.bodySmall)
+                            if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { deleteJournalEntry(entry.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("நீக்கு", "Delete")) }
+                        }
+                    }
+                }
+            }
+            if (shareFailed) Text(tr("பகிர முடியவில்லை.", "Could not share."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (confirmClear) AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(tr("அனைத்தையும் அழிக்கவா?", "Clear the whole journal?")) },
+            text = { Text(tr("சேமித்த அனைத்துப் பதிவுகளும் நீக்கப்படும். இதை மீட்க முடியாது.", "Every saved entry will be deleted. This cannot be undone.")) },
+            confirmButton = { TextButton(onClick = { confirmClear = false; clearJournal() }) { Text(tr("அழி", "Clear")) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(tr("வேண்டாம்", "Cancel")) } },
+        )
+    }
+
     /** The RP Ideas About screen: credits, official links, update policy, model licences and the shared app directory. */
     @Composable private fun AboutContent(onBack: () -> Unit) {
         BackHandler { onBack() }
@@ -554,6 +714,7 @@ class MainActivity : ComponentActivity() {
 
     private fun clearPhoto() {
         photoEpoch++; photoJob?.cancel(); photoJob = null; photos.clear(); photoFailures.clear(); requestedPhoto = ""; imageSearchSpecies = ""; photoLoading = false; confirmPhoto = false; confirmAutoPhotos = false
+        clearReferenceAudio()
     }
     private fun loadReferencePhotos(names: List<String>) {
         if (photoLoading) return
@@ -581,10 +742,210 @@ class MainActivity : ComponentActivity() {
             } finally { if (generation == thisGeneration && photoEpoch == thisPhotoEpoch) photoLoading = false }
         }
     }
+    private fun clearReferenceAudio() {
+        audioEpoch++
+        audioJob?.cancel(); audioJob = null; audioLoading = false; requestedAudio = ""
+        releaseReferencePlayer(false)
+        referenceAudios.values.forEach { runCatching { it.file.delete() } }
+        referenceAudios.clear(); referenceAudioFailures.clear()
+    }
+    private fun releaseReferencePlayer(deleteCurrentFile: Boolean) {
+        val species = playingAudioSpecies
+        val result = if (species.isBlank()) null else referenceAudios[species]
+        val player = mediaPlayer
+        mediaPlayer = null
+        playingAudioSpecies = ""
+        runCatching { player?.stop() }
+        runCatching { player?.release() }
+        if (deleteCurrentFile && result != null) {
+            referenceAudios.remove(species)
+            runCatching { result.file.delete() }
+        }
+    }
+    private fun loadReferenceAudio(scientific: String) {
+        if (audioLoading) return
+        releaseReferencePlayer(false)
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        if (!V3Download.isOnline(connectivity)) { referenceAudioFailures[scientific] = true; return }
+        audioLoading = true; requestedAudio = scientific; referenceAudioFailures.remove(scientific)
+        val thisGeneration = generation
+        val thisAudioEpoch = ++audioEpoch
+        audioJob = lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { ReferenceAudio.load(this@MainActivity, scientific) }
+                if (generation == thisGeneration && audioEpoch == thisAudioEpoch) {
+                    referenceAudios[scientific] = result
+                    playReferenceAudio(scientific, result)
+                } else runCatching { result.file.delete() }
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { if (generation == thisGeneration && audioEpoch == thisAudioEpoch) referenceAudioFailures[scientific] = true }
+            finally { if (generation == thisGeneration && audioEpoch == thisAudioEpoch) audioLoading = false }
+        }
+    }
+    private fun playReferenceAudio(scientific: String, result: ReferenceAudio.Result) {
+        releaseReferencePlayer(false)
+        var player: MediaPlayer? = null
+        try {
+            val created = MediaPlayer()
+            player = created; mediaPlayer = created; playingAudioSpecies = scientific
+            created.setDataSource(result.file.absolutePath)
+            created.setOnCompletionListener {
+                if (mediaPlayer === created) {
+                    mediaPlayer = null; playingAudioSpecies = ""; referenceAudios.remove(scientific)
+                    runCatching { result.file.delete() }
+                }
+                runCatching { created.release() }
+            }
+            created.setOnErrorListener { _, _, _ ->
+                if (mediaPlayer === created) {
+                    mediaPlayer = null; playingAudioSpecies = ""; referenceAudios.remove(scientific)
+                    referenceAudioFailures[scientific] = true
+                    runCatching { result.file.delete() }
+                }
+                runCatching { created.release() }
+                true
+            }
+            created.prepare(); created.start()
+        } catch (_: Exception) {
+            if (mediaPlayer === player) {
+                mediaPlayer = null; playingAudioSpecies = ""; referenceAudios.remove(scientific)
+                referenceAudioFailures[scientific] = true
+                runCatching { result.file.delete() }
+            }
+            runCatching { player?.release() }
+        }
+    }
+    private fun currentCallHints(): Pair<String, String> {
+        val sample = samples ?: return "" to ""
+        val analyzed = CallContext.analyze(sample, sampleRate) ?: return "" to ""
+        val labels = guesses.orEmpty().map { it.label }
+        return CallContext.hint(analyzed, labels, false) to CallContext.hint(analyzed, labels, true)
+    }
+    private fun showJournalSave(commonName: String, scientificName: String, tamilName: String, score: Float, timestamp: Long, callHintEn: String, callHintTa: String) {
+        pendingJournal = PendingJournal(commonName, scientificName, tamilName, score, timestamp, callHintEn, callHintTa)
+        journalNote = ""
+    }
+    private fun requestJournalSave(guess: BirdNetV3.Guess, timestamp: Long = System.currentTimeMillis(), callHintEn: String? = null, callHintTa: String? = null) {
+        val fallback = if (callHintEn == null || callHintTa == null) currentCallHints() else "" to ""
+        showJournalSave(
+            guess.common, guess.scientific, SpeciesPresentation.tamilName(guess.scientific), guess.score, timestamp,
+            callHintEn ?: fallback.first, callHintTa ?: fallback.second,
+        )
+    }
+    private fun requestBasicJournalSave(guess: SoundGuess) {
+        val hints = currentCallHints()
+        showJournalSave(guess.label, "", guess.tamil, guess.score, System.currentTimeMillis(), hints.first, hints.second)
+    }
+    private fun savePendingJournal() {
+        val pending = pendingJournal ?: return
+        val note = journalNote.trim().take(280)
+        pendingJournal = null; journalNote = ""
+        lifecycleScope.launch {
+            try {
+                journalEntries = withContext(Dispatchers.IO) {
+                    FieldJournal.add(
+                        this@MainActivity,
+                        FieldJournal.Entry(
+                            id = FieldJournal.newId(), timestamp = pending.timestamp,
+                            commonName = pending.commonName, scientificName = pending.scientificName,
+                            tamilName = pending.tamilName, score = pending.score,
+                            callHintEn = pending.callHintEn, callHintTa = pending.callHintTa, note = note,
+                        ),
+                    )
+                }
+                setMessage("குறிப்பேட்டில் சேமிக்கப்பட்டது.", "Saved to Journal.")
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { setMessage("குறிப்பேட்டில் சேமிக்க முடியவில்லை.", "Could not save to the journal.") }
+        }
+    }
+    private fun deleteJournalEntry(id: String) {
+        lifecycleScope.launch {
+            try { journalEntries = withContext(Dispatchers.IO) { FieldJournal.delete(this@MainActivity, id) } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { setMessage("பதிவை நீக்க முடியவில்லை.", "Could not delete the entry.") }
+        }
+    }
+    private fun clearJournal() {
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { FieldJournal.clear(this@MainActivity) }
+                journalEntries = emptyList()
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { setMessage("குறிப்பேட்டை அழிக்க முடியவில்லை.", "Could not clear the journal.") }
+        }
+    }
+    private fun shareJournal(csv: Boolean): Boolean {
+        val body = if (csv) FieldJournal.exportCsv(journalEntries) else FieldJournal.exportText(journalEntries, tamil)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = if (csv) "text/csv" else "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, tr("களக் குறிப்பேடு", "Field journal"))
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        return runCatching { startActivity(Intent.createChooser(intent, tr("குறிப்பேட்டைப் பகிர்", "Share journal"))) }.isSuccess
+    }
+    private fun startFieldWalk() {
+        if (busy || fieldWalkActive || !BirdNetV3.ready(this)) return
+        clearPhoto()
+        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; walkEvents.clear()
+        messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; fieldWalkActive = true
+        spectrogramCols.clear(); pendingJournal = null; journalNote = ""
+        sampleRate = BirdNetV3.RATE
+        v3Candidates = emptyList()
+        val thisGeneration = ++generation
+        val activeEngine = AudioEngine(this); engine = activeEngine
+        val startedAt = System.currentTimeMillis()
+        val windows = Channel<Pair<Int, ShortArray>>(capacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        var nextWindow = 0
+        job = lifecycleScope.launch {
+            val producer = async(Dispatchers.IO) {
+                try {
+                    activeEngine.stream(BirdNetV3.RATE, BirdNetV3.SAMPLES, onRead = { chunk, rate -> appendSpectrogram(chunk, rate) }) { pcm ->
+                        windows.trySend(nextWindow to pcm)
+                        nextWindow++
+                    }
+                } finally { windows.close() }
+            }
+            var session: BirdNetV3.Session? = null
+            try {
+                val openedSession = withContext(Dispatchers.Default) { BirdNetV3.openSession(this@MainActivity).also { session = it } }
+                openedSession.use { walkSession ->
+                    for ((windowIndex, pcm) in windows) {
+                        if (generation != thisGeneration) { pcm.fill(0); break }
+                        try {
+                            val foundGuesses = withContext(Dispatchers.Default) {
+                                val active = coroutineContext
+                                walkSession.analyzeWindow(pcm) { active.isActive && generation == thisGeneration }
+                            }
+                            val hints = withContext(Dispatchers.Default) {
+                                val analyzed = CallContext.analyze(pcm, BirdNetV3.RATE)
+                                if (analyzed == null) "" to "" else CallContext.hint(analyzed, emptyList(), false) to CallContext.hint(analyzed, emptyList(), true)
+                            }
+                            if (generation == thisGeneration) {
+                                walkEvents.add(WalkEvent(windowIndex, startedAt + (windowIndex + 1) * 3000L, foundGuesses, hints.first, hints.second))
+                            }
+                        } finally { pcm.fill(0) }
+                    }
+                }
+                producer.await()
+            } catch (e: CancellationException) { producer.cancel(); throw e }
+              catch (_: Exception) { if (generation == thisGeneration) setMessage("கள நடை செயல்படவில்லை. மீண்டும் முயற்சிக்கவும்.", "Field Walk failed. Please try again.") }
+            finally {
+                producer.cancel(); windows.close(); activeEngine.stop(); session?.close()
+                if (generation == thisGeneration) { busy = false; fieldWalkActive = false }
+            }
+        }
+    }
+    private fun stopFieldWalk() {
+        if (!fieldWalkActive) return
+        generation++
+        engine?.stop(); engine = null
+        job?.cancel(); job = null
+        busy = false; fieldWalkActive = false
+    }
     private fun listen() {
         if (busy) return
         clearPhoto()
-        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; sampleRate = AudioEngine.RATE; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; spectrogramCols.clear()
+        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; sampleRate = AudioEngine.RATE; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; spectrogramCols.clear(); walkEvents.clear(); fieldWalkActive = false; pendingJournal = null; journalNote = ""
         val thisGeneration = ++generation
         val activeEngine = AudioEngine(this); engine = activeEngine
         job = lifecycleScope.launch {
@@ -667,7 +1028,7 @@ class MainActivity : ComponentActivity() {
     private fun listenV3() {
         if (busy || !BirdNetV3.ready(this)) return
         clearPhoto()
-        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; spectrogramCols.clear()
+        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; spectrogramCols.clear(); walkEvents.clear(); fieldWalkActive = false; pendingJournal = null; journalNote = ""
         sampleRate = BirdNetV3.RATE
         val windows = v3WindowCount
         v3Candidates = emptyList(); v3ResultWindows = windows
@@ -697,6 +1058,7 @@ class MainActivity : ComponentActivity() {
         val captured = samples ?: return
         val activeEngine = engine ?: AudioEngine(this).also { engine = it }
         if (busy) return
+        releaseReferencePlayer(false)
         val thisGeneration = generation
         messageText = BilingualText.EMPTY; busy = true
         job = lifecycleScope.launch {
@@ -721,6 +1083,7 @@ class MainActivity : ComponentActivity() {
         clearPhoto()
         generation++; importRunning?.set(false); importRunning = null; engine?.stop(); engine = null; job?.cancel(); job = null; samples?.fill(0); samples = null
         guesses = null; v3Guesses = null; v3Candidates = emptyList(); spectrogramCols.clear()
+        walkEvents.clear(); fieldWalkActive = false; pendingJournal = null; journalNote = ""
         confirmReplay = false; confirmDownload = false; downloadingV3 = false; downloadWaiting = false; downloadBytes = 0L; downloadTotal = null; busy = false
     }
     /**
@@ -734,12 +1097,13 @@ class MainActivity : ComponentActivity() {
         if (isFinishing) { stopAndClear(); super.onStop(); return }
         val audioJobActive = job?.isActive == true && !downloadingV3 && importRunning == null
         engine?.stop(); engine = null
+        releaseReferencePlayer(false)
         if (audioJobActive) {
             generation++
             job?.cancel(); job = null
             samples?.fill(0); samples = null
             synchronized(spectrogramCols) { spectrogramCols.clear() }
-            busy = false
+            busy = false; fieldWalkActive = false
         }
         super.onStop()
     }

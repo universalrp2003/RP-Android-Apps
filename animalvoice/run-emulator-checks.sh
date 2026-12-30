@@ -7,11 +7,11 @@ set -x
 PKG=com.universalrp.animalvoice.experimental
 [[ "$(adb get-serialno)" == emulator-* ]]
 
-# The 0.24 release APK is ARM-only (see abiFilters in app/build.gradle.kts), so it cannot be
+# The 0.26 release APK is ARM-only (see abiFilters in app/build.gradle.kts), so it cannot be
 # installed on this x86_64 emulator. STEP 1 therefore opens the published 0.23, then installs
-# the 0.24 debug build (which keeps every ABI) and opens that; the signed release APK itself
+# the 0.26 debug build (which keeps every ABI) and opens that; the signed release APK itself
 # is verified by aapt/apksigner and the unit tests in earlier workflow steps.
-echo "STEP 1: install the published 0.23, open it, then install the 0.24 candidate debug build and open it"
+echo "STEP 1: install the published 0.23, open it, then install the 0.26 candidate debug build and open it"
 adb uninstall "$PKG" || true
 adb install /tmp/animalvoice-previous/Animal-Sounds-v0.23.apk
 # Nobody is here to answer Android's question about the microphone; a question left open would
@@ -27,7 +27,7 @@ adb shell input keyevent KEYCODE_HOME
 sleep 2
 adb uninstall "$PKG"
 adb install "$(find animalvoice/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
-new="$(state)"; grep -q "versionName=0.24" <<<"$new"; grep -q "versionCode=24 " <<<"$new"
+new="$(state)"; grep -q "versionName=0.26" <<<"$new"; grep -q "versionCode=26 " <<<"$new"
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO
 adb shell am start -W -S -n "$PKG/com.universalrp.animalvoice.MainActivity"
 sleep 5
@@ -44,4 +44,4 @@ adb shell settings put system font_scale 2.0
 adb shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/animalvoice-tests.txt
 grep -F 'OK (17 tests)' /tmp/animalvoice-tests.txt
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' /tmp/animalvoice-tests.txt
-echo "::notice title=Animal Sounds emulator tests::17 tests passed on Android 15; the published 0.23 and the 0.24 candidate both opened (the release APK is ARM-only and this emulator is x86_64)"
+echo "::notice title=Animal Sounds emulator tests::17 tests passed on Android 15; the published 0.23 and the 0.26 candidate both opened (the release APK is ARM-only and this emulator is x86_64)"
