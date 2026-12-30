@@ -62,7 +62,7 @@ jobs:
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
               ("phone-to-phone-v1.3.7", "Phone-to-Phone-v1.3.7.apk", 74763386, "2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768"),
               ("sms-guard-v1.1.28", "SMS-Guard-v1.1.28.apk", 1901697, "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4"),
-              ("vasanthi-ai-v1.1.6", "Vasanthi-AI-v1.1.6.apk", 45794346, "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829"),
+              ("vasanthi-ai-v1.1.7", "Vasanthi-AI-v1.1.7.apk", 38508151, "f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606"),
               ("oor-arivippu-v1.1.27", "Oor-Arivippu-v1.1.27.apk", 1806523, "24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1"),
               ("daily-vault-v0.5", "DailyVault-v0.5.apk", 11712552, "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55"),
               ("elderly-launcher-v1.9", "Elderly-Launcher-v1.9.apk", 1093887, "dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb"),
@@ -121,7 +121,7 @@ jobs:
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Phone-to-Phone-v1.3.7.apk
           test -s site/apks/SMS-Guard-v1.1.28.apk
-          test -s site/apks/Vasanthi-AI-v1.1.6.apk
+          test -s site/apks/Vasanthi-AI-v1.1.7.apk
           test -s site/apks/Oor-Arivippu-v1.1.27.apk
           test -s site/apks/DailyVault-v0.5.apk
           test -s site/apks/Elderly-Launcher-v1.9.apk

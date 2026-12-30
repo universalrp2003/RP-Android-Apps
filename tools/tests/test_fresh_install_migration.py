@@ -20,7 +20,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         pages = (ROOT / '.github/workflows/pages.yml').read_text()
         releases = (
             ('sms-guard-v1.1.28', 'SMS-Guard-v1.1.28.apk', '1.1.28', 1901697, '5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4'),
-            ('vasanthi-ai-v1.1.6', 'Vasanthi-AI-v1.1.6.apk', '1.1.6', 45794346, '5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829'),
+            ('vasanthi-ai-v1.1.7', 'Vasanthi-AI-v1.1.7.apk', '1.1.7', 38508151, 'f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606'),
             ('oor-arivippu-v1.1.27', 'Oor-Arivippu-v1.1.27.apk', '1.1.27', 1806523, '24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
             ('tamilan-store-v0.34', 'Tamilan-Store-v0.34.apk', '0.34', 1385143, 'bc9e9e4569532164dcb530fea99c554ed7810670b076242d5446b9e422d90d31'),

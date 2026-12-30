@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Vasanthi AI 1.1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7) · 2026-12-30
 - [Elderly Launcher 1.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.9) · 2026-12-30
 - [Tamilan Store 0.34](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34) · 2026-12-30
-- [Oor Arivippu 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -60,8 +60,8 @@ Hear spoken alerts without looking at the screen.<br>அறிவிப்பு
 
 Identify nearby sounds, such as a doorbell, in Tamil.<br>சுற்றுப்புற ஒலிகளைத் தமிழில் அறியலாம்.
 
-**[Download APK · 1.1.6](https://github.com/universalrp2003/RP-Android-Apps/releases/download/vasanthi-ai-v1.1.6/Vasanthi-AI-v1.1.6.apk)** · 45.8 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-vasanthi-ai) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6) · [Source](vasanthi/)
+**[Download APK · 1.1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/download/vasanthi-ai-v1.1.7/Vasanthi-AI-v1.1.7.apk)** · 38.5 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-vasanthi-ai) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7) · [Source](vasanthi/)
 
 ### Elderly Launcher (முதியவர் திரை)
 

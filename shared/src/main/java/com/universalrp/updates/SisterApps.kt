@@ -128,7 +128,7 @@ object SisterApps {
             tamilName = "என்னைச் சுற்றி",
             tagPrefix = "vasanthi-ai",
             version = "1.1.7",
-            publishedVersion = "1.1.6",
+            publishedVersion = "1.1.7",
             packageName = "com.universalrp.vasanthi",
             aboutLabel = "Vasanthi AI — GitHub release",
         ),
