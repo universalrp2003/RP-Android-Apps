@@ -1,3 +1,8 @@
+## Voice Notes 1.3.5
+
+- [Voice-Notes-v1.3.5.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.5/Voice-Notes-v1.3.5.apk): 1,952,870 bytes; SHA-256 `913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe`; code 9.
+- Published 2026-12-30T12:45:20Z (release 503917791, asset 971647975) by [run 52751747965](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52751747965) (`[publish-voicenotes]`): deterministic unit tests, lint and signed build in the publish workflow, then published; the public asset digest matches the built APK. The separate live HD playback lane was not part of this publication proof. Notes: `releases/voice-notes-v1.3.5.md`. No physical-phone test of these bytes is recorded.
+
 ## DailyVault 0.6
 
 - [DailyVault-v0.6.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.6/DailyVault-v0.6.apk): 1,313,236 bytes; SHA-256 `544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936`; code 6.

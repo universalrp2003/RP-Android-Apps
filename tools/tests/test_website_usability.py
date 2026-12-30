@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:14], ['app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio', 'app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message'])
+        self.assertEqual(ids[:14], ['app-voice-notes', 'app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio', 'app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'

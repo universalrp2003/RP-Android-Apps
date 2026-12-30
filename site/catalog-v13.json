@@ -112,15 +112,15 @@
       "name": "Voice Notes",
       "tamilName": "குரல் குறிப்பு",
       "packageName": "com.universalrp.voicenotes",
-      "version": "1.3.4",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.4/Voice-Notes-v1.3.4.apk",
-      "size": 13135195,
-      "sha256": "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4",
+      "version": "1.3.5",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.5/Voice-Notes-v1.3.5.apk",
+      "size": 1952870,
+      "sha256": "913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.5",
       "category": "daily",
       "offlineOnly": false,
-      "whatsNewEn": "Long notes no longer use the short-alert 4.2-second synthesis budget split between voices. Notes are split into at most 300-character clips, each with one 45-second total deadline…",
-      "whatsNewTa": "நீண்ட குறிப்புகளுக்கு குறுகிய அறிவிப்பின் 4.2 நொடி கால வரம்பு இனி பயன்படுத்தப்படாது. ஒவ்வொரு அதிகபட்ச 300 எழுத்துத் துண்டுக்கும் மொத்தம் 45 நொடிகள்; அதே மொழியில் தனித்த உயர்தரக்…"
+      "whatsNewEn": "Swapped Tamil/English labels fixed, language switches apply at once while dictating, leaving the app releases the microphone, deleting a note now asks first, and cleartext traffic is off.",
+      "whatsNewTa": "மாறிய தமிழ்/ஆங்கிலச் சொற்கள் சரி செய்யப்பட்டன; பேசும்போது மொழி மாற்றம் உடனே செயல்படும்; செயலியை விட்டு வெளியேறினால் மைக் உடனே நிற்கும்; குறிப்பை நீக்குவதற்கு முன் உறுதிப்படுத்தல் கேட்கும்; மறைகுறியில்லா இணையம் முடக்கப்பட்டது."
     },
     {
       "id": "vasanthi",

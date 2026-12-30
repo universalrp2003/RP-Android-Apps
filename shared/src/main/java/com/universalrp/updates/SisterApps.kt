@@ -118,7 +118,7 @@ object SisterApps {
             tamilName = "குரல் குறிப்பு",
             tagPrefix = "voice-notes",
             version = "1.3.5",
-            publishedVersion = "1.3.4",
+            publishedVersion = "1.3.5",
             packageName = "com.universalrp.voicenotes",
             aboutLabel = "Voice Notes — GitHub release",
         ),
