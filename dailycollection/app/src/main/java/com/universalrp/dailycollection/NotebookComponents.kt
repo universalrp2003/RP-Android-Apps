@@ -288,7 +288,7 @@ private fun buildLedgerBookView(state: NotebookState, book: Book, today: LocalDa
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun LedgerBook(state: NotebookState, book: Book, search: String, modifier: Modifier,
     tamilDateEnabled: Boolean = false, requestedPageDate: LocalDate? = null,
-    onArchivePage: (Loan, NotebookPage) -> Unit = { _, _ -> }, onReorder: (Loan, NotebookPage) -> Unit = { _, _ -> }, onOpen: (Loan, Int?, Boolean) -> Unit, privacy: DialogProperties = DialogProperties()) {
+    onArchivePage: (Loan, NotebookPage) -> Unit = { _, _ -> }, onReorder: (Loan, NotebookPage) -> Unit = { _, _ -> }, privacy: DialogProperties = DialogProperties(), onOpen: (Loan, Int?, Boolean) -> Unit) {
     var zoom by remember(book.id) { mutableStateOf(1f) }
     var pinchEnabled by remember { mutableStateOf(false) }
     val baseDensity = LocalDensity.current
