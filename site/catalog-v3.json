@@ -118,7 +118,7 @@
       "sha256": "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4",
       "category": "daily",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Long notes no longer use the short-alert 4.2-second synthesis budget split between voices. Notes are split into at most 300-character clips, each with one 45-second total deadline…",
       "whatsNewTa": "நீண்ட குறிப்புகளுக்கு குறுகிய அறிவிப்பின் 4.2 நொடி கால வரம்பு இனி பயன்படுத்தப்படாது. ஒவ்வொரு அதிகபட்ச 300 எழுத்துத் துண்டுக்கும் மொத்தம் 45 நொடிகள்; அதே மொழியில் தனித்த உயர்தரக்…"
     },

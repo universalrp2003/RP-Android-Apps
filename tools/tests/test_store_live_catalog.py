@@ -24,7 +24,7 @@ class CatalogGenerationTest(unittest.TestCase):
         # Honest-catalog corrections in generate(): these two apps use the network, so live
         # feeds must not inherit the frozen snapshot's offlineOnly flag (see build_store_catalog).
         for app in expected['apps']:
-            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'pulseeq', 'oorarivippu', 'dailyvault'):
+            if app['id'] in ('filemanager', 'appdisabler', 'secretmessage', 'phonetophone', 'tvguard', 'pulseeq', 'oorarivippu', 'dailyvault', 'voicenotes'):
                 app['offlineOnly'] = False
         self.assertEqual(expected, module.generate(self.snapshot, self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):
@@ -197,7 +197,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((next(a for a in bundled if a['id'] == 'animalvoice')['version'], sounds['version']), ('0.22', '0.26'))
         self.assertEqual((sounds['size'], sounds['sha256']),
                          (21887356, '9020cc91d663afbf8bdb2e3885927149984aa4cc5c1da2a31067c35566ce84bb'))
-        dynamic_ids = ('radio', 'pulseeq', 'oorarivippu', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney', 'dailyvault')
+        dynamic_ids = ('radio', 'pulseeq', 'oorarivippu', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney', 'dailyvault', 'voicenotes')
         self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', 'dailycollection', 'filemanager', *dynamic_ids)],
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
@@ -214,6 +214,10 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertEqual(bundled_pulse[key], live_pulse[key])
         self.assertEqual((live_pulse['size'], live_pulse['sha256'], live_pulse['offlineOnly']),
                          (1449946, '8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70', False))
+        # Voice Notes 1.3.5 honest-catalog correction: live feeds are not offline-only
+        # (online HD neural playback plus automatic update checks); frozen snapshot keeps flag.
+        live_notes = next(a for a in current['apps'] if a['id'] == 'voicenotes')
+        self.assertFalse(live_notes['offlineOnly'])
         # DailyVault 0.6 honest-catalog correction: live feeds are not offline-only
         # (daily release-metadata check); the frozen snapshot keeps its flag.
         live_vault = next(a for a in current['apps'] if a['id'] == 'dailyvault')
@@ -438,6 +442,11 @@ class GalleryCatalogTest(unittest.TestCase):
         # the shipped Store fallback snapshot keeps its original flag.
         vault = next(a for a in expected if a["id"] == "dailyvault")
         vault["offlineOnly"] = False
+        # Honest-catalog correction (Voice Notes 1.3.5): live feeds mark Voice Notes
+        # not-offline-only (online HD neural playback + automatic update checks);
+        # the shipped Store fallback snapshot keeps its original flag.
+        notes = next(a for a in expected if a["id"] == "voicenotes")
+        notes["offlineOnly"] = False
         pin = json.loads((ROOT / "docs/smart-file-manager-v0.11-publication-authorization.json").read_text())
         self.assertEqual(fm["version"], "0.10")  # shipped Store fallback remains immutable
         fm.update(version="0.11", size=pin["apk_bytes"], sha256=pin["apk_sha256"],
