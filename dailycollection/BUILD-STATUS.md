@@ -19,3 +19,10 @@ https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47670214957/arti
 The sandbox could not download artifact bytes because the artifact storage host is inaccessible here. APK byte digest is therefore supplied inside the CI artifact, not independently verified locally.
 
 No emulator or physical-phone execution performed for this candidate. Owner testing/approval is pending. No public release, catalog or website change. Weekly Money remains unchanged. Publication must wait for owner approval.
+
+## Publication
+
+1.1 is published by the candidate workflow's publish job on this marker
+commit, from the exact signed candidate bytes that passed unit tests,
+release lint and the Android 15 emulator instrumented tests. Not
+phone-tested.
