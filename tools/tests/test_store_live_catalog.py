@@ -452,6 +452,12 @@ class GalleryCatalogTest(unittest.TestCase):
         # not-offline-only (online HD neural playback + automatic update checks);
         # the shipped Store fallback snapshot keeps its original flag.
         notes = next(a for a in expected if a["id"] == "voicenotes")
+        self.assertEqual(notes["version"], "1.3.4")  # shipped Store fallback remains immutable
+        notes.update(version="1.3.5", size=1952870, sha256="913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe",
+                     url=notes["url"].replace("1.3.4", "1.3.5"),
+                     releaseUrl=notes["releaseUrl"].replace("v1.3.4", "v1.3.5"),
+                     whatsNewEn="Swapped Tamil/English labels fixed, language switches apply at once while dictating, leaving the app releases the microphone, deleting a note now asks first, and cleartext traffic is off.",
+                     whatsNewTa="மாறிய தமிழ்/ஆங்கிலச் சொற்கள் சரி செய்யப்பட்டன; பேசும்போது மொழி மாற்றம் உடனே செயல்படும்; செயலியை விட்டு வெளியேறினால் மைக் உடனே நிற்கும்; குறிப்பை நீக்குவதற்கு முன் உறுதிப்படுத்தல் கேட்கும்; மறைகுறியில்லா இணையம் முடக்கப்பட்டது.")
         notes["offlineOnly"] = False
         pin = json.loads((ROOT / "docs/smart-file-manager-v0.11-publication-authorization.json").read_text())
         self.assertEqual(fm["version"], "0.10")  # shipped Store fallback remains immutable

@@ -59,7 +59,7 @@ jobs:
               # byte-checked at GitHub instead of duplicated in the Pages artifact.
               ("live-guard-v3.22", "CleanSweep-v3.22.apk", 2892852, "a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3"),
               ("tamilan-store-v0.35", "Tamilan-Store-v0.35.apk", 1385267, "04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c"),
-              ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
+              ("voice-notes-v1.3.5", "Voice-Notes-v1.3.5.apk", 1952870, "913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe"),
               ("phone-to-phone-v1.3.7", "Phone-to-Phone-v1.3.7.apk", 74763386, "2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768"),
               ("sms-guard-v1.1.28", "SMS-Guard-v1.1.28.apk", 1901697, "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4"),
               ("vasanthi-ai-v1.1.7", "Vasanthi-AI-v1.1.7.apk", 38508151, "f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606"),
@@ -118,7 +118,7 @@ jobs:
           test -s site/apks/Animal-Sounds-v0.26.apk
           test -s site/apks/Weekly-Money-v1.8.1.apk
           test -s site/apks/Tamilan-Store-v0.35.apk
-          test -s site/apks/Voice-Notes-v1.3.4.apk
+          test -s site/apks/Voice-Notes-v1.3.5.apk
           test -s site/apks/Phone-to-Phone-v1.3.7.apk
           test -s site/apks/SMS-Guard-v1.1.28.apk
           test -s site/apks/Vasanthi-AI-v1.1.7.apk

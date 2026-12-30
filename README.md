@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Voice Notes 1.3.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.5) · 2026-12-30
 - [DailyVault 0.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6) · 2026-12-30
 - [Animal Sounds 0.26](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.26) · 2026-12-30
-- [Tamilan Store 0.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.35) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -199,8 +199,8 @@ Write and organize notes.<br>குறிப்புகளை எழுதி �
 
 Dictate a note in Tamil or English and hear it read back.<br>குறிப்பைப் பேசி எழுதி மீண்டும் கேட்கலாம்.
 
-**[Download APK · 1.3.4](https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.4/Voice-Notes-v1.3.4.apk)** · 13.1 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voice-notes) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4) · [Source](voicenotes/)
+**[Download APK · 1.3.5](https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.5/Voice-Notes-v1.3.5.apk)** · 2.0 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voice-notes) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.5) · [Source](voicenotes/)
 
 ### Smart Gallery (ஸ்மார்ட் கேலரி)
 

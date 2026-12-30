@@ -5,10 +5,10 @@ PulseEQ|பல்ஸ்இக்யூ|https://github.com/universalrp2003/RP-And
 RP Vocal Remover Studio|இசை மட்டும் வேண்டும்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16
 Oor Arivippu|ஊர் அறிவிப்பு|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.26
 Secret Message|இரகசிய செய்தி|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.2.0
-Voice Notes|குரல் குறிப்பு|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4
+Voice Notes|குரல் குறிப்பு|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.5
 Vasanthi AI|என்னைச் சுற்றி|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.6
 Elderly Launcher|முதியவர் திரை|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8
-DailyVault|தினக்கணக்கு|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5
+DailyVault|தினக்கணக்கு|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6
 Android TV Guard|டிவி காவலன்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.11
 System App Disabler|சிஸ்டம் செயலி முடக்கி|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.5
 Weekly Money|வார வசூல்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7
