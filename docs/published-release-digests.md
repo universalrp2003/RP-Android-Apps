@@ -840,6 +840,11 @@ Exact `CleanSweep-v2.97.apk`: **14,784,299B**, SHA-256 `121b2c757996910849c76b70
 - APK: 7,483,207 bytes, SHA-256 `b4e1ac9625d0576691c1a20605b5375f664ecfe3863b52c7821fce6ae4e4ad23`.
 - Same package and signer, code 16. Android 15 and 1.3 synthetic in-place upgrade passed; user reports phone features work but installed APK hash not checked. [Receipt](weekly-money-1.4-publication-receipt.json).
 
+## Weekly Money 1.8 — public
+
+- [Weekly-Money-v1.8.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.8/Weekly-Money-v1.8.apk): 1,370,882 bytes; SHA-256 `9029975f04ec82984e96430cdeef3a5b33b42423d51075373146b88b623c2ecc`.
+- Exact signed candidate from CI run 52701579266 (unit tests plus `:weeklymoney:assembleRelease`; badging/signer/versionCode 20/versionName 1.8 verified in the workflow) published without rebuild by publisher run 52702280864. The size drop from 1.7 is R8/resource shrinking in the current build (1.7 was built unminified). Not installed on a physical phone; no emulator upgrade run for 1.8. [Receipt](weekly-money-1.8-publication-receipt.json).
+
 ## Weekly Money 1.7 — public
 
 - [Weekly-Money-v1.7.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.7/Weekly-Money-v1.7.apk): 7,499,595 bytes; SHA-256 `0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a`.

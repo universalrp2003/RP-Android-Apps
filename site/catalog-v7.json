@@ -202,15 +202,15 @@
       "name": "Weekly Money",
       "tamilName": "வார வசூல்",
       "packageName": "com.universalrp.weeklymoney.preview.notebook",
-      "version": "1.7",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.7/Weekly-Money-v1.7.apk",
-      "size": 7499595,
-      "sha256": "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7",
+      "version": "1.8",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.8/Weekly-Money-v1.8.apk",
+      "size": 1370882,
+      "sha256": "9029975f04ec82984e96430cdeef3a5b33b42423d51075373146b88b623c2ecc",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.8",
       "category": "daily",
-      "offlineOnly": true,
-      "whatsNewEn": "After saving a collection, the book stays on the page you were viewing instead of jumping to the last page.",
-      "whatsNewTa": "ஒரு வசூலைச் சேமித்த பிறகு புத்தகம் தானாகக் கடைசிப் பக்கத்திற்குத் தாவாது; பார்த்துக்கொண்டிருந்த பக்கத்திலேயே இருக்கும்."
+      "offlineOnly": false,
+      "whatsNewEn": "Archived books are now fully read-only in History Mode; Tamil loan dates now cover 2026–2027; locking the app also clears pending backup buffers and the week-picker now respects the screenshot setting.",
+      "whatsNewTa": "காப்பகப் புத்தகங்கள் இனி வரலாற்றுப் பார்வையில் முழுமையாகப் படிக்க மட்டுமே; தமிழ் தேதி அட்டவணை 2027 வரை நீட்டிக்கப்பட்டது; பூட்டும்போது தற்காலிகத் தரவுகளும் அழிக்கப்படும்."
     },
     {
       "id": "animalvoice",

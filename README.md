@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Weekly Money 1.8](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.8) · 2026-12-30
 - [Vasanthi AI 1.1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/vasanthi-ai-v1.1.7) · 2026-12-30
 - [Elderly Launcher 1.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.9) · 2026-12-30
-- [Tamilan Store 0.34](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -140,8 +140,8 @@ Record daily collections. This separate ledger cannot import Weekly Money backup
 
 Track weekly collections offline. Keep both your master password and an external encrypted backup.<br>முதன்மைக் கடவுச்சொல்லையும் வெளிப்புறக் காப்புப் பிரதியையும் பாதுகாக்கவும்.
 
-**[Download APK · 1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.7/Weekly-Money-v1.7.apk)** · 7.5 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-weekly-money) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) · [Source](weeklymoney/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html)
+**[Download APK · 1.8](https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.8/Weekly-Money-v1.8.apk)** · 1.4 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-weekly-money) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.8) · [Source](weeklymoney/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html)
 
 ### DailyVault (தினக்கணக்கு)
 

@@ -54,7 +54,7 @@ jobs:
               ("tamilan-keyboard-v1.23", "Tamilan-Keyboard-v1.23.apk", 927578, "e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535"),
               ("kurippu-v1.5", "Kurippu-v1.5.apk", 1206530, "67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c"),
               ("animal-sounds-v0.23", "Animal-Sounds-v0.23.apk", 52813729, "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6"),
-              ("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a"),
+              ("weekly-money-v1.8", "Weekly-Money-v1.8.apk", 1370882, "9029975f04ec82984e96430cdeef3a5b33b42423d51075373146b88b623c2ecc"),
               # Retention rule: the current APK of every app. Historical releases are
               # byte-checked at GitHub instead of duplicated in the Pages artifact.
               ("live-guard-v3.22", "CleanSweep-v3.22.apk", 2892852, "a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3"),
@@ -116,7 +116,7 @@ jobs:
           test -s site/apks/System-App-Disabler-v0.6.0.apk
           test -s site/apks/RP-Astrology-v0.8.14.apk
           test -s site/apks/Animal-Sounds-v0.23.apk
-          test -s site/apks/Weekly-Money-v1.7.apk
+          test -s site/apks/Weekly-Money-v1.8.apk
           test -s site/apks/Tamilan-Store-v0.34.apk
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Phone-to-Phone-v1.3.7.apk
