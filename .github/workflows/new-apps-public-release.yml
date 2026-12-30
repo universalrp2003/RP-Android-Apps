@@ -13,6 +13,7 @@ on:
       - "releases/tamilan-store-v0.26.md"
       - "releases/tamilan-store-v0.27.md"
       - "releases/daily-vault-v0.5.md"
+      - "releases/daily-vault-v0.6.md"
   workflow_dispatch:
     inputs:
       app:
@@ -71,8 +72,8 @@ jobs:
               ;;
             dailyvault)
               echo 'module=dailyvault' >> "$GITHUB_OUTPUT"
-              echo 'version=0.5' >> "$GITHUB_OUTPUT"
-              echo 'code=5' >> "$GITHUB_OUTPUT"
+              echo 'version=0.6' >> "$GITHUB_OUTPUT"
+              echo 'code=6' >> "$GITHUB_OUTPUT"
               echo 'slug=daily-vault' >> "$GITHUB_OUTPUT"
               echo 'label=DailyVault' >> "$GITHUB_OUTPUT"
               ;;
@@ -146,7 +147,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
-          script: python3 dailyvault/tools/emulator-smoke.py release-assets/DailyVault-v0.5.apk
+          script: python3 dailyvault/tools/emulator-smoke.py release-assets/DailyVault-v0.6.apk
 
       - name: Upload Daily Vault emulator evidence (synthetic data only)
         if: always() && matrix.app == 'dailyvault'

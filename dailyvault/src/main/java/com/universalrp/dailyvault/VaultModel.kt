@@ -30,6 +30,18 @@ class VaultModel(app: Application) : AndroidViewModel(app) {
 
     init { openLocal() }
 
+    /**
+     * Drops a stale banner before a dialog opens or is dismissed, so an old
+     * failure never appears inside a newly opened editor/password dialog.
+     * Never touches state while work is running; a success callback sets a
+     * fresh status after this and is not cleared by closing its dialog.
+     */
+    fun clearStatus() {
+        if (!state.value.busy) {
+            _state.value = state.value.copy(status = "")
+        }
+    }
+
     private fun exists() = vault.baseFile.exists() || File(vault.baseFile.path + ".bak").exists()
 
     private fun openLocal() {

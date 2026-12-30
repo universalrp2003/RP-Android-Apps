@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.universalrp.updates.AppLanguage
+import com.universalrp.updates.AppLanguageState
+import com.universalrp.updates.SisterApps
+import com.universalrp.updates.StoreUpdateRouter
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
 import java.time.*
@@ -58,8 +62,14 @@ class MainActivity : FragmentActivity() {
     private var restoreUri by mutableStateOf<Uri?>(null)
     private var now by mutableLongStateOf(System.currentTimeMillis())
     private var clearPasswords: () -> Unit = {}
-    private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { exportUri = it }
-    private val restore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { restoreUri = it }
+    private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        if (it != null) model.clearStatus()
+        exportUri = it
+    }
+    private val restore = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.clearStatus()
+        restoreUri = it
+    }
 
     override fun onStart() { super.onStart(); now = System.currentTimeMillis() }
     override fun onStop() { clearPasswords(); super.onStop() }
@@ -67,10 +77,20 @@ class MainActivity : FragmentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Migrate the old per-activity "tamil" boolean once into the shared
+        // AppLanguageState store, then stay in sync with every RP Ideas screen.
+        val sharedLanguage = getSharedPreferences("app_interface_language", MODE_PRIVATE)
+        if (!sharedLanguage.contains("language")) {
+            val legacyTamil = getPreferences(0).getBoolean("tamil", true)
+            sharedLanguage.edit()
+                .putString("language", if (legacyTamil) AppLanguage.TAMIL.preferenceValue else AppLanguage.ENGLISH.preferenceValue)
+                .apply()
+        }
+        AppLanguageState.initialize(this)
         // Owner-requested: normal screenshot/recording and recents behavior. No app-opening gate.
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
-            var tamil by rememberSaveable { mutableStateOf(getPreferences(0).getBoolean("tamil", true)) }
+            val tamil = AppLanguageState.current == AppLanguage.TAMIL
             var page by rememberSaveable { mutableIntStateOf(0) }
             var notes by rememberSaveable { mutableStateOf(false) }
             val listState = rememberLazyListState()
@@ -124,7 +144,7 @@ class MainActivity : FragmentActivity() {
                         TopAppBar(title = {
                             Text(bi("தினக்கணக்கு", "Daily Vault"), fontWeight = FontWeight.Bold)
                         }, actions = {
-                            TextButton(onClick = { tamil = !tamil; getPreferences(0).edit().putBoolean("tamil", tamil).apply() }) {
+                            TextButton(onClick = { AppLanguageState.toggle(this@MainActivity) }) {
                                 Text(if (tamil) "English" else "தமிழ்")
                             }
                             IconButton(onClick = { help = true }) { Icon(Icons.Outlined.Info, bi("உதவி மற்றும் பற்றி", "Help and about")) }
@@ -144,7 +164,7 @@ class MainActivity : FragmentActivity() {
                         val addLabel = if (page == 1 && notes) bi("குறிப்பு சேர்", "Add note") else bi("செலவு சேர்", "Add spending")
                         if (state.unlocked && page != 2) ExtendedFloatingActionButton(
                             modifier = Modifier.semantics { contentDescription = addLabel },
-                            onClick = { draft = Entry(title = "", category = if (page == 1 && notes) "Note" else "General", paise = if (page == 1 && notes) null else 0, note = "") },
+                            onClick = { model.clearStatus(); draft = Entry(title = "", category = if (page == 1 && notes) "Note" else "General", paise = if (page == 1 && notes) null else 0, note = "") },
                             icon = { Icon(Icons.Outlined.Add, null) },
                             text = { Text(addLabel) },
                             expanded = true,
@@ -178,7 +198,7 @@ class MainActivity : FragmentActivity() {
                                 if (state.needsRecovery) item {
                                     Panel(bi("பழைய பதிவுகளை மீட்டெடுக்கவும்", "Recover previous records")) {
                                         Text(bi("பழைய கடவுச்சொல் பூட்டு அல்லது சாதனச் சாவி சிக்கல் காரணமாகக் கோப்பைத் திறக்க முடியவில்லை. எதுவும் அழிக்கப்படவில்லை. பழைய கோப்பின் கடவுச்சொல்லை ஒருமுறை பயன்படுத்தவும். சாதனச் சாவி சேமிப்பு தோல்வியெனில் கடைசியாக மீட்ட காப்பின் கடவுச்சொல்லைப் பயன்படுத்தவும். அல்லது காப்பை மீட்டெடுக்கவும்.", "An older password-only vault or unavailable device key could not be opened. Nothing was erased. Recover once with the previous vault password (or the last restored backup password if automatic opening failed), or restore an encrypted backup."))
-                                        Button(onClick = { recovery = true }, enabled = !state.busy) { Text(bi("பழைய கோப்பை மீட்டெடு", "Recover old vault")) }
+                                        Button(onClick = { model.clearStatus(); recovery = true }, enabled = !state.busy) { Text(bi("பழைய கோப்பை மீட்டெடு", "Recover old vault")) }
                                         OutlinedButton(onClick = { restore.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text(bi("காப்பிலிருந்து மீட்டெடு", "Restore a backup")) }
                                     }
                                 }
@@ -198,7 +218,7 @@ class MainActivity : FragmentActivity() {
                                         StatCard(bi("இந்த மாதம்", "This month"), money(VaultCore.total(month)), Modifier.weight(1f))
                                         StatCard(bi("மொத்தச் செலவு", "All spending"), money(VaultCore.total(state.entries)), Modifier.weight(1f))
                                     } }
-                                    item { OutlinedButton(onClick = { notes = true; page = 1; draft = Entry(title = "", category = "Note", paise = null, note = "") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                                    item { OutlinedButton(onClick = { model.clearStatus(); notes = true; page = 1; draft = Entry(title = "", category = "Note", paise = null, note = "") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                                         Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(8.dp)); Text(bi("ஒரு குறிப்பை எழுதுங்கள்", "Write a note instead"))
                                     } }
                                     val monthlySpending = month.filter { it.paise != null }
@@ -216,7 +236,7 @@ class MainActivity : FragmentActivity() {
                                     item { SectionTitle(bi("சமீபத்திய பதிவுகள்", "Recent activity"), bi("அனைத்தையும் பார்", "View all")) { page = 1 } }
                                     if (state.entries.isEmpty()) item { EmptyRecords(tamil, false) }
                                     items(state.entries.sortedByDescending { it.time }.take(3), key = { it.id }) { entry ->
-                                        RecordCard(entry, tamil, state.busy, onEdit = { draft = entry }, onDelete = { deleting = entry })
+                                        RecordCard(entry, tamil, state.busy, onEdit = { model.clearStatus(); draft = entry }, onDelete = { deleting = entry })
                                     }
                                 }
                                 1 -> {
@@ -236,7 +256,7 @@ class MainActivity : FragmentActivity() {
                                     }.sortedByDescending { it.time }
                                     item { Text(bi("${filtered.size} பதிவுகள்", "${filtered.size} records"), style = MaterialTheme.typography.labelLarge) }
                                     if (filtered.isEmpty()) item { EmptyRecords(tamil, search.isNotBlank()) }
-                                    items(filtered, key = { it.id }) { entry -> RecordCard(entry, tamil, state.busy, { draft = entry }, { deleting = entry }) }
+                                    items(filtered, key = { it.id }) { entry -> RecordCard(entry, tamil, state.busy, { model.clearStatus(); draft = entry }, { deleting = entry }) }
                                 }
                                 2 -> {
                                     item { Text(bi("காப்பும் மீட்பும்", "Backup & restore"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
@@ -268,23 +288,38 @@ class MainActivity : FragmentActivity() {
                         Text(bi("செலவு சேர் மூலம் தொகை, வகை, தேதி மற்றும் விவரங்களைப் பதிவு செய்யுங்கள். பணத் தொகை இல்லாத தகவல்களை குறிப்புகள் பகுதியில் சேமிக்கவும். தேடல், திருத்தம் மற்றும் உறுதிப்படுத்திய நீக்கம் உண்டு.", "Use Add spending to record an amount, category, date and details. Keep information without an amount in Notes. Search, edit and confirmed deletion are available."))
                         Text(bi("விளம்பர SDK இல்லை. திறக்கும்போது தினசரி பதிப்பு விவரம் மட்டும் சரிபார்க்கப்படும்; பதிவுகள், குறிப்புகள், கடவுச்சொற்கள் அல்லது காப்புகள் அனுப்பப்படாது. தளத்திற்கு வழக்கமான IP போன்ற இணைப்பு விவரங்கள் தெரியலாம்.", "No advertising SDK. A daily foreground update-metadata check may contact the official site/GitHub; records, notes, passwords and backups are not sent. The hosting provider can receive ordinary connection metadata such as your IP."))
                         Text(bi("காப்புகள் AES-GCM மறைகுறியாக்கத்துடன் கடவுச்சொல்லால் பாதுகாக்கப்படும். இது தனியாகப் பாதுகாப்பு ஆய்வு செய்யப்பட்ட கடவுச்சொல் மேலாளர் அல்ல. போனின் திரைப் பூட்டைப் பயன்படுத்துங்கள்.", "Backup files use password-protected AES-GCM encryption. This is not an independently security-audited password manager. Use your phone's screen lock."))
-                        Text(bi("உருவாக்கம்: ரமேஷ்பிரதாப் R · மென்பொருள் உதவி: Arena.ai Agent Mode", "Developed by Rameshprathap R · software assistance: Arena.ai Agent Mode"), style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { openLink("https://universalrp2003.github.io/RP-Android-Apps/#app-daily-vault") }) { Text(bi("அதிகாரப்பூர்வ இணையதளம்", "Official website")) }
+                        Text(bi("திட்ட உருவாக்கம்: Ramesh prathap .R · universalrp2003@gmail.com · மென்பொருள் உதவி: Arena.ai Agent Mode", "Project development: Ramesh prathap .R · universalrp2003@gmail.com · software assistance: Arena.ai Agent Mode"), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { if (!StoreUpdateRouter.openWebsite(this@MainActivity, "dailyvault")) openLink(SisterApps.OFFICIAL_WEBSITE_URL) }) { Text(bi("அதிகாரப்பூர்வ இணையதளம்", "Official website")) }
+                        TextButton(onClick = { openLink(SisterApps.GITHUB_REPO_URL) }) { Text(bi("RP-Android-Apps GitHub களஞ்சியம்", "RP-Android-Apps GitHub Repository")) }
+                        SisterApps.byId("dailyvault")?.let { app ->
+                            TextButton(onClick = { openLink(SisterApps.releaseUrl(app)) }) { Text(bi("தினக்கணக்கு / DailyVault — சமீபத்திய பொதுப் பதிப்பு", "Latest public DailyVault release")) }
+                        }
+                        TextButton(onClick = { openLink(SisterApps.OFFICIAL_WEBSITE_URL + "#app-daily-vault") }) { Text(bi("வழிகாட்டி — இந்தச் செயலியை எப்படிப் பயன்படுத்துவது (இணையதளப் பகுதி)", "Guide — how to use this app (website section)")) }
                         TextButton(onClick = { openLink("mailto:universalrp2003@gmail.com") }) { Text("universalrp2003@gmail.com") }
+                        Text(bi("எமது செயலிகள்", "Our apps"), style = MaterialTheme.typography.titleSmall)
+                        SisterApps.all.forEachIndexed { index, app ->
+                            val primary = if (tamil && app.tamilName.isNotBlank()) app.tamilName else app.name
+                            val secondary = if (tamil) app.name else app.tamilName
+                            val displayName = if (secondary.isBlank() || secondary == primary || primary.contains(secondary)) primary else "$primary · $secondary"
+                            Text("${index + 1}. $displayName", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(bi("ஆண்ட்ராய்டு பாதுகாப்பு எச்சரிக்கையைத் தவிர்க்க வேண்டாம்.", "Do not bypass an Android security warning."), style = MaterialTheme.typography.bodySmall)
                     }
                 }, confirmButton = { TextButton(onClick = { help = false }) { Text(bi("மூடு", "Close")) } })
-                draft?.let { entry -> EntryEditor(entry, tamil, state.busy, state.status == "failed", { draft = null }) { edited -> model.save(edited) { draft = null } } }
+                // Cancel/dismiss clears any stale failure; a successful save sets a fresh
+                // "saved" status before its callback closes the editor, so it is kept.
+                draft?.let { entry -> EntryEditor(entry, tamil, state.busy, state.status == "failed", { model.clearStatus(); draft = null }) { edited -> model.save(edited) { draft = null } } }
                 deleting?.let { entry -> AlertDialog(onDismissRequest = { if (!state.busy) deleting = null }, title = { Text(bi("பதிவை நீக்கவா?", "Delete this record?")) }, text = { Text(entry.title + "\n\n" + bi("இதை மீட்டெடுக்க முடியாது.", "This cannot be undone.")) },
                     confirmButton = { TextButton(onClick = { model.delete(entry.id) { deleting = null } }, enabled = !state.busy) { Text(bi("நீக்கு", "Delete")) } },
                     dismissButton = { TextButton(onClick = { deleting = null }, enabled = !state.busy) { Text(bi("ரத்து", "Cancel")) } }) }
                 exportUri?.let { uri -> key(uri, passwordEpoch) {
-                    PasswordDialog(tamil, state.busy, "export", state.status, onClose = { exportUri = null }) { text -> model.export(uri, text) { exportUri = null } }
+                    PasswordDialog(tamil, state.busy, "export", state.status, onClose = { model.clearStatus(); exportUri = null }) { text -> model.export(uri, text) { exportUri = null } }
                 } }
                 restoreUri?.let { uri -> key(uri, passwordEpoch) {
-                    PasswordDialog(tamil, state.busy, "restore", state.status, onClose = { restoreUri = null }) { text -> model.restore(uri, text) { restoreUri = null; page = 0 } }
+                    PasswordDialog(tamil, state.busy, "restore", state.status, onClose = { model.clearStatus(); restoreUri = null }) { text -> model.restore(uri, text) { restoreUri = null; page = 0 } }
                 } }
                 if (recovery) key(passwordEpoch) {
-                    PasswordDialog(tamil, state.busy, "recovery", state.status, onClose = { recovery = false }) { text -> model.recoverLegacy(text) { recovery = false } }
+                    PasswordDialog(tamil, state.busy, "recovery", state.status, onClose = { model.clearStatus(); recovery = false }) { text -> model.recoverLegacy(text) { recovery = false } }
                 }
             }
         }
@@ -411,7 +446,7 @@ private fun EntryEditor(entry: Entry, tamil: Boolean, busy: Boolean, saveFailed:
                 Icon(Icons.Outlined.Event, null); Spacer(Modifier.width(8.dp)); Text(date.toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy", if (tamil) Locale("ta", "IN") else Locale("en", "IN"))))
             }
             OutlinedButton(onClick = { TimePickerDialog(context, { _, h, m -> date = date.withHour(h).withMinute(m) }, date.hour, date.minute, android.text.format.DateFormat.is24HourFormat(context)).show() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Schedule, null); Spacer(Modifier.width(8.dp)); Text(date.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")))
+                Icon(Icons.Outlined.Schedule, null); Spacer(Modifier.width(8.dp)); Text(date.toLocalTime().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")))
             }
             OutlinedTextField(note, { note = it.take(20_000) }, enabled = !busy, modifier = Modifier.fillMaxWidth(), label = { Text(bi("விவரம் / முக்கியத் தகவல்", "Details / important information")) }, minLines = 3)
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)

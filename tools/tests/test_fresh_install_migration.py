@@ -91,7 +91,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'vasanthi': ('1.1.7', '10', 'vasanthi-ai-v1.1.7'),
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.9', '10', 'elderly-launcher-v1.9'),
-            'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
+            'dailyvault': ('0.6', '6', 'daily-vault-v0.6'),
             'tamilanstore': ('0.35', '37', 'tamilan-store-v0.35'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
@@ -148,7 +148,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         self.assertIn('- dailyvault', workflow)
         self.assertIn("echo 'version=0.27'", workflow)
         self.assertNotIn("echo 'version=0.24'", workflow)
-        self.assertIn("echo 'version=0.5'", workflow)
+        self.assertIn("echo 'version=0.6'", workflow)
         self.assertIn('app: ${{ fromJSON(', workflow)
         self.assertIn("format('[\"{0}\"]', inputs.app)", workflow)
         self.assertIn("if: ${{ env.PUBLISH_REQUESTED == 'true' }}", workflow)
