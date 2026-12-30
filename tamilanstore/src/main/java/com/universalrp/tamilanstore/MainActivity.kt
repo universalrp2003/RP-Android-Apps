@@ -123,6 +123,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var message by remember { mutableStateOf("") }
+            var canInstall by remember { mutableStateOf(packageManager.canRequestPackageInstalls()) }
+            val sourcePermissionMessageTa = "இந்த மூலத்திற்கு அனுமதி தேவை. பட்டியலின் கீழே உள்ள 'தமிழன்' செயலிக்கு அனுமதி அளித்துவிட்டு தொடர் அழுத்தவும்; பாதுகாப்புச் சோதனையை அணைக்க வேண்டாம்."
+            val sourcePermissionMessageEn = "Source permission needed. Scroll to 'தமிழன்' in Install unknown apps, allow it, then Resume; never disable Play Protect."
+            LaunchedEffect(foreground) {
+                if (!foreground) return@LaunchedEffect
+                canInstall = packageManager.canRequestPackageInstalls()
+                if (canInstall && (message == sourcePermissionMessageTa || message == sourcePermissionMessageEn)) message = ""
+            }
             val scope = rememberCoroutineScope()
             val installedApps = remember(packageRevision, model.apps, model.batch.index, model.batch.stage) { model.apps.associate { it.id to model.installed(it) } }
             val updateCount = model.apps.count { InstalledStatus.resolve(installedApps[it.id], it.version) == AppStatus.UPDATE_AVAILABLE }
@@ -181,8 +189,7 @@ class MainActivity : ComponentActivity() {
                 val app = model.currentBatchApp() ?: return@LaunchedEffect
                 if (!packageManager.canRequestPackageInstalls()) {
                     model.pauseBatch()
-                    message = bi("இந்த மூலத்திற்கு அனுமதி தேவை. அனுமதித்த பின் தொடரவும்; பாதுகாப்புச் சோதனையை அணைக்க வேண்டாம்.",
-                        "Source permission needed. Allow this source, then Resume; never disable Play Protect.")
+                    message = bi(sourcePermissionMessageTa, sourcePermissionMessageEn)
                     return@LaunchedEffect
                 }
                 try {
@@ -313,7 +320,7 @@ class MainActivity : ComponentActivity() {
                                                         if (!foreground) return@launch
                                                         if (!packageManager.canRequestPackageInstalls()) {
                                                             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                                                            message = bi("அனுமதித்தால் திரும்பி வந்து நிறுவு அழுத்தவும். பாதுகாப்புச் சோதனையை அணைக்க வேண்டாம்.", "If you allow this source, return and tap Install. Never disable Play Protect.")
+                                                            message = bi(sourcePermissionMessageTa, sourcePermissionMessageEn)
                                                         } else {
                                                             startActivity(InstallerHandoff.intent(this@MainActivity, file))
                                                         }
@@ -353,7 +360,7 @@ class MainActivity : ComponentActivity() {
                                     FlowRow {
                                         if (batch.stage == BatchStage.PAUSED) {
                                             TextButton(enabled = !transfer.busy, onClick = { message = ""; model.resumeBatch() }) { Text(bi("தொடர்", "Resume")) }
-                                            if (!packageManager.canRequestPackageInstalls()) TextButton(onClick = {
+                                            if (!canInstall) TextButton(onClick = {
                                                 try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
                                                 catch (_: Exception) { message = bi("அமைப்புகளைத் திறக்க முடியவில்லை", "Cannot open settings") }
                                             }) { Text(bi("மூல அனுமதி", "Source permission")) }
