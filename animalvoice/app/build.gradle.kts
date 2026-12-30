@@ -8,8 +8,8 @@ android {
     namespace = "com.universalrp.animalvoice"
     defaultConfig {
         applicationId = "com.universalrp.animalvoice.experimental"
-        versionCode = 23
-        versionName = "0.23"
+        versionCode = 24
+        versionName = "0.24"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Signing comes from the convention plugin. Release minification is
@@ -18,12 +18,15 @@ android {
     // proguard-rules.pro protect the JNI boundary - see it.
     buildTypes {
         release {
+            // The bundled TFLite runtimes carry x86/x86_64 libraries nobody uses on a phone;
+            // trimming them shrinks the release APK. Debug keeps every ABI for x86_64 emulators.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     androidResources { noCompress += "tflite" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }

@@ -10,9 +10,44 @@ object SpeciesPresentation {
         "lithobates sylvaticus" to "மரக் காட்டுத் தவளை",
         "rana sylvatica" to "மரக் காட்டுத் தவளை"
     )
+    // Offline Tamil-name dictionary (assets/tamil_species.csv), registered once at app start.
+    private var regionalEntries: Map<String, RegionalSpecies.Entry> = emptyMap()
+    fun registerRegionalNames(entries: List<RegionalSpecies.Entry>) {
+        regionalEntries = entries.associateBy { it.scientific.trim().lowercase() }
+    }
+    fun regionalName(scientific: String): String? = regionalEntries[scientific.trim().lowercase()]?.tamilName
     fun display(scientific: String, common: String, tamil: Boolean): String {
-        val prefix = if (tamil) names[scientific.trim().lowercase()] ?: common else common
+        val prefix = if (tamil) names[scientific.trim().lowercase()] ?: regionalName(scientific) ?: common else common
         return if (scientific.isBlank()) prefix else "$prefix ($scientific)"
+    }
+    /** True when the region filter is off, or the species is in the bundled regional list for that filter. */
+    fun isRegionalMatch(scientific: String, filter: RegionalSpecies.RegionFilter, entries: List<RegionalSpecies.Entry> = regionalEntries.values.toList()): Boolean =
+        RegionalSpecies.isRegional(entries, scientific, filter)
+    /** Badge shown only under an India/Tamil Nadu filter; a dictionary entry is never proof of where this animal was. */
+    fun regionBadge(scientific: String, filter: RegionalSpecies.RegionFilter, tamil: Boolean): String? {
+        if (filter == RegionalSpecies.RegionFilter.ALL) return null
+        val entry = regionalEntries[scientific.trim().lowercase()] ?: return null
+        if (!RegionalSpecies.matches(entry, filter)) return null
+        return when (entry.region) {
+            RegionalSpecies.Region.TAMIL_NADU -> if (tamil) "தமிழ்நாடு / தென்னிந்தியா" else "Tamil Nadu & South India"
+            RegionalSpecies.Region.INDIA -> if (tamil) "இந்தியா" else "India"
+        }
+    }
+    /**
+     * Concise caveat for guesses outside the selected region's bundled list. Returns null when the
+     * richer [geographicCaveat] already covers this species, so the two never print together.
+     */
+    fun regionalCaveat(scientific: String, filter: RegionalSpecies.RegionFilter, tamil: Boolean): String? {
+        if (filter == RegionalSpecies.RegionFilter.ALL || isRegionalMatch(scientific, filter)) return null
+        if (geographicCaveat(scientific, tamil) != null) return null
+        val listName = if (filter == RegionalSpecies.RegionFilter.TAMIL_NADU) {
+            if (tamil) "தமிழ்நாடு மற்றும் தென்னிந்தியா" else "Tamil Nadu & South India"
+        } else if (tamil) "இந்தியா" else "India"
+        return if (tamil) {
+            "இந்த இனம் $listName பட்டியலில் இல்லை. ஒத்த ஒலியுள்ள உள்ளூர் இனமாகவும் இருக்கலாம்; இடம் பயன்படுத்தப்படவில்லை."
+        } else {
+            "This species is not in the bundled $listName list. It may be a similar-sounding local species; no location is used."
+        }
     }
     /** Species facts are curated descriptions, not AI judgments about this particular call. */
     fun description(scientific: String, tamil: Boolean): String? {

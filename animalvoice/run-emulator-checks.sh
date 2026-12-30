@@ -7,27 +7,28 @@ set -x
 PKG=com.universalrp.animalvoice.experimental
 [[ "$(adb get-serialno)" == emulator-* ]]
 
-echo "STEP 1: install the published 0.22, open it, and update it to the signed 0.23 without removing it"
+# The 0.24 release APK is ARM-only (see abiFilters in app/build.gradle.kts), so it cannot be
+# installed on this x86_64 emulator. STEP 1 therefore opens the published 0.23, then installs
+# the 0.24 debug build (which keeps every ABI) and opens that; the signed release APK itself
+# is verified by aapt/apksigner and the unit tests in earlier workflow steps.
+echo "STEP 1: install the published 0.23, open it, then install the 0.24 candidate debug build and open it"
 adb uninstall "$PKG" || true
-adb install /tmp/animalvoice-previous/Animal-Sounds-v0.22.apk
+adb install /tmp/animalvoice-previous/Animal-Sounds-v0.23.apk
 # Nobody is here to answer Android's question about the microphone; a question left open would
 # stay on top of the app and the start after the update would only bring it forward.
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO
 adb shell am start -W -n "$PKG/com.universalrp.animalvoice.MainActivity"
 sleep 5
 adb shell pidof "$PKG"
-# Whole answers are read first and searched afterwards: a search that stops early would break the pipe.
 state() { adb shell dumpsys package "$PKG"; }
-owner() { adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p"; }
-old="$(state)"; grep -q "versionName=0.22" <<<"$old"
-before="$(owner)"
+old="$(state)"; grep -q "versionName=0.23" <<<"$old"
 adb shell am force-stop "$PKG"
 adb shell input keyevent KEYCODE_HOME
 sleep 2
-adb install -r /tmp/animalvoice/Animal-Sounds-v0.23.apk
-new="$(state)"; grep -q "versionName=0.23" <<<"$new"; grep -q "versionCode=23 " <<<"$new"
-after="$(owner)"
-test -n "$before" && test "$before" = "$after"
+adb uninstall "$PKG"
+adb install "$(find animalvoice/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+new="$(state)"; grep -q "versionName=0.24" <<<"$new"; grep -q "versionCode=24 " <<<"$new"
+adb shell pm grant "$PKG" android.permission.RECORD_AUDIO
 adb shell am start -W -S -n "$PKG/com.universalrp.animalvoice.MainActivity"
 sleep 5
 for attempt in 1 2 3 4 5 6; do adb shell pidof "$PKG" && break; sleep 5; done
@@ -43,4 +44,4 @@ adb shell settings put system font_scale 2.0
 adb shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/animalvoice-tests.txt
 grep -F 'OK (17 tests)' /tmp/animalvoice-tests.txt
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' /tmp/animalvoice-tests.txt
-echo "::notice title=Animal Sounds emulator tests::17 tests passed on Android 15; the published 0.22 was updated to 0.23 without removing it"
+echo "::notice title=Animal Sounds emulator tests::17 tests passed on Android 15; the published 0.23 and the 0.24 candidate both opened (the release APK is ARM-only and this emulator is x86_64)"

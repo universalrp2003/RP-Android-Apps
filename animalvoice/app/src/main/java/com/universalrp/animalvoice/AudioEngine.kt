@@ -19,7 +19,7 @@ class AudioEngine(private val context: Context) {
     private val lock = Any()
 
     @SuppressLint("MissingPermission") // Activity checks permission immediately before this call.
-    fun capture(rate: Int = RATE, count: Int = WINDOW * WINDOWS): ShortArray {
+    fun capture(rate: Int = RATE, count: Int = WINDOW * WINDOWS, onChunk: ((ShortArray, Int) -> Unit)? = null): ShortArray {
         check(!stopped) { "Recording stopped" }
         val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minimum > 0) { "Microphone format is unavailable" }
@@ -39,6 +39,8 @@ class AudioEngine(private val context: Context) {
                 val n = input.read(samples, pos, minOf(2048, samples.size - pos))
                 check(n > 0) { "Microphone could not read audio" }
                 pos += n
+                // Live copy for the on-screen sound picture; the recording itself stays in RAM only.
+                onChunk?.invoke(samples.copyOfRange(pos - n, pos), rate)
             }
             check(!stopped && pos == samples.size) { "Recording stopped" }
             return samples
