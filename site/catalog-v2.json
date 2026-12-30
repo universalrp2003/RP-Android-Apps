@@ -142,15 +142,15 @@
       "name": "Elderly Launcher",
       "tamilName": "முதியவர் திரை",
       "packageName": "com.universalrp.launcher",
-      "version": "1.8",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/elderly-launcher-v1.8/Elderly-Launcher-v1.8.apk",
-      "size": 11538139,
-      "sha256": "6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8",
+      "version": "1.9",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/elderly-launcher-v1.9/Elderly-Launcher-v1.9.apk",
+      "size": 1093887,
+      "sha256": "dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.9",
       "category": "seniors",
       "offlineOnly": true,
-      "whatsNewEn": "Favourite contacts use aligned buttons and remove controls, including wrapped names. Large text uses a single column.",
-      "whatsNewTa": "விருப்பத் தொடர்புகளின் பெயர் நீளமாக இருந்தாலும் அழைப்பு மற்றும் நீக்கு பொத்தான்கள் சீராக இருக்கும். பெரிய எழுத்தில் ஒரு நெடுவரிசையாகக் காட்டும்."
+      "whatsNewEn": "Torch works without a camera permission and follows the real flashlight state; calls keep # and * intact; duplicate favourites collapse by digits.",
+      "whatsNewTa": "விளக்கு கேமரா அனுமதி இல்லாமல் வேலை செய்யும், உண்மையான ஒளி நிலையைப் பின்பற்றும்; அழைப்புகளில் # மற்றும் * குறிகள் பாதுகாக்கப்படும்; நகல் விருப்பங்கள் இலக்கங்களால் நீங்கும்."
     },
     {
       "id": "dailyvault",

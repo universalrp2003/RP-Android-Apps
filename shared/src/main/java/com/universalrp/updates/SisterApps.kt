@@ -138,7 +138,7 @@ object SisterApps {
             tamilName = "முதியவர் திரை",
             tagPrefix = "elderly-launcher",
             version = "1.9",
-            publishedVersion = "1.8",
+            publishedVersion = "1.9",
             packageName = "com.universalrp.launcher",
             aboutLabel = "Elderly Launcher — GitHub release",
         ),
