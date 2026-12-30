@@ -36,7 +36,8 @@ object Spectrogram {
             if (m > peak) peak = m
         }
         if (peak <= 0.0) return List(bins) { 0f }
-        return out.map { (it / peak).coerceIn(0f, 1f) }
+        val peakF = peak.toFloat()
+        return out.map { (it / peakF).coerceIn(0f, 1f) }
     }
 
     /** Columns for a finished recording, oldest first; used if live chunks were unavailable. */
