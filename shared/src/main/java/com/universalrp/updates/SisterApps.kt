@@ -272,9 +272,9 @@ object SisterApps {
     )
 
     /** Official project hub links shown consistently across all RP Ideas About screens. */
-    fun projectLinks(): List<Pair<String, String>> = listOf(
-        "தமிழன் / Tamilan Store — official download" to "$RELEASE_BASE/tamilan-store-v0.27",
-        "தினக்கணக்கு / DailyVault — official download" to "$RELEASE_BASE/daily-vault-v0.5",
+    fun projectLinks(): List<Pair<String, String>> = listOfNotNull(
+        byId("tamilanstore")?.let { "தமிழன் / Tamilan Store — official download" to releaseUrl(it) },
+        byId("dailyvault")?.let { "தினக்கணக்கு / DailyVault — official download" to releaseUrl(it) },
         "RP-Android-Apps Official Website" to OFFICIAL_WEBSITE_URL,
         "RP-Android-Apps GitHub Repository" to GITHUB_REPO_URL,
         "Legacy Mirror Repository" to LEGACY_MIRROR_URL,

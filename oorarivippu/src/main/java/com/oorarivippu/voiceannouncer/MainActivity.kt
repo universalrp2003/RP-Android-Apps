@@ -1286,91 +1286,19 @@ private fun OorSettingsFullDialog(
                     }
                 }
 
-                // 5. About, Guide & Verified Updates
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text(ui.aboutSectionTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("${ui.aboutVersionLabel}: $installedVersion", color = Color(0xFF64748B), fontSize = 13.sp)
-                        Divider(color = Color(0xFFE2E8F0))
-                        Text(ui.contributorsTitle, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(ui.projectDevelopmentCredit, fontSize = 13.sp)
-                        Text(ui.aiAssistanceCredit, fontSize = 13.sp)
-                        Divider(color = Color(0xFFE2E8F0))
-                        TextButton(
-                            onClick = { openExternalLink(context, "https://universalrp2003.github.io/RP-Android-Apps/") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("🔗 " + ui.officialWebsiteLabel) }
-                        TextButton(
-                            onClick = { openExternalLink(context, "https://github.com/universalrp2003/RP-Android-Apps") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("🔗 " + ui.downloadRepositoryLabel) }
-                        Divider(color = Color(0xFFE2E8F0))
-                        Text(
-                            if (oorIsTamil)
-                                "குடும்ப ஊர் பகிர்வு விருப்பமானது. இருவரும் உறுதிப்படுத்த வேண்டும்; காத்திருக்கும் அழைப்புகள் உட்பட ஆறு இணைப்புகள் வரை. ஒவ்வொருவருக்கும் உங்கள் பகிர்வைத் தனியாக இயக்கவும்/அணைக்கவும்."
-                            else
-                                "Family town sharing is optional. Both people confirm; up to six connections including pending invitations. Control your sharing separately for each person.",
-                            fontSize = 13.sp
-                        )
-                        Text(
-                            if (oorIsTamil)
-                                "பயணத்தை நிறுத்தினால் பதிவேற்றம் இடைநிறுத்தப்படும்; பகிர்வின் இயக்கத் தேர்வு நினைவில் இருக்கும். கடைசி மறையாக்கிய ஊர் அறிக்கை 15 நிமிடத்திற்குள் காலாவதியாகும். குடும்பக் குரல் கைப்பேசியில் மட்டும்; இது நேரலை அல்லது அவசரக் கண்காணிப்பு அல்ல."
-                            else
-                                "Stopping a trip pauses uploads, not your saved sharing switch. The latest encrypted town report expires within 15 minutes. Family speech is on-device only; this is not live or emergency tracking.",
-                            fontSize = 13.sp
-                        )
-                        // The live app section stays current after future releases; a build-time
-                        // publishedVersion would otherwise permanently link to its predecessor.
-                        TextButton(
-                            onClick = { openExternalLink(context, com.universalrp.updates.SisterApps.OFFICIAL_WEBSITE_URL + "#app-oor-arivippu") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (oorIsTamil) "ஊர் அறிவிப்பின் சமீபத்திய பொதுப் பதிப்பு" else "Latest public Oor release")
-                        }
-                        TextButton(
-                            onClick = { openExternalLink(context, "https://universalrp2003.github.io/RP-Android-Apps/oor-arivippu-guide.html") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (oorIsTamil) "இணைய வழிகாட்டி & மறைக்கப்பட்ட படங்கள்" else "Web guide & redacted screenshots")
-                        }
-                        Divider(color = Color(0xFFE2E8F0))
-                        val appNames = oorAboutAppNames()
-                        Text((if (oorIsTamil) "எமது RP Ideas செயலிகள்" else "Our RP Ideas apps") + " (${appNames.size})",
-                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            appNames.forEachIndexed { index, name ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().background(Color(0xFFF0FAF8), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(modifier = Modifier.size(28.dp).background(Color(0xFFD3F1E9), CircleShape), contentAlignment = Alignment.Center) {
-                                        Text("${index + 1}", color = Color(0xFF0F766E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Text(name, color = Color(0xFF164E49), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                        Divider(color = Color(0xFFE2E8F0))
-                        TextButton(
-                            onClick = onOpenGuide,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                if (oorIsTamil) "வழிகாட்டி — எப்படிப் பயன்படுத்துவது" else "Guide — how to use this app",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        com.universalrp.updates.BrowserReleaseUpdates("Oor-Arivippu")
-                    }
-                }
+                // 5. About, Guide & Verified Updates — unified RP Ideas About standard (:shared).
+                com.universalrp.updates.RpIdeasAboutSection(
+                    appId = "oorarivippu",
+                    versionName = installedVersion,
+                    offlineOnly = false,
+                    privacyNote = if (oorIsTamil)
+                        "குடும்ப ஊர் பகிர்வு விருப்பமானது. இருவரும் உறுதிப்படுத்த வேண்டும்; காத்திருக்கும் அழைப்புகள் உட்பட ஆறு இணைப்புகள் வரை. ஒவ்வொருவருக்கும் உங்கள் பகிர்வைத் தனியாக இயக்கவும்/அணைக்கவும்.\nபயணத்தை நிறுத்தினால் பதிவேற்றம் இடைநிறுத்தப்படும்; பகிர்வின் இயக்கத் தேர்வு நினைவில் இருக்கும். கடைசி மறையாக்கிய ஊர் அறிக்கை 15 நிமிடத்திற்குள் காலாவதியாகும். குடும்பக் குரல் கைப்பேசியில் மட்டும்; இது நேரலை அல்லது அவசரக் கண்காணிப்பு அல்ல."
+                    else
+                        "Family town sharing is optional. Both people confirm; up to six connections including pending invitations. Control your sharing separately for each person.\nStopping a trip pauses uploads, not your saved sharing switch. The latest encrypted town report expires within 15 minutes. Family speech is on-device only; this is not live or emergency tracking.",
+                    webGuideUrl = "https://universalrp2003.github.io/RP-Android-Apps/oor-arivippu-guide.html",
+                    onOpenGuide = onOpenGuide,
+                    tamil = oorIsTamil,
+                )
             }
         }
     }

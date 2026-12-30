@@ -15,8 +15,8 @@ class RegularVaultGroupingTest(unittest.TestCase):
         self.assertIn('appdisabler', ids[:-1])
         # All 25 regular apps plus the separate Store = 26 directory entries.
         self.assertEqual(len(ids[:-1]), 25)
-        self.assertIn('$RELEASE_BASE/tamilan-store-v0.27', source)
-        self.assertIn('$RELEASE_BASE/daily-vault-v0.5', source)
+        self.assertIn('byId("tamilanstore")?.let { "தமிழன் / Tamilan Store — official download" to releaseUrl(it) }', source)
+        self.assertIn('byId("dailyvault")?.let { "தினக்கணக்கு / DailyVault — official download" to releaseUrl(it) }', source)
         site = (ROOT/'site/index.html').read_text()
         regular = re.search(r'aria-label="25 regular Android applications">(.*?)</section>', site, re.S)[1]
         optional = re.search(r'aria-label="Optional Tamilan Store">(.*?)</section>', site, re.S)[1]

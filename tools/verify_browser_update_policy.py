@@ -55,7 +55,7 @@ def verify_workflow(source):
 def verify_sources():
     verify_workflow((ROOT / '.github/workflows/build-apk.yml').read_text())
     suite = (ROOT / 'shared/src/main/java/com/universalrp/updates/SuiteAbout.kt').read_text()
-    if 'BrowserReleaseUpdates(prefix)' not in suite:
+    if 'BrowserReleaseUpdates(prefix)' not in suite and 'RpIdeasAboutSection(' not in suite:
         raise ValueError('Shared About page does not use the official browser download page')
     for module in MODULES:
         verify_manifest((ROOT / module / 'src/main/AndroidManifest.xml').read_text())
@@ -67,7 +67,7 @@ def verify_sources():
         }[module]
         verify_entry(module, entry_path.read_text())
     about = (ROOT / 'equalizer/src/main/java/com/universalrp/pulseeq/ui/AboutScreen.kt').read_text()
-    if 'BrowserReleaseUpdates("PulseEQ")' not in about:
+    if 'BrowserReleaseUpdates("PulseEQ")' not in about and 'RpIdeasAboutSection(' not in about:
         raise ValueError('PulseEQ About is not routed to the official website')
     equalizer_manifest = (ROOT / 'equalizer/src/main/AndroidManifest.xml').read_text()
     if 'android.permission.INTERNET' not in equalizer_manifest:

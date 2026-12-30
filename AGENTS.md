@@ -14,6 +14,16 @@ For editable work labels, use `YYYY-MM-DD HH:mm IST · N — subject` with the s
 - Known cost, accepted by the owner's instruction: a change in `shared/` made for one app is not compiled against the other apps in that round. A break shows at the next build of the other app. **Do not dispatch `Build APK` with `all` to cover it**; the older advice to do so (13 December) is withdrawn.
 - **A push without a marker (changed in the CI audit below):** the seven stable release workflows (Expense Tracker, Elderly Launcher, Oor Arivippu, Tamil Podcast Player, SMS Guard, Vasanthi AI, Voice Notes) no longer build. They build only when the commit message names their app. Every other workflow still follows its path filter, so an unmarked `shared/` change still starts the test builds of the apps that compile it.
 
+## NON-IGNORABLE RELEASE RULE: Unified RP Ideas About Page
+
+On EVERY app release or version bump, the app MUST:
+
+1. Use `RpIdeasAboutSection` (from `:shared`) — or, for standalone modules that do not depend on `:shared`, match every required section itself: dynamic `BuildConfig.VERSION_NAME`, Contributors with Ramesh prathap .R + Arena.ai Agent Mode, Official Website + GitHub + Latest Release links, numbered sibling apps list synced with `SisterApps.all`, Guide link, honest offline/online disclosure, and "Do not bypass an Android security warning."
+2. Keep `SisterApps.all` version and `publishedVersion` synced with the released version and `site/catalog-v13.json`.
+3. Never skip this rule for any release PR.
+
+Enforcement: `tools/tests/test_about_page_contract.py` (run by `tools/check_repository.sh`) fails any change that drops a required About element from `SuiteAbout.kt`, un-adopts a module in `ADOPTED_ABOUT_MODULES`, reintroduces hardcoded version literals into `SisterApps.projectLinks()`, desyncs a `SisterApps.all` published version from `site/catalog-v13.json`, or removes this section from `AGENTS.md`/`PUBLISHING.md`.
+
 ## CI audit — dead, duplicate and unwanted rules removed, 14 December 2026
 
 - Owner request: "investigate fully anything look like unusual unwanted rules there ? find it and fix it make everything perfect and clean", with no time and energy wasted. Measured first: the last 1,000 workflow runs (12 December 01:02 UTC to 14 December 14:00 UTC) took **56.9 hours** of runner time across 56 of 118 workflows.
