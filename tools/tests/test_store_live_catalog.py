@@ -441,6 +441,12 @@ class GalleryCatalogTest(unittest.TestCase):
         # not-offline-only (daily foreground release-metadata check over INTERNET);
         # the shipped Store fallback snapshot keeps its original flag.
         vault = next(a for a in expected if a["id"] == "dailyvault")
+        self.assertEqual(vault["version"], "0.5")  # shipped Store fallback remains immutable
+        vault.update(version="0.6", size=1313236, sha256="544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936",
+                     url=vault["url"].replace("0.5", "0.6"),
+                     releaseUrl=vault["releaseUrl"].replace("v0.5", "v0.6"),
+                     whatsNewEn="Stale error text no longer appears in newly opened dialogs, language now syncs with the other RP apps, times follow your phone clock setting, and Help / About lists our apps and links.",
+                     whatsNewTa="புதிதாகத் திறக்கும் உரையாடல்களில் பழைய பிழைச் செய்தி தெரியாது; மொழி மற்ற RP செயலிகளுடன் ஒத்திருக்கும்; நேரம் போனின் அமைப்பைப் பின்பற்றும்; உதவி / பற்றியில் செயலிப் பட்டியலும் இணைப்புகளும் சேர்ந்தன.")
         vault["offlineOnly"] = False
         # Honest-catalog correction (Voice Notes 1.3.5): live feeds mark Voice Notes
         # not-offline-only (online HD neural playback + automatic update checks);

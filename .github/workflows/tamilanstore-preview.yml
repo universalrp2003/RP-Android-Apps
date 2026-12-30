@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/store-fixtures" tamilanstore/src/androidTest/assets
-          for version in 0.3 0.4 0.5; do
+          for version in 0.3 0.4 0.5 0.6; do
             curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
               "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v$version/DailyVault-v$version.apk" \
               -o "$RUNNER_TEMP/store-fixtures/DailyVault-v$version.apk"
@@ -61,6 +61,7 @@ jobs:
             '0.3': (12417577, 'aa35dca15be265146618c5e53748abc03e6022e4469ab7b6c523f655412043dd'),
             '0.4': (12532289, '39ff7b7bcabb9f8a53b329d9f244b0d6e754d9a49159f5f3afac00469d5a0dc1'),
             '0.5': (11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
+            '0.6': (1313236, '544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936'),
           }
           for version, (size, digest) in pins.items():
               data = (root / f'DailyVault-v{version}.apk').read_bytes()
@@ -68,7 +69,7 @@ jobs:
           data = (root / 'Ramesh-Radio-v1.29.apk').read_bytes()
           assert len(data) == 15141600 and hashlib.sha256(data).hexdigest() == '11cdb90c4919a13ca23247cf9ba505a13b63b3185f78afa2a5568c79a1af210d'
           PYFIXTURE
-          cp "$RUNNER_TEMP/store-fixtures/DailyVault-v0.5.apk" tamilanstore/src/androidTest/assets/
+          cp "$RUNNER_TEMP/store-fixtures/DailyVault-v0.6.apk" tamilanstore/src/androidTest/assets/
           set -o pipefail
           gradle :tamilanstore:assembleDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/store-instrumentation-build.log" || {
             python3 -c 'import os,pathlib; lines=pathlib.Path(os.environ["RUNNER_TEMP"],"store-instrumentation-build.log").read_text(errors="replace").splitlines(); s="\n".join(x for x in lines if x.startswith("e: ") or "What went wrong" in x or "Execution failed" in x or "Caused by:" in x)[-9000:] or "\n".join(lines[-50:]); print("::error title=Store instrumentation build::" + s.replace("%","%25").replace("\n","%0A"))'

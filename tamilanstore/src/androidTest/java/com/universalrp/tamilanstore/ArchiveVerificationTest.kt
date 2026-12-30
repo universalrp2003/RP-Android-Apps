@@ -22,14 +22,14 @@ class ArchiveVerificationTest {
     private val phase = InstrumentationRegistry.getArguments().getString("phase")
     private val app = Catalog.parse(context.assets.open("catalog.json").bufferedReader().use { it.readText() })
         .single { it.id == "dailyvault" }.copy(
-            version = "0.5", size = 11712552,
-            sha256 = "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55")
+            version = "0.6", size = 1313236,
+            sha256 = "544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936")
 
     private fun fixture(model: StoreModel): File {
         // Model construction clears old transfer files; copy the pinned fixture afterwards.
         return File(context.cacheDir, "verified-apks/dailyvault.apk").also { file ->
             file.parentFile!!.mkdirs()
-            instrumentation.context.assets.open("DailyVault-v0.5.apk").use { input ->
+            instrumentation.context.assets.open("DailyVault-v0.6.apk").use { input ->
                 file.outputStream().use { input.copyTo(it) }
             }
             model.verify(app, file)

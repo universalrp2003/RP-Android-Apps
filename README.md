@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [DailyVault 0.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6) · 2026-12-30
 - [Animal Sounds 0.26](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.26) · 2026-12-30
 - [Tamilan Store 0.35](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.35) · 2026-12-30
-- [Daily Collection 1.1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.1) · 2026-12-30
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -147,8 +147,8 @@ Track weekly collections offline. Keep both your master password and an external
 
 Log spending and keep notes offline.<br>செலவுகளையும் குறிப்புகளையும் இணையமின்றிப் பதிவிடலாம்.
 
-**[Download APK · 0.5](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.5/DailyVault-v0.5.apk)** · 11.7 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-daily-vault) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5) · [Source](dailyvault/)
+**[Download APK · 0.6](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.6/DailyVault-v0.6.apk)** · 1.3 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-daily-vault) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6) · [Source](dailyvault/)
 
 </details>
 

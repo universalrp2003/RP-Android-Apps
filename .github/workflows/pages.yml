@@ -64,7 +64,7 @@ jobs:
               ("sms-guard-v1.1.28", "SMS-Guard-v1.1.28.apk", 1901697, "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4"),
               ("vasanthi-ai-v1.1.7", "Vasanthi-AI-v1.1.7.apk", 38508151, "f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606"),
               ("oor-arivippu-v1.1.27", "Oor-Arivippu-v1.1.27.apk", 1806523, "24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1"),
-              ("daily-vault-v0.5", "DailyVault-v0.5.apk", 11712552, "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55"),
+              ("daily-vault-v0.6", "DailyVault-v0.6.apk", 1313236, "544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936"),
               ("elderly-launcher-v1.9", "Elderly-Launcher-v1.9.apk", 1093887, "dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb"),
               ("ramesh-radio-v1.35", "Ramesh-Radio-v1.35.apk", 2774741, "f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4"),
               ("pulseeq-v1.15", "PulseEQ-v1.15.apk", 1449946, "8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70"),
@@ -123,7 +123,7 @@ jobs:
           test -s site/apks/SMS-Guard-v1.1.28.apk
           test -s site/apks/Vasanthi-AI-v1.1.7.apk
           test -s site/apks/Oor-Arivippu-v1.1.27.apk
-          test -s site/apks/DailyVault-v0.5.apk
+          test -s site/apks/DailyVault-v0.6.apk
           test -s site/apks/Elderly-Launcher-v1.9.apk
           test -s site/apks/Ramesh-Radio-v1.35.apk
           test -s site/apks/PulseEQ-v1.15.apk
