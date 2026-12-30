@@ -18,7 +18,7 @@ SUITE_ABOUT = ROOT / 'shared/src/main/java/com/universalrp/updates/SuiteAbout.kt
 
 # Modules that have adopted the unified About standard (shared section or SuiteAbout).
 # Add a module here in the same change that migrates it; never remove one to pass.
-ADOPTED_ABOUT_MODULES = {'oorarivippu', 'equalizer', 'expensetracker', 'launcher', 'podcast'}
+ADOPTED_ABOUT_MODULES = {'oorarivippu', 'equalizer', 'expensetracker', 'launcher', 'podcast', 'weeklymoney'}
 
 RULE_TITLE = 'NON-IGNORABLE RELEASE RULE: Unified RP Ideas About Page'
 
@@ -101,7 +101,8 @@ class AboutPageContract(unittest.TestCase):
     def test_adopted_modules_keep_the_standard(self):
         for module in sorted(ADOPTED_ABOUT_MODULES):
             with self.subTest(module=module):
-                main = ROOT / module / 'src/main/java'
+                candidates = [ROOT / module / 'src/main/java', ROOT / module / 'app/src/main/java']
+                main = next((c for c in candidates if c.is_dir()), candidates[0])
                 self.assertTrue(main.is_dir(), module)
                 hits = [p for p in main.rglob('*.kt')
                         if 'RpIdeasAboutSection' in p.read_text() or 'SuiteAbout(' in p.read_text()]
