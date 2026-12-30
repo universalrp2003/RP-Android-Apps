@@ -28,7 +28,6 @@ UNDECLARED = {
     ":cleaner",          # Live Guard — see the custom-AI-endpoint bug in the investigation doc
     ":voicenotes",
     ":expensetracker",
-    ":vasanthi",
     ":podcast",
     ":secretmessage",    # product/ — the published build comes from wifi-test/, which has no manifest
     ":shared",           # library module: empty manifest merges nothing; apps declare their own

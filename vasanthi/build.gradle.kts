@@ -18,8 +18,8 @@ android {
 
     defaultConfig {
         applicationId = "com.universalrp.vasanthi"
-        versionCode = 9
-        versionName = "1.1.6"
+        versionCode = 10
+        versionName = "1.1.7"
         vectorDrawables.useSupportLibrary = true
         // ARM only, the same restriction Vocal Remover already carries. The phone this app is for
         // is a 4 GB Samsung, which is always ARM; the x86 and x86_64 libraries exist for emulators

@@ -155,7 +155,19 @@ class SpeechEngine(context: Context) {
      * with no network is not retrying every few seconds all day. Nobody having spoken is not a
      * failure and costs nothing.
      */
-    fun backoffMs(): Long = if (consecutiveErrors <= 0) 0L else BACKOFF_MS * consecutiveErrors
+    fun backoffMs(): Long =
+        if (consecutiveErrors <= 0) 0L else BACKOFF_MS * minOf(consecutiveErrors, MAX_BACKOFF_ERRORS)
+
+    /**
+     * Cancels the in-flight attempt without ending the engine.
+     *
+     * Used by the watchdog when a recogniser never reports back: [recognizer] cancel may still
+     * deliver a listener callback afterwards, which the normal finish path handles. Deliberately
+     * does not touch [running] — the engine stays up and the next attempt can start.
+     */
+    fun cancelAttempt() {
+        runCatching { recognizer?.cancel() }
+    }
 
     /**
      * Performs exactly one recognition attempt.
@@ -198,8 +210,11 @@ class SpeechEngine(context: Context) {
      */
     private fun silenceRecognitionBeeps() {
         val manager = audioManager ?: return
-        runCatching {
-            for (stream in BEEP_STREAMS) {
+        // Each stream is silenced on its own: under Do Not Disturb a setStreamVolume on
+        // STREAM_NOTIFICATION can throw SecurityException, and that must not stop the music
+        // stream from being silenced or leave the later streams untouched.
+        for (stream in BEEP_STREAMS) {
+            runCatching {
                 if (!savedVolumes.containsKey(stream)) {
                     val current = manager.getStreamVolume(stream)
                     savedVolumes[stream] = current
@@ -227,7 +242,9 @@ class SpeechEngine(context: Context) {
                 }
             }
             for ((stream, volume) in pending) {
-                manager.setStreamVolume(stream, volume, 0)
+                // Per-stream: one stream refusing (e.g. STREAM_NOTIFICATION under Do Not
+                // Disturb) must not skip restoring the others or forgetting the saved values.
+                runCatching { manager.setStreamVolume(stream, volume, 0) }
             }
             prefs.edit().clear().apply()
         }
@@ -260,14 +277,11 @@ class SpeechEngine(context: Context) {
             }
 
             consecutiveErrors++
+            // Keep the real reason (no network, busy microphone, other) on screen and keep the
+            // engine running: these are transient, and backoffMs() already slows the retries
+            // down with a cap, so recognition recovers by itself when the network or the
+            // microphone comes back instead of being reported as a missing recogniser.
             onProblemChanged(problemFor(error))
-            // A recogniser that cannot start is usually one with no network or a microphone
-            // somebody else is holding. Keep trying, but slowly.
-            if (running && consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                running = false
-                restoreRecognitionBeeps()
-                onProblemChanged(RecognitionProblem.NO_RECOGNISER)
-            }
             finish()
         }
 
@@ -311,11 +325,11 @@ class SpeechEngine(context: Context) {
         /** BCP-47 for Tamil as spoken in India. */
         const val LANGUAGE_TAMIL = "ta-IN"
 
-        /** Give up after this many failures in a row rather than retrying forever. */
-        const val MAX_CONSECUTIVE_ERRORS = 5
-
-        /** Base backoff between retries, doubled by the failure count. */
+        /** Base backoff between retries, scaled by the consecutive-error count (capped). */
         const val BACKOFF_MS = 600L
+
+        /** Consecutive errors at which the retry gap stops growing (600ms x 25 = 15s). */
+        const val MAX_BACKOFF_ERRORS = 25
 
         /**
          * How long of silence before the recogniser decides the sentence is over.

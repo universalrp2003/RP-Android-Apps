@@ -61,7 +61,7 @@ import com.universalrp.updates.AppLanguage
 import com.universalrp.updates.AppLanguageState
 import com.universalrp.updates.AppLanguageToggle
 import com.universalrp.updates.GuideScreen
-import com.universalrp.updates.SisterApps
+import com.universalrp.updates.RpIdeasAboutSection
 import java.time.Instant
 import java.time.ZoneId
 
@@ -102,6 +102,9 @@ private val VasanthiColours = darkColorScheme(
 @Composable
 private fun VasanthiScreen() {
     val context = LocalContext.current
+    val versionName = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+    }.getOrDefault("")
     var micGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -287,16 +290,19 @@ private fun VasanthiScreen() {
                     switchRow(
                         title = tr("பேச்சு அறிதல்", "Speech recognition"),
                         checked = VasanthiState.voiceEnabled,
-                    ) { on -> VasanthiState.voiceEnabled = on }
+                    ) { on ->
+                        VasanthiState.voiceEnabled = on
+                        FloatingService.applySettings(context)
+                    }
                     switchRow(
                         title = tr("ஒலி அறிதல்", "Sound naming"),
                         checked = VasanthiState.soundEnabled,
-                    ) { on -> VasanthiState.soundEnabled = on }
+                    ) { on ->
+                        VasanthiState.soundEnabled = on
+                        FloatingService.applySettings(context)
+                    }
                     Text(
-                        text = tr(
-                            "பேச்சு அறிதல் Google-இல் நடக்கிறது; ஒலி இணையம் வழியாகச் செல்கிறது.",
-                            "Speech is recognised by Google; audio is sent over the internet.",
-                        ),
+                        text = recognitionStatus(),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     )
@@ -430,88 +436,26 @@ private fun VasanthiScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = tr("இந்தச் செயலி", "About this app"),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = tr(
-                            "யாருக்கும் பயன்படும். செவிடு அல்லது கேள்வி மெதுவானவர்கள், " +
-                                "டெலிவி அல்லது அழைப்பைத் தெளிவாகக் கேட்க முடியாதவர்கள், " +
-                                "கேட்பதை விட படிக்க விரும்புவோர்.",
-                            "For anyone. People who are deaf or hard of hearing, people who cannot " +
-                                "hear a television or a call clearly, and anyone who would rather " +
-                                "read than listen.",
+                    // Shared About for every RP Ideas app (AGENTS.md rule): bilingual description,
+                    // what it does not do, the guide, release-page links and a link to the other
+                    // apps in the suite.
+                    RpIdeasAboutSection(
+                        appId = "vasanthi",
+                        versionName = versionName,
+                        privacyNote = tr(
+                            "குரலே இங்கிருந்து செல்லாது; பேச்சு வரிகள் மட்டுமே Google-க்குச் செல்கின்றன, " +
+                                "குரல் பதிவுகள் எதுவும் சேமிக்கப்படுவதில்லை.",
+                            "The microphone never leaves this phone; only the recognised speech " +
+                                "lines go to Google, and no recordings are kept.",
                         ),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        onOpenGuide = { showGuide = true },
                     )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { showGuide = true }) {
-                        Text(tr("வழிகாட்டி", "Guide"), fontSize = 13.sp)
-                    }
-                    Text(tr("உருவாக்கம்: ரமேஷ்பிரதாப் R · RP Ideas. மென்பொருள் உதவி: Arena.ai Agent Mode.", "Created by Rameshprathap R · RP Ideas. Software assistance: Arena.ai Agent Mode."))
                     com.universalrp.updates.BrowserReleaseUpdates(prefix = "Vasanthi-AI")
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = tr("இது செய்யாதது", "What it does not do"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = tr(
-                            "தொலைபேசி அழைப்பின் ஒலியைக் கேட்க முடியாது. ஆண்ட்ராய்டு எந்தச் " +
-                                "செயலிக்கும் அதை அனுமதிக்காது.",
-                            "It cannot hear a phone call. Android does not allow any app to.",
-                        ),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    )
-                    Text(
-                        text = tr(
-                            "பேச்சு அறிதல் சில நேரம் தவறாக இருக்கலாம்.",
-                            "Speech recognition is sometimes wrong.",
-                        ),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = tr("மற்ற RP Ideas செயலிகள்", "Other RP Ideas apps"),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    // Every other app in the suite, from the one shared list, plus the project
-                    // links. The same directory every other app's About screen renders, so adding
-                    // an app here adds it everywhere.
-                    SisterApps.releaseLinks("vasanthi").forEach { (label, url) ->
-                        TextButton(onClick = { openUrl(context, url) }) {
-                            Text(label, fontSize = 12.sp)
-                        }
-                    }
-                    SisterApps.projectLinks().forEach { (label, url) ->
-                        TextButton(onClick = { openUrl(context, url) }) {
-                            Text(label, fontSize = 12.sp)
-                        }
-                    }
                 }
             }
         }
 
         item { Spacer(Modifier.height(24.dp)) }
-    }
-}
-
-/** Opens a link in the browser, and says nothing if there is no browser to open it with. */
-private fun openUrl(context: android.content.Context, url: String) {
-    runCatching {
-        context.startActivity(
-            android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse(url),
-            ),
-        )
     }
 }
 
