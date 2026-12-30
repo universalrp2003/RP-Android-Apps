@@ -1,0 +1,28 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner reported on 2026-12-30 that the 1.8 About page did not match the requested unified RP Ideas About standard, and this 1.8.1 fix (adopting the shared RpIdeasAboutSection) plus publication follows the standing publish-everywhere instruction for Weekly Money. No physical-phone install was performed for 1.8.1; the release notes state this honestly. Preserve same signing key and package.",
+  "publications": [
+    {
+      "app": "weeklymoney",
+      "run_id": 52705909587,
+      "run_attempt": 1,
+      "source": "de66dd8368376a4d05cb2bd461ff1e3ceb1cc675",
+      "source_branch": "arena/da3de78b-rp-android-apps",
+      "artifact": "WeeklyMoney-1.8.1-signed-candidate",
+      "artifact_id": 18222231567,
+      "artifact_sha256": "19c6edf0e29a587abe4e75a2affd6eb9e2abe2a0bc2c64b830c8ac4d9c2ef520",
+      "input_file": "Weekly-Money-v1.8.1.apk",
+      "asset": "Weekly-Money-v1.8.1.apk",
+      "sha256": "72acbd140b95f570ce3361c8efaf422327ea95f7f48104bcf1df0d9332b84154",
+      "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+      "package": "com.universalrp.weeklymoney.preview.notebook",
+      "code": 21,
+      "version": "1.8.1",
+      "tag": "weekly-money-v1.8.1",
+      "title": "வார வசூல் · Weekly Money 1.8.1",
+      "notes": "releases/weekly-money-v1.8.1.md",
+      "prerelease": false
+    }
+  ],
+  "publication_policy": "Promote the exact successful signed artifact from the pinned candidate run without rebuild or overwrite: verify run/attempt/source/artifact id+digest, APK sha256 against both this approval and the artifact-internal .sha256 file, package/versionCode/versionName/label, non-debuggable badging and signer certificate; create as draft, verify the uploaded asset digest and size, then publish."
+}
