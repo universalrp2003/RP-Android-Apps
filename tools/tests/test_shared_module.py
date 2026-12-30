@@ -62,7 +62,7 @@ MODULES = {
 LIBRARY_CONSUMERS = {
     "launcher", "radio",
     "cleaner", "equalizer", "oorarivippu", "smsguard", "vocalremover", "voicenotes",
-    "animalvoice", "dailyvault", "filemanager", "podcast", "tvguard", "vasanthi",
+    "animalvoice", "dailyvault", "filemanager", "podcast", "tvguard", "vasanthi", "weeklymoney",
 }
 
 # Apps that actually use the voice package (com.universalrp.voice) and so

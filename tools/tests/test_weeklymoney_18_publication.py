@@ -30,13 +30,15 @@ class WeeklyMoney18PublicationTest(unittest.TestCase):
     def test_about_version_is_from_the_tested_apk_not_hardcoded(self):
         app = (ROOT/'weeklymoney/app/src/main/java/com/universalrp/weeklymoney/MainActivity.kt').read_text()
         gradle = (ROOT/'weeklymoney/app/build.gradle.kts').read_text()
-        self.assertIn('Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})', app)
+        self.assertIn('RpIdeasAboutSection(', app)
+        self.assertIn('versionName = BuildConfig.VERSION_NAME', app)
+        self.assertIn('versionCode = BuildConfig.VERSION_CODE', app)
         about = app.split('testTag("aboutPage")', 1)[1].split('testTag("closeInformation")', 1)[0]
         self.assertNotRegex(about, r'APPLICATION_ID|packageName|weeklymoney\.preview')
         self.assertIn('applicationId = "com.universalrp.weeklymoney.preview"', gradle)
         self.assertIn('applicationIdSuffix = if (sampleBuild) ".sample" else ".notebook"', gradle)
-        self.assertIn('versionName = "1.8"', gradle)
-        self.assertIn('versionCode = 20', gradle)
+        self.assertIn('versionName = "1.8.1"', gradle)
+        self.assertIn('versionCode = 21', gradle)
 
 if __name__ == '__main__':
     unittest.main()

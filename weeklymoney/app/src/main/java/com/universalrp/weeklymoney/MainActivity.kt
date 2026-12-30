@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.os.Bundle
 import android.util.AtomicFile
 import android.view.WindowManager
+import com.universalrp.updates.RpIdeasAboutSection
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -441,15 +442,17 @@ class MainActivity : ComponentActivity() {
                     TextButton(onClick = { runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html"))) } }) { Text("இணையத்தில் முழு வழிகாட்டி") }
                 }
                 else {
-                    Text("RP Ideas · App 17 of 26 · Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\nFree and open-source · No ads · No tracking.\nOffline owner notebook — your records never leave the device except through the encrypted backups you choose to export. No ads; no interest calculation. Restore with your encrypted backup and master password.\nContributors: Ramesh prathap .R and the RP Ideas community — reporting a problem: universalrp2003@gmail.com\nProject development: Ramesh prathap .R\nAI software assistance: Arena.ai Agent Mode")
-                    Text("The app is offline by default and never sends your notebook anywhere. The only internet use is the optional update check you start yourself, which reads public release metadata only — no notebook data leaves the device.")
-                    Text("எங்கள் செயலிகள் / Our applications", style = MaterialTheme.typography.titleSmall)
-                    OurApplications.names.forEachIndexed { index, name ->
-                        Text("${index + 1}. $name", modifier = Modifier.testTag("ourApplication-$index"))
-                    }
-                    listOf("Official website" to "https://universalrp2003.github.io/RP-Android-Apps/", "Latest release" to UpdateCheck.RELEASES, "GitHub · Source / Issues" to "https://github.com/universalrp2003/RP-Android-Apps", "Online guide" to "https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html").forEach { (label, url) ->
-                        TextButton(onClick = { runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }) { Text(label) }
-                    }
+                    // Unified RP Ideas About (AGENTS.md rule): the shared section — dynamic
+                    // version, contributors, official links, live SisterApps directory,
+                    // guide button and honest disclosure — instead of local text.
+                    RpIdeasAboutSection(
+                        appId = "weeklymoney",
+                        versionName = BuildConfig.VERSION_NAME,
+                        versionCode = BuildConfig.VERSION_CODE,
+                        privacyNote = "Offline owner notebook — your records never leave the device except through the encrypted backups you choose to export. No ads; no interest calculation. Restore with your encrypted backup and master password. The only internet use is the optional update check you start yourself, which reads public release metadata only — no notebook data leaves the device.",
+                        webGuideUrl = "https://universalrp2003.github.io/RP-Android-Apps/weekly-money-guide.html",
+                        onOpenGuide = { information = "guide" },
+                    )
                 }
             } }, confirmButton = { TextButton(modifier = Modifier.testTag("closeInformation"), onClick = { information = "" }) { Text("சரி") } })
         if (changePassword) AlertDialog(properties = dialogPrivacy(), onDismissRequest = { if (!busy) { changePassword = false; oldPassword = ""; newPassword = ""; confirmNewPassword = "" } },
