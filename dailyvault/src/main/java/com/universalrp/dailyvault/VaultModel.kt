@@ -35,7 +35,8 @@ class VaultModel(app: Application) : AndroidViewModel(app) {
      * failure never appears inside a newly opened editor/password dialog.
      * Never touches state while work is running; a success callback sets a
      * fresh status after this and is not cleared by closing its dialog.
-     * (DailyVault 0.6: called when entry/password dialogs open and dismiss.)
+     * (DailyVault 0.6: called when entry/password dialogs open and dismiss;
+     * dialog close never clears a status set by a just-finished action.)
      */
     fun clearStatus() {
         if (!state.value.busy) {
