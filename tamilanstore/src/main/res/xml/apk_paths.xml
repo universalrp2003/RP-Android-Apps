@@ -1,1 +1,1 @@
-<paths><cache-path name="verified_apks" path="verified-apks/" /></paths>
+<paths><cache-path name="verified_apks" path="verified-apks/" /><cache-path name="self_update" path="self-update/" /></paths>

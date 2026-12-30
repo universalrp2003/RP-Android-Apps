@@ -43,6 +43,7 @@ MODULES = {
     "podcast": ROOT / "podcast/build.gradle.kts",
     "tamilanstore": ROOT / "tamilanstore/build.gradle.kts",
     "dailyvault": ROOT / "dailyvault/build.gradle.kts",
+    "dailycollection": ROOT / "dailycollection/app/build.gradle.kts",
     "tvguard": ROOT / "tvguard/app/build.gradle.kts",
     "appdisabler": ROOT / "appdisabler/app/build.gradle.kts",
     "weeklymoney": ROOT / "weeklymoney/app/build.gradle.kts",
@@ -62,7 +63,7 @@ MODULES = {
 LIBRARY_CONSUMERS = {
     "launcher", "radio",
     "cleaner", "equalizer", "oorarivippu", "smsguard", "vocalremover", "voicenotes",
-    "animalvoice", "dailyvault", "filemanager", "podcast", "tvguard", "vasanthi", "weeklymoney",
+    "animalvoice", "dailyvault", "dailycollection", "filemanager", "podcast", "tvguard", "vasanthi", "weeklymoney",
 }
 
 # Apps that actually use the voice package (com.universalrp.voice) and so

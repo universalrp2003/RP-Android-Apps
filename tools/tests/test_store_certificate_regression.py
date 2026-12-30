@@ -103,7 +103,7 @@ class StoreCertificateRegression(unittest.TestCase):
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
         # 0.22 is published now, so the shared directory must not still advertise 0.20.
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.34", publishedVersion = "0.34"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.35", publishedVersion = "0.35"', text)
         self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
@@ -116,9 +116,9 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertEqual((old['release_id'],old['asset_id']), (462237177,807858382))
         self.assertEqual(old['apk_sha256'], '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100')
         dates = json.loads((ROOT/'site/release-dates.json').read_text())
-        self.assertEqual(dates['releases']['tamilan-store-v0.34'], '2026-12-30T04:39:39Z')
-        self.assertIn('("tamilan-store-v0.34", "Tamilan-Store-v0.34.apk", 1385143, "'
-                      'bc9e9e4569532164dcb530fea99c554ed7810670b076242d5446b9e422d90d31")', mirrors)
+        self.assertEqual(dates['releases']['tamilan-store-v0.35'], '2026-12-30T09:33:38Z')
+        self.assertIn('("tamilan-store-v0.35", "Tamilan-Store-v0.35.apk", 1385267, "'
+                      '04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c")', mirrors)
 
     def test_previous_store18_receipt_is_preserved(self):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())

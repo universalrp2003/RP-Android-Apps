@@ -50,7 +50,7 @@ jobs:
           import hashlib, pathlib, urllib.request
 
           RELEASES = [
-              ("daily-collection-v1.0", "Daily-Collection-v1.0.apk", 7499563, "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3"),
+              ("daily-collection-v1.1", "Daily-Collection-v1.1.apk", 12358510, "ffd62194fed411bb7c97bab674dcbee68ef28ded4e135c534751038ac88360f8"),
               ("tamilan-keyboard-v1.23", "Tamilan-Keyboard-v1.23.apk", 927578, "e0a032b554bca45dfd5a257d37a7b9114bc45012cd0df7dc12e3b9854e263535"),
               ("kurippu-v1.5", "Kurippu-v1.5.apk", 1206530, "67f5652bca8291ad3b9530c233afedefb87b76b0af6cb2b5524b4a833658300c"),
               ("animal-sounds-v0.23", "Animal-Sounds-v0.23.apk", 52813729, "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6"),
@@ -58,7 +58,7 @@ jobs:
               # Retention rule: the current APK of every app. Historical releases are
               # byte-checked at GitHub instead of duplicated in the Pages artifact.
               ("live-guard-v3.22", "CleanSweep-v3.22.apk", 2892852, "a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3"),
-              ("tamilan-store-v0.34", "Tamilan-Store-v0.34.apk", 1385143, "bc9e9e4569532164dcb530fea99c554ed7810670b076242d5446b9e422d90d31"),
+              ("tamilan-store-v0.35", "Tamilan-Store-v0.35.apk", 1385267, "04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
               ("phone-to-phone-v1.3.7", "Phone-to-Phone-v1.3.7.apk", 74763386, "2b9030082d6e5bffc1de2f61461d2127e111dca9f491663b465af09079587768"),
               ("sms-guard-v1.1.28", "SMS-Guard-v1.1.28.apk", 1901697, "5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4"),
@@ -106,7 +106,7 @@ jobs:
           test -f site/robots.txt
           test -s site/apks/Tamilan-Keyboard-v1.23.apk
           test -s site/apks/Kurippu-v1.5.apk
-          test -s site/apks/Daily-Collection-v1.0.apk
+          test -s site/apks/Daily-Collection-v1.1.apk
           test -s site/apks/CleanSweep-v3.22.apk
           test -s site/apks/Android-TV-Guard-v1.5.13.apk
           test -s site/apks/RP-Voice-Engine-v0.11.apk
@@ -117,7 +117,7 @@ jobs:
           test -s site/apks/RP-Astrology-v0.8.14.apk
           test -s site/apks/Animal-Sounds-v0.23.apk
           test -s site/apks/Weekly-Money-v1.8.1.apk
-          test -s site/apks/Tamilan-Store-v0.34.apk
+          test -s site/apks/Tamilan-Store-v0.35.apk
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Phone-to-Phone-v1.3.7.apk
           test -s site/apks/SMS-Guard-v1.1.28.apk

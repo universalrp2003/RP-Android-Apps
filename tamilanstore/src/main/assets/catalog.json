@@ -277,15 +277,15 @@
       "name": "Daily Collection",
       "tamilName": "தின வசூல்",
       "packageName": "com.universalrp.dailycollection.preview.notebook",
-      "version": "1.0",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk",
-      "size": 7499563,
-      "sha256": "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0",
+      "version": "1.1",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.1/Daily-Collection-v1.1.apk",
+      "size": 12358510,
+      "sha256": "ffd62194fed411bb7c97bab674dcbee68ef28ded4e135c534751038ac88360f8",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.1",
       "category": "daily",
-      "offlineOnly": true,
-      "whatsNewEn": "First public release. Record daily collections starting the day after a loan. Each page covers 80 collection days. Mark holidays, review corrections and carry unpaid balances…",
-      "whatsNewTa": "முதல் பொதுப் பதிப்பு. கடன் கொடுத்த மறுநாளிலிருந்து தின வசூலைப் பதிவு செய்யலாம். ஒவ்வொரு பக்கத்திலும் 80 வசூல் நாட்கள். விடுமுறை, திருத்த வரலாறு, பாக்கித் தொகையை அடுத்த பக்கத்தில்…"
+      "offlineOnly": false,
+      "whatsNewEn": "Promoted into the main build: archived books are now read-only in History Mode, Tamil dates run through 31 Dec 2027 (Thai 1 = 15 Jan 2027), and lock/setup hardening. Update check now uses catalog-v13.",
+      "whatsNewTa": "முக்கிய திட்டத்தில் இணைக்கப்பட்டது: காப்பக புத்தகங்கள் வரலாற்றுப் பார்வையில் படிக்க மட்டுமே, தமிழ் தேதிகள் 31 டிசம்பர் 2027 வரை (தை 1 = 15 ஜனவரி 2027), பூட்டுதல்/அமைப்புப் பாதுகாப்புத் திருத்தங்கள். புதுப்பிப்புச் சரிபார்ப்பு இனி catalog-v13-ஐப் பயன்படுத்தும்."
     },
     {
       "id": "filemanager",

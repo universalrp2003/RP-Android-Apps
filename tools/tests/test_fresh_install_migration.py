@@ -23,7 +23,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('vasanthi-ai-v1.1.7', 'Vasanthi-AI-v1.1.7.apk', '1.1.7', 38508151, 'f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606'),
             ('oor-arivippu-v1.1.27', 'Oor-Arivippu-v1.1.27.apk', '1.1.27', 1806523, '24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
-            ('tamilan-store-v0.34', 'Tamilan-Store-v0.34.apk', '0.34', 1385143, 'bc9e9e4569532164dcb530fea99c554ed7810670b076242d5446b9e422d90d31'),
+            ('tamilan-store-v0.35', 'Tamilan-Store-v0.35.apk', '0.35', 1385267, '04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c'),
             ('elderly-launcher-v1.9', 'Elderly-Launcher-v1.9.apk', '1.9', 1093887, 'dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.22', 'CleanSweep-v3.22.apk', '3.22', 2892852, 'a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3'),
@@ -92,10 +92,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.9', '10', 'elderly-launcher-v1.9'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
-            'tamilanstore': ('0.34', '36', 'tamilan-store-v0.34'),
+            'tamilanstore': ('0.35', '37', 'tamilan-store-v0.35'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.34", publishedVersion = "0\.34"')
+        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.35", publishedVersion = "0\.35"')
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():
             gradle = (ROOT / module / 'build.gradle.kts').read_text()

@@ -117,6 +117,7 @@ jobs:
             :launcher:testReleaseUnitTest :launcher:assembleDebug \
             :tamilanstore:testDebugUnitTest :tamilanstore:assembleDebug \
             :dailyvault:testDebugUnitTest :dailyvault:assembleDebug \
+            :dailycollection:testDebugUnitTest :dailycollection:assembleDebug \
             :tvguard:testReleaseUnitTest :tvguard:assembleDebug \
             :appdisabler:testDebugUnitTest :appdisabler:assembleDebug \
             :weeklymoney:testDebugUnitTest :weeklymoney:assembleDebug \

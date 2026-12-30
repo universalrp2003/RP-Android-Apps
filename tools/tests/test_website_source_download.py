@@ -47,7 +47,7 @@ class SourceDownloadTest(unittest.TestCase):
         directories = {
             'live-guard': 'cleaner', 'tamilan-keyboard': 'tamilkeyboard', 'tv-guard': 'tvguard',
             'ramesh-radio': 'radio', 'system-app-disabler': 'appdisabler', 'kurippu': 'kurippu',
-            'daily-collection': 'tools/daily_candidate', 'weekly-money': 'weeklymoney', 'sms-guard': 'smsguard', 'vasanthi-ai': 'vasanthi',
+            'daily-collection': 'dailycollection', 'weekly-money': 'weeklymoney', 'sms-guard': 'smsguard', 'vasanthi-ai': 'vasanthi',
             'animal-sounds': 'animalvoice', 'elderly-launcher': 'launcher', 'oor-arivippu': 'oorarivippu',
             'voice-notes': 'voicenotes', 'daily-vault': 'dailyvault', 'rp-vocal-remover-studio': 'vocalremover',
             'speechengine': 'speechengine', 'voiceengine': 'voiceengine', 'announcer': 'announcer', 'smart-gallery': 'smartgallery',
@@ -63,9 +63,6 @@ class SourceDownloadTest(unittest.TestCase):
             name = re.search(r'<h2[^>]*id="app-([^"]+)', card).group(1)
             self.assertIn(name, directories)
             found.add(name)
-            if name == 'daily-collection':
-                self.assertIn(base + 'tree/50ebb5b71a044939c53aa0a80ff4769ad48cebce/dailycollection', card)
-                self.assertIn(base + 'archive/50ebb5b71a044939c53aa0a80ff4769ad48cebce.zip', card)
             self.assertTrue((root / directories[name]).is_dir())
             download_group = re.search(r'<div class="hero-links">(.*?)</div>', card, re.S).group(1)
             self.assertIn('data-apk=', download_group)

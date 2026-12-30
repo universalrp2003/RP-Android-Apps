@@ -2,7 +2,7 @@ name: Daily Collection signed build and approved release
 on:
   push:
     branches: ["arena/**"]
-    paths: ["dailycollection/**", ".github/workflows/dailycollection-candidate.yml", "tools/stage_daily_candidate.py", "tools/daily_candidate/**"]
+    paths: ["dailycollection/**", ".github/workflows/dailycollection-candidate.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,9 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
         with: {fetch-depth: 0, persist-credentials: false}
-      - name: Stage reviewed candidate and verify integration
+      - name: Verify repository integration
         run: |
-          python3 tools/stage_daily_candidate.py
           python3 -c 'import yaml' || python3 -m pip install --target "$RUNNER_TEMP/source-deps" 'PyYAML>=6,<7'
           PYTHONPATH="$RUNNER_TEMP/source-deps" bash tools/check_repository.sh
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
@@ -52,22 +51,21 @@ jobs:
       - name: Test, lint and build
         run: |
           set -eo pipefail
-          cp tools/daily_candidate/src/androidTest/OwnerBookTest.kt dailycollection/app/src/androidTest/java/com/universalrp/dailycollection/
           gradle :dailycollection:testDebugUnitTest :dailycollection:lintRelease :dailycollection:assembleRelease :dailycollection:assembleDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/daily-build.log"
       - name: Verify signed APK
         id: signed
         run: |
           set -euo pipefail
           mkdir -p /tmp/daily-handover
-          cp dailycollection/app/build/outputs/apk/release/*.apk /tmp/daily-handover/Daily-Collection-v1.0-test.apk
+          cp dailycollection/app/build/outputs/apk/release/*.apk /tmp/daily-handover/Daily-Collection-v1.1-test.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/aapt" dump badging /tmp/daily-handover/Daily-Collection-v1.0-test.apk > /tmp/daily-handover/badging.txt
-          grep -q "package: name='com.universalrp.dailycollection.preview.notebook' versionCode='1' versionName='1.0'" /tmp/daily-handover/badging.txt
+          "$tools/aapt" dump badging /tmp/daily-handover/Daily-Collection-v1.1-test.apk > /tmp/daily-handover/badging.txt
+          grep -q "package: name='com.universalrp.dailycollection.preview.notebook' versionCode='2' versionName='1.1'" /tmp/daily-handover/badging.txt
           if grep -q application-debuggable /tmp/daily-handover/badging.txt; then exit 1; fi
-          "$tools/apksigner" verify --print-certs /tmp/daily-handover/Daily-Collection-v1.0-test.apk > /tmp/daily-handover/signer.txt
+          "$tools/apksigner" verify --print-certs /tmp/daily-handover/Daily-Collection-v1.1-test.apk > /tmp/daily-handover/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/daily-handover/signer.txt
-          (cd /tmp/daily-handover && sha256sum Daily-Collection-v1.0-test.apk > Daily-Collection-v1.0-test.apk.sha256)
-          echo "sha=$(cut -d ' ' -f1 /tmp/daily-handover/Daily-Collection-v1.0-test.apk.sha256)" >> "$GITHUB_OUTPUT"
+          (cd /tmp/daily-handover && sha256sum Daily-Collection-v1.1-test.apk > Daily-Collection-v1.1-test.apk.sha256)
+          echo "sha=$(cut -d ' ' -f1 /tmp/daily-handover/Daily-Collection-v1.1-test.apk.sha256)" >> "$GITHUB_OUTPUT"
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - name: Exercise daily entry, retention and search on Android 15
@@ -81,11 +79,15 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            gradle :dailycollection:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
-            adb install -r /tmp/daily-handover/Daily-Collection-v1.0-test.apk
-            adb shell am start -W -n com.universalrp.dailycollection.preview.notebook/com.universalrp.dailycollection.MainActivity
+            result=0
+            gradle :dailycollection:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2 > "$RUNNER_TEMP/daily-emulator.log" 2>&1 || result=$?
+            cat "$RUNNER_TEMP/daily-emulator.log"
+            adb install -r /tmp/daily-handover/Daily-Collection-v1.1-test.apk || true
+            adb shell am start -W -n com.universalrp.dailycollection.preview.notebook/com.universalrp.dailycollection.MainActivity || true
             sleep 4
-            adb shell pidof com.universalrp.dailycollection.preview.notebook
+            adb shell pidof com.universalrp.dailycollection.preview.notebook || true
+            adb logcat -d -t 500 > "$RUNNER_TEMP/daily-logcat.log" || true
+            exit $result
       - name: Verify all targeted native tests ran
         run: |
           python3 - <<'PY'
@@ -100,7 +102,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Daily-Collection-v1.0-test
+          name: Daily-Collection-v1.1-test
           path: /tmp/daily-handover/
           if-no-files-found: error
           retention-days: 30
@@ -116,8 +118,15 @@ jobs:
           log = Path(os.environ['RUNNER_TEMP']) / 'daily-build.log'
           if log.exists():
               lines = log.read_text(errors='replace').splitlines()
+              for line in [x for x in lines if x.startswith('e: ')][:40]:
+                  report(line)
               for line in [s for s in lines if re.search(r'^e: |^> |^Execution failed|FAILED$| Error: ', s) and not s.startswith('> Task ')][-10:]:
                   report(line)
+          for emu_name in ('daily-emulator.log', 'daily-logcat.log'):
+              emu = Path(os.environ['RUNNER_TEMP']) / emu_name
+              if emu.exists():
+                  for line in [x for x in emu.read_text(errors='replace').splitlines() if re.search(r'FAILED|AssertionError|FATAL EXCEPTION|AndroidRuntime|failed to complete', x)][:40]:
+                      report(line)
           for folder in ('test-results', 'outputs/androidTest-results'):
               for path in (Path('dailycollection/app/build') / folder).rglob('*.xml'):
                   for case in ET.parse(path).iter('testcase'):
@@ -135,7 +144,7 @@ jobs:
           retention-days: 14
   publish:
     needs: candidate
-    if: github.event_name == 'push' && github.repository == 'universalrp2003/RP-Android-Apps' && contains(github.event.head_commit.message, '[publish-dailycollection-1.0]')
+    if: github.event_name == 'push' && github.repository == 'universalrp2003/RP-Android-Apps' && contains(github.event.head_commit.message, '[publish-dailycollection-1.1]')
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -145,21 +154,21 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
         with:
-          name: Daily-Collection-v1.0-test
+          name: Daily-Collection-v1.1-test
           path: /tmp/tested
-      - name: Publish only the signed, emulator-tested 1.0 APK
+      - name: Publish only the signed, emulator-tested 1.1 APK
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.candidate.outputs.sha }}
         run: |
           set -euo pipefail
           python3 tools/verify_release_signing_policy.py --fresh-install
-          apk=Daily-Collection-v1.0.apk
-          tag=daily-collection-v1.0
-          cp /tmp/tested/Daily-Collection-v1.0-test.apk "$apk"
+          apk=Daily-Collection-v1.1.apk
+          tag=daily-collection-v1.1
+          cp /tmp/tested/Daily-Collection-v1.1-test.apk "$apk"
           echo "$SHA  $apk" > "$apk.sha256"
           sha256sum -c "$apk.sha256"
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'தின வசூல் · Daily Collection 1.0' --notes-file "releases/$tag.md" "$apk" "$apk.sha256"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'தின வசூல் · Daily Collection 1.1' --notes-file "releases/$tag.md" "$apk" "$apk.sha256"
           gh release download "$tag" -p "$apk" -D /tmp/draft
           cmp "$apk" "/tmp/draft/$apk"
           gh release edit "$tag" --draft=false

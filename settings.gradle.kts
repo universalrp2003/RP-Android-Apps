@@ -76,3 +76,5 @@ include(":speechengine")
 // the voice engine is split into its own library (OkHttp stays with speakers).
 include(":shared")
 include(":shared-voice")
+include(":dailycollection")
+project(":dailycollection").projectDir = file("dailycollection/app")

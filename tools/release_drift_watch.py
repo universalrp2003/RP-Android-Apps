@@ -68,7 +68,7 @@ SOURCE_GRADLE: dict[str, str | None] = {
     "kurippu": "kurippu/app/build.gradle.kts",
     "tamilkeyboard": "tamilkeyboard/app/build.gradle.kts",
     "phonetophone": "secretmessage/phone-to-phone/app/build.gradle.kts",
-    "dailycollection": None,
+    "dailycollection": "dailycollection/app/build.gradle.kts",
     "filemanager": "filemanager/app/build.gradle.kts",
     "smartgallery": "smartgallery/app/build.gradle.kts",
     "announcer": "announcer/build.gradle.kts",

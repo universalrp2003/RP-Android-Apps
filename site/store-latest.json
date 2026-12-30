@@ -1,9 +1,9 @@
 {
-  "version": "0.34",
-  "apkUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.34/Tamilan-Store-v0.34.apk",
-  "size": 1385143,
-  "sha256": "bc9e9e4569532164dcb530fea99c554ed7810670b076242d5446b9e422d90d31",
-  "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34",
-  "whatsNewEn": "Store 0.34: install-permission guidance now tracks the permission live — grant it in Settings, return, and the warning clears itself — with messages naming Tamilan; Help / About follows the unified RP Ideas About standard.",
-  "whatsNewTa": "Store 0.34: நிறுவல் அனுமதி வழிகாட்டுதல் இனி நேரலையில் கண்காணிக்கப்படுகிறது — அமைப்புகளில் அனுமதித்துத் திரும்பினால் எச்சரிக்கை தானாக மறையும், தமிழன் எனப் பெயரிட்ட செய்திகள்; உதவி / பற்றி ஒருங்கிணைந்த தரத்தைப் பின்பற்றுகிறது."
+  "version": "0.35",
+  "apkUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.35/Tamilan-Store-v0.35.apk",
+  "size": 1385267,
+  "sha256": "04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c",
+  "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.35",
+  "whatsNewEn": "Store 0.35: self-update install works again — the verified update file can now be handed to Android’s installer, and a Remove / download again button clears a stuck verified file.",
+  "whatsNewTa": "Store 0.35: சுய-புதுப்பிப்பு நிறுவல் மீண்டும் வேலை செய்யும் — சரிபார்க்கப்பட்ட புதுப்பிப்புக் கோப்பை இனி Android நிறுவியிடம் கொடுக்கலாம், மேலும் சிக்கிய கோப்பை நீக்கும் பொத்தானும் உள்ளது."
 }

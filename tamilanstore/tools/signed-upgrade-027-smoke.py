@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Store 0.34 candidate over public 0.33 on a disposable CI emulator."""
+"""Exercise the exact Store 0.35 candidate over public 0.34 on a disposable CI emulator."""
 import hashlib
 import zipfile
 import importlib.util
@@ -16,7 +16,7 @@ h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 
 PKG = 'com.universalrp.tamilanstore'
-OLD_SHA = '3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b'  # public Store 0.33 APK
+OLD_SHA = 'bc9e9e4569532164dcb530fea99c554ed7810670b076242d5446b9e422d90d31'  # public Store 0.34 APK
 out = Path('store-027-upgrade-results')
 out.mkdir(exist_ok=True)
 
@@ -56,14 +56,14 @@ def main():
         h.time.sleep(0.2)
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
     old = h.package_state()
-    assert (old['name'], old['code']) == ('0.33', 35)
+    assert (old['name'], old['code']) == ('0.34', 36)
     marker = f'/data/user/0/{PKG}/files/synthetic-upgrade-marker'
     h.adb('shell', f'mkdir -p /data/user/0/{PKG}/files; printf synthetic-ci-only > {marker}')
     marker_hash = h.adb('shell', 'sha256sum', marker).split()[0]
     h.adb('shell', 'am', 'force-stop', PKG)
     h.adb('install', '-r', str(candidate))
     new = h.package_state()
-    assert (new['name'], new['code']) == ('0.34', 36)
+    assert (new['name'], new['code']) == ('0.35', 37)
     assert new['uid'] == old['uid']
     assert h.adb('shell', 'sha256sum', marker).split()[0] == marker_hash
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
@@ -88,7 +88,7 @@ def main():
         time.sleep(0.6)
     assert not missing, f'Missing native catalog entries: {sorted(missing)}'
     assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
-    result = dict(from_version='0.33', to_version='0.34', version_code=36,
+    result = dict(from_version='0.34', to_version='0.35', version_code=37,
                   package=PKG, same_uid=True, private_file_preserved=True,
                   language_preserved=True, motion_preference_preserved=True,
                   daily_collection_listed=True, smart_file_manager_listed=True, physical_phone_tested=False,
