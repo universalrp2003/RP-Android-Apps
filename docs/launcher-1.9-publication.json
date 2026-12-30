@@ -1,0 +1,17 @@
+{
+  "tag": "elderly-launcher-v1.9",
+  "source": "be46458f25b750d38f93efff137688f6e0cf4a68",
+  "release_id": 503480311,
+  "asset_id": 969680785,
+  "published_at": "2026-12-30T05:41:18Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/elderly-launcher-v1.9/Elderly-Launcher-v1.9.apk",
+  "bytes": 1093887,
+  "apk_sha256": "dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "candidate_run": 52687105519,
+  "artifact_id": 18214128525,
+  "native_run": 52687105519,
+  "publication_run": 52687850045,
+  "rebuilt": false,
+  "physical_phone_tested": false
+}

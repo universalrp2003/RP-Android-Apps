@@ -19,9 +19,9 @@ Browse and update all 25 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Elderly Launcher 1.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.9) · 2026-12-30
 - [Tamilan Store 0.34](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.34) · 2026-12-30
 - [Oor Arivippu 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.27) · 2026-12-30
-- [PulseEQ 1.15](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.15) · 2026-12-29
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -67,8 +67,8 @@ Identify nearby sounds, such as a doorbell, in Tamil.<br>சுற்றுப�
 
 Use a simpler home screen with large controls.<br>பெரிய பொத்தான்களுடன் எளிய முகப்புத் திரை.
 
-**[Download APK · 1.8](https://github.com/universalrp2003/RP-Android-Apps/releases/download/elderly-launcher-v1.8/Elderly-Launcher-v1.8.apk)** · 11.5 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-elderly-launcher) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8) · [Source](launcher/)
+**[Download APK · 1.9](https://github.com/universalrp2003/RP-Android-Apps/releases/download/elderly-launcher-v1.9/Elderly-Launcher-v1.9.apk)** · 1.1 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-elderly-launcher) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.9) · [Source](launcher/)
 
 ### Oor Arivippu (ஊர் அறிவிப்பு)
 

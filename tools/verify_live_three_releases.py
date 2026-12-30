@@ -96,7 +96,7 @@ def main():
     checks.append(('Oor-Arivippu-v1.1.26.apk', json.loads((ROOT/'docs/oor-1.1.26-publication.json').read_text())))
     checks.append(('Oor-Arivippu-v1.1.27.apk', json.loads((ROOT/'docs/oor-1.1.27-publication.json').read_text())))
     checks.append(('CleanSweep-v2.98.apk', json.loads((ROOT/'docs/live-guard-2.98-publication-receipt.json').read_text())))
-    checks.append(('Elderly-Launcher-v1.8.apk', json.loads((ROOT/'docs/launcher-1.8-publication.json').read_text())))
+    checks.append(('Elderly-Launcher-v1.9.apk', json.loads((ROOT/'docs/launcher-1.9-publication.json').read_text())))
     checks.append(('System-App-Disabler-v0.4.1.apk', json.loads((ROOT/'docs/appdisabler-0.4.1-publication.json').read_text())))
     checks.append(('Android-TV-Guard-v1.5.2.apk', json.loads((ROOT/'docs/tvguard-v1.5.2-publication.json').read_text())))
     checks.append(('Android-TV-Guard-v1.5.3.apk', json.loads((ROOT/'docs/tvguard-v1.5.3-publication.json').read_text())))

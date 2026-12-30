@@ -64,7 +64,7 @@ class LauncherPublicationTests(unittest.TestCase):
     def test_unrelated_accepted_apk_versions_hashes_still_pinned(self):
         feed = json.loads((ROOT/'site/catalog-v2.json').read_text())
         apps = {a['id']: a for a in feed['apps']}
-        self.assertEqual((apps['launcher']['version'], apps['launcher']['sha256']), ('1.8', '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'))
+        self.assertEqual((apps['launcher']['version'], apps['launcher']['sha256']), ('1.9', 'dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb'))
         for name, version, digest in (
             ('liveguard', '3.22', 'a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3'),
             ('voicenotes', '1.3.4', '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a')):
@@ -79,8 +79,8 @@ class LauncherPublicationTests(unittest.TestCase):
         self.assertIn(f'("sms-guard-v{version}", "SMS-Guard-v{version}.apk", {sms["size"]}, "{sms["sha256"]}")', pages)
         store027_sha = json.loads((ROOT/'docs/tamilan-store-0.34-publication-receipt.json').read_text())['apk_sha256']
         self.assertIn(store027_sha, pages)
-        self.assertIn('"elderly-launcher-v1.8"', pages)  # the current launcher stays mirrored
+        self.assertIn('"elderly-launcher-v1.9"', pages)  # the current launcher stays mirrored
         # 1.5 and older are still public release assets; only current builds are mirrored now.
         self.assertNotIn('"elderly-launcher-v1.5"', pages)
-        self.assertIn('6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c', pages)
+        self.assertIn('dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb', pages)
         self.assertIn("if: github.ref == 'refs/heads/main'", pages)
