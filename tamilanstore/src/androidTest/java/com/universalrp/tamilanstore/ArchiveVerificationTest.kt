@@ -83,7 +83,7 @@ class ArchiveVerificationTest {
         blocked(app.copy(size = app.size + 1), TransferFailure.SIZE)
         blocked(app.copy(sha256 = "0".repeat(64)), TransferFailure.HASH)
         blocked(app.copy(packageName = "com.universalrp.wrong"), TransferFailure.IDENTITY)
-        blocked(app.copy(version = "0.6"), TransferFailure.IDENTITY)
+        blocked(app.copy(version = "9.9"), TransferFailure.IDENTITY)
     }
 
     @Test fun legacyInstalledSignerIsNotAnUpdateOrAnUninstallWorkaround() {
@@ -92,7 +92,7 @@ class ArchiveVerificationTest {
         val installed = model.installed(app)!!
         assertEquals("0.3", installed.version)
         assertFalse(installed.trustedSigner)
-        assertEquals(AppStatus.SIGNER_MISMATCH, InstalledStatus.resolve(installed, "0.5"))
+        assertEquals(AppStatus.SIGNER_MISMATCH, InstalledStatus.resolve(installed, "0.6"))
         try { fixture(model); fail("Cross-key update accepted") }
         catch (error: TransferVerificationException) { assertEquals(TransferFailure.INSTALLED_SIGNER, error.reason) }
         assertEquals("0.3", model.installed(app)!!.version)
