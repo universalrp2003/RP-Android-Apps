@@ -17,9 +17,9 @@ android {
         buildConfigField("boolean", "IS_SAMPLE", sampleBuild.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    sourceSets.getByName("main").java.directories.add(file("../core/src/main/kotlin"))
-    sourceSets.getByName("test").java.directories.add(file("../core/src/test/kotlin"))
-    sourceSets.getByName("androidTest").assets.directories.add(file("../samples"))
+    sourceSets.getByName("main").kotlin.directories.add("../core/src/main/kotlin")
+    sourceSets.getByName("test").kotlin.directories.add("../core/src/test/kotlin")
+    sourceSets.getByName("androidTest").assets.directories.add("../samples")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
