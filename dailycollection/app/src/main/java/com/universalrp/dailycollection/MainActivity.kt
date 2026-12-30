@@ -356,9 +356,13 @@ class MainActivity : ComponentActivity() {
                             }
                             secret = entered.copyOf(); state = loaded
                         } else {
-                            val fresh = NotebookState(Actor(id(), name.trim(), Role.OWNER))
-                            save(fresh)
-                            secret = entered.copyOf(); state = fresh
+                            secret = entered.copyOf()
+                            try {
+                                save(NotebookState(Actor(id(), name.trim(), Role.OWNER)))
+                            } catch (failure: Exception) {
+                                secret?.fill('\u0000'); secret = null
+                                throw failure
+                            }
                         }
                         message = ""
                     } finally { entered.fill('\u0000') }

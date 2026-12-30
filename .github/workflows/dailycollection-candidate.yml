@@ -79,7 +79,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            gradle :dailycollection:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
+            set -o pipefail
+            gradle :dailycollection:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/daily-emulator.log"
             adb install -r /tmp/daily-handover/Daily-Collection-v1.1-test.apk
             adb shell am start -W -n com.universalrp.dailycollection.preview.notebook/com.universalrp.dailycollection.MainActivity
             sleep 4
@@ -117,6 +118,10 @@ jobs:
               for line in [x for x in lines if x.startswith('e: ')][:40]:
                   report(line)
               for line in [s for s in lines if re.search(r'^e: |^> |^Execution failed|FAILED$| Error: ', s) and not s.startswith('> Task ')][-10:]:
+                  report(line)
+          emu = Path(os.environ['RUNNER_TEMP']) / 'daily-emulator.log'
+          if emu.exists():
+              for line in [x for x in emu.read_text(errors='replace').splitlines() if re.search(r'FAILED|AssertionError|FATAL|Exception|failed to complete', x)][:40]:
                   report(line)
           for folder in ('test-results', 'outputs/androidTest-results'):
               for path in (Path('dailycollection/app/build') / folder).rglob('*.xml'):
