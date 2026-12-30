@@ -1102,39 +1102,39 @@ CANDIDATES = {
         'notes': 'releases/smart-file-manager-v0.9.md',
     },
     'animalvoice': {
-        'authorization': 'docs/animal-sounds-v0.24-publication-authorization.json',
-        'run': 52726923185,
-        'source': '63a854e7542100ccd4633f6d0bd26957acf40dfa',
+        'authorization': 'docs/animal-sounds-v0.26-publication-authorization.json',
+        'run': 52731729814,
+        'source': '98e8d7f42997ae818707a63878d91db872bd9e94',
         'workflow': '.github/workflows/animalvoice-candidate.yml',
         'job': 'verify',
         'steps': ('Verify the bundled model, then unit tests, lint and build', 'Verify the unit tests ran',
                   'Verify signed candidate identity, permissions and size',
                   'Download and pin the published 0.23 for the update test',
-                  'Screens at large text in Tamil and English, the bundled model, and the 0.24 candidate, on Android 15'),
-        'artifact_id': 18231022581,
-        'artifact_name': 'Animal-Sounds-0.24-candidate',
-        'artifact_sha256': 'c7083b8fa01cf193db2d38b783a1c446e173250fc740846da8697891e8523324',
-        # The release APK shrank from 52,813,729 bytes (0.23) because x86/x86_64 TFLite
-        # libraries are no longer packaged; see releases/animal-sounds-v0.24.md.
-        'apk_sha256': 'baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a',
-        'apk_bytes': 21660956,
-        'bundle': ('Animal-Sounds-v0.24.apk', 'Animal-Sounds-v0.24.apk.sha256',
+                  'Screens at large text in Tamil and English, the bundled model, and the 0.26 candidate, on Android 15'),
+        'artifact_id': 18232913041,
+        'artifact_name': 'Animal-Sounds-0.26-candidate',
+        'artifact_sha256': '20f2d05235079a850b91c52bc1e927708efebca644f63c19cf257436cf33699b',
+        # 0.26 grows slightly over 0.24 (21,660,956 bytes) with Field Walk, the journal and
+        # reference-call playback; see releases/animal-sounds-v0.26.md.
+        'apk_sha256': '9020cc91d663afbf8bdb2e3885927149984aa4cc5c1da2a31067c35566ce84bb',
+        'apk_bytes': 21887356,
+        'bundle': ('Animal-Sounds-v0.26.apk', 'Animal-Sounds-v0.26.apk.sha256',
                    'badging.txt', 'signer.txt'),
         # The app listens through the microphone and keeps the audio on the phone. A file that
         # could read storage or the phone's identity is not the one that was approved.
         'refused_permissions': ('android.permission.READ_EXTERNAL_STORAGE',
                                 'android.permission.WRITE_EXTERNAL_STORAGE',
                                 'android.permission.READ_PHONE_STATE'),
-        # No phone was used for 0.24: CI unit tests, lint, signing checks and the Android 15
+        # No phone was used for 0.26: CI unit tests, lint, signing checks and the Android 15
         # emulator exercise (debug build; the release APK is ARM-only) are the whole record.
         'physical_device_test': False,
         'package': 'com.universalrp.animalvoice.experimental',
-        'version': '0.24',
-        'version_code': 24,
-        'tag': 'animal-sounds-v0.24',
-        'apk_name': 'Animal-Sounds-v0.24.apk',
-        'title': 'விலங்கு ஒலிகள் · Animal Sounds 0.24',
-        'notes': 'releases/animal-sounds-v0.24.md',
+        'version': '0.26',
+        'version_code': 26,
+        'tag': 'animal-sounds-v0.26',
+        'apk_name': 'Animal-Sounds-v0.26.apk',
+        'title': 'விலங்கு ஒலிகள் · Animal Sounds 0.26',
+        'notes': 'releases/animal-sounds-v0.26.md',
     },
 }
 

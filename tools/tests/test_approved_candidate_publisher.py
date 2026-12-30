@@ -147,19 +147,19 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertEqual(pin['tag'], 'smart-file-manager-v' + pin['version'])
         self.assertEqual(pin['apk_name'], 'Smart-File-Manager-v' + pin['version'] + '.apk')
 
-    def test_animal_sounds_024_is_pinned_to_the_verified_candidate(self):
+    def test_animal_sounds_026_is_pinned_to_the_verified_candidate(self):
         pin = publisher.CANDIDATES['animalvoice']
         approval = json.loads((ROOT / pin['authorization']).read_text())
-        # 0.24 was not installed on a phone: CI tests and the emulator exercise are the record.
+        # 0.26 was not installed on a phone: CI tests and the emulator exercise are the record.
         self.assertIs(pin['physical_device_test'], False)
         self.assertIs(approval['physical_device_test'], False)
         for key in ('apk_sha256', 'apk_bytes', 'tag', 'version', 'version_code'):
             self.assertEqual(approval[key], pin[key], key)
-        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.24', 24, 52726923185))
+        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.26', 26, 52731729814))
         self.assertEqual(pin['source'], approval['source'])
         self.assertEqual(pin['package'], 'com.universalrp.animalvoice.experimental')
         note = approval['physical_device_test_note']
-        self.assertIn('No physical phone was used for 0.24', note)
+        self.assertIn('No physical phone was used for 0.26', note)
         self.assertIn('ARM-only', note)
         self.assertIn('not been seen anywhere yet', note)
         notes = (ROOT / pin['notes']).read_text()

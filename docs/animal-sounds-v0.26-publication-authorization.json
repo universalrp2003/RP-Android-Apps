@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "Prepared under the owner's Animal Sounds 0.26 work order: add continuous Field Walk listening, the opt-in on-device Field Journal and licence-verified reference-call playback; bump 0.24 (code 24) to 0.26 (code 26), skipping 0.25 which was never released; and verify with unit tests and a release build. The owner then directed: ensure CI passes on v0.26, merge the PR to main, and publish the release/catalog update. Candidate run 52731729814 verified the exact signed bytes in CI; publication of that candidate, and nothing rebuilt, is the release step of the work order.",
+  "tag": "animal-sounds-v0.26",
+  "version": "0.26",
+  "version_code": 26,
+  "source": "98e8d7f42997ae818707a63878d91db872bd9e94",
+  "candidate_run": 52731729814,
+  "artifact_id": 18232913041,
+  "artifact_name": "Animal-Sounds-0.26-candidate",
+  "artifact_sha256": "20f2d05235079a850b91c52bc1e927708efebca644f63c19cf257436cf33699b",
+  "apk_sha256": "9020cc91d663afbf8bdb2e3885927149984aa4cc5c1da2a31067c35566ce84bb",
+  "apk_bytes": 21887356,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": false,
+  "physical_device_test_note": "No physical phone was used for 0.26. Candidate run 52731729814 passed 46 unit tests, lint, badging, permission and signer checks and the release build in CI, and on an Android 15 x86_64 emulator the published 0.23 opened, the 0.26 debug candidate opened, and 17 instrumented tests passed at 2.0x font scale. The release APK is ARM-only (arm64-v8a/armeabi-v7a), so it cannot install on that emulator; the in-place update from 0.24 to 0.26 was therefore not emulator-tested, and Field Walk listening, journal saving and reference-call playback were verified by unit tests and emulator screens, not on a phone and not with real animals or live network playback. The 'Update available' card announcing 0.26 has not been seen anywhere yet.",
+  "emulator_candidate_test": true
+}
