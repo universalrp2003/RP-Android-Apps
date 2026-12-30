@@ -202,7 +202,8 @@ object LauncherActions {
      * instead, so the button still does something useful rather than nothing.
      */
     fun placeDirectCall(context: Context, number: String): Result {
-        val call = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
+        if (number.isBlank()) return Result.Failed(R.string.emergency_call)
+        val call = Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number.trim(), null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val granted = context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -221,12 +222,15 @@ object LauncherActions {
     fun placeEmergencyCall(context: Context, number: String): Result =
         placeDirectCall(context, number)
 
-    private fun openDialerWithNumber(context: Context, number: String): Result = start(
-        context,
-        Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        R.string.emergency_call,
-    )
+    private fun openDialerWithNumber(context: Context, number: String): Result {
+        if (number.isBlank()) return Result.Failed(R.string.emergency_call)
+        return start(
+            context,
+            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number.trim(), null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            R.string.emergency_call,
+        )
+    }
 
     private fun start(context: Context, intent: Intent, reasonRes: Int): Result = try {
         context.startActivity(intent)

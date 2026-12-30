@@ -45,7 +45,7 @@ fun batteryText(): String {
         context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let {
             receiver.onReceive(context, it)
         }
-        onDispose { context.unregisterReceiver(receiver) }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     return label
 }

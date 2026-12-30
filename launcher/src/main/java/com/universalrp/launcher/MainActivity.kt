@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
 import android.os.Bundle
 import android.os.Build
 import android.app.role.RoleManager
@@ -58,6 +59,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,7 +90,7 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             pendingEmergencyNumber?.let { number ->
                 if (granted) LauncherActions.placeDirectCall(this, number)
-                else runCatching { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number"))) }
+                else runCatching { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number.trim(), null))) }
             }
             pendingEmergencyNumber = null
         }
@@ -160,6 +162,16 @@ private fun LauncherScreen(onEmergency: (String) -> Unit, homeRequests: Int) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var volumeStream by remember { mutableStateOf(AudioManager.STREAM_MUSIC) }
     var torchOn by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+        val torchCallback = object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                torchOn = enabled
+            }
+        }
+        runCatching { cameraManager?.registerTorchCallback(torchCallback, null) }
+        onDispose { runCatching { cameraManager?.unregisterTorchCallback(torchCallback) } }
+    }
     var notice by remember { mutableStateOf<String?>(null) }
     var confirmEmergency by remember { mutableStateOf(false) }
     var favourites by remember { mutableStateOf(Favourites.load(context)) }
@@ -263,14 +275,6 @@ private fun LauncherScreen(onEmergency: (String) -> Unit, homeRequests: Int) {
             notice = "தொடர்பைச் சேர்க்க தொடர்புகள் அனுமதி தேவை. அமைப்புகளில் மாற்றலாம். / Contacts permission is needed to add a favourite; you can change it in Settings."
         }
     }
-    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            val (result, next) = LauncherActions.toggleTorch(context, torchOn)
-            if (result is LauncherActions.Result.Done) torchOn = next
-            else notice = "விளக்கை இயக்க முடியவில்லை. / Torch unavailable."
-        } else notice = "விளக்கிற்கு கேமரா அனுமதி தேவை. / Camera permission is needed for the torch."
-    }
-
     // Read only saved shortcut identities on home; refresh the full launchable list on opening it.
     LaunchedEffect(showAppList, favouriteApps) {
         apps = withContext(Dispatchers.IO) {
@@ -398,12 +402,8 @@ private fun LauncherScreen(onEmergency: (String) -> Unit, homeRequests: Int) {
                                     label = context.getString(button.labelRes), height = 0, background = CardBg,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
-                                        if (button.action == BigButtons.Action.TORCH && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                                            cameraPermission.launch(Manifest.permission.CAMERA)
-                                        } else {
-                                            val result = handleAction(context, button.action, torchOn, { torchOn = it }, { showAppList = true })
-                                            if (result is LauncherActions.Result.Failed) notice = context.getString(result.reasonRes)
-                                        }
+                                        val result = handleAction(context, button.action, torchOn, { torchOn = it }, { showAppList = true })
+                                        if (result is LauncherActions.Result.Failed) notice = context.getString(result.reasonRes)
                                     },
                                 )
                             }
