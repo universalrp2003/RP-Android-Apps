@@ -191,10 +191,11 @@ object SisterApps {
             tagPrefix = "rp-astrology",
             // 0.8.15 (5-Gate Multi-System Convergence: KP 4-step, Moon Vimshottari
             // DBA, transit Kakshya, Tajaka/BNN/Western cross-check, boundary
-            // sensitivity) is a candidate. publishedVersion stays at the verified
-            // public 0.8.14 until its own signed release asset is live.
+            // sensitivity) was published on 30 December 2026 from the exact signed
+            // CI release run; its asset digest was read from the release API. No
+            // phone install of these exact bytes is recorded.
             version = "0.8.15",
-            publishedVersion = "0.8.14",
+            publishedVersion = "0.8.15",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
         ),

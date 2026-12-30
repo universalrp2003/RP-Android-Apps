@@ -1,3 +1,9 @@
+## RP Astrology 0.8.15
+
+- [RP-Astrology-v0.8.15.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.15/RP-Astrology-v0.8.15.apk): 12,238,598 bytes; SHA-256 `1080307dc094a8311980bddd2c9c330ffc3abd3b26780bf1e766b2fe1c2e8a43`; code 42. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.15) · notes: `releases/rp-astrology-v0.8.15.md`
+- Published 2026-12-30T23:49:10Z (release 504668450, asset 974782541) by [run 52864314888](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52864314888) (`rp-astrology-release.yml` dispatched from `main` with `publish=true` on source `c07bfd4`): the workflow ran the unit suite, release lint, the signed release build, `aapt` badging on `versionCode='42' versionName='0.8.15'`, the signer check and `tools/verify_release_signing_policy.py --fresh-install`, then published the APK it built. The public asset's size and SHA-256 were re-read from the release API after publication and match the values above. The pre-merge candidate ([run 52794537445](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52794537445)) also passed the unit suite, the NDK Swiss Ephemeris build, the permission gate and the Android 15 emulator engine test.
+- **No physical-phone test of these bytes is recorded.** The new 5-Gate badge was not looked at on a phone, and the PDF section was not opened.
+
 ## Voice Notes 1.3.5
 
 - [Voice-Notes-v1.3.5.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.5/Voice-Notes-v1.3.5.apk): 1,952,870 bytes; SHA-256 `913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe`; code 9.
