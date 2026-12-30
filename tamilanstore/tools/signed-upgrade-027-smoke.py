@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Store 0.33 candidate over public 0.32 on a disposable CI emulator."""
+"""Exercise the exact Store 0.34 candidate over public 0.33 on a disposable CI emulator."""
 import hashlib
 import zipfile
 import importlib.util
@@ -16,7 +16,7 @@ h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 
 PKG = 'com.universalrp.tamilanstore'
-OLD_SHA = '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850'  # public Store 0.32 APK
+OLD_SHA = '3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b'  # public Store 0.33 APK
 out = Path('store-027-upgrade-results')
 out.mkdir(exist_ok=True)
 
@@ -56,14 +56,14 @@ def main():
         h.time.sleep(0.2)
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
     old = h.package_state()
-    assert (old['name'], old['code']) == ('0.32', 34)
+    assert (old['name'], old['code']) == ('0.33', 35)
     marker = f'/data/user/0/{PKG}/files/synthetic-upgrade-marker'
     h.adb('shell', f'mkdir -p /data/user/0/{PKG}/files; printf synthetic-ci-only > {marker}')
     marker_hash = h.adb('shell', 'sha256sum', marker).split()[0]
     h.adb('shell', 'am', 'force-stop', PKG)
     h.adb('install', '-r', str(candidate))
     new = h.package_state()
-    assert (new['name'], new['code']) == ('0.33', 35)
+    assert (new['name'], new['code']) == ('0.34', 36)
     assert new['uid'] == old['uid']
     assert h.adb('shell', 'sha256sum', marker).split()[0] == marker_hash
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
@@ -88,13 +88,13 @@ def main():
         time.sleep(0.6)
     assert not missing, f'Missing native catalog entries: {sorted(missing)}'
     assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
-    result = dict(from_version='0.32', to_version='0.33', version_code=35,
+    result = dict(from_version='0.33', to_version='0.34', version_code=36,
                   package=PKG, same_uid=True, private_file_preserved=True,
                   language_preserved=True, motion_preference_preserved=True,
                   daily_collection_listed=True, smart_file_manager_listed=True, physical_phone_tested=False,
                   play_protect_tested=False, apk_sha256=before_digest)
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
-    print('::notice title=Store0.33 candidate upgrade::' + json.dumps(result))
+    print('::notice title=Store0.34 candidate upgrade::' + json.dumps(result))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,11 @@
+# Tamilan Store 0.34
+
+- **Install-permission guidance that stays correct.** The Store now tracks Android's "install unknown apps" permission as live state: grant it in Settings, return to the Store, and the warning clears itself — no stale message, and the Install button appears again in the same visit. The guidance now names the app ("Allow installing apps from Tamilan Store" / "தமிழன் அங்காடியிலிருந்து செயலிகளை நிறுவ அனுமதிக்கவும்"), including on Android TV where Tamilan is the only store offered.
+- **One About page for every RP Ideas app.** Help / About now follows the unified standard used by all RP Ideas apps: dynamic version, "Free and open-source · No ads · No tracking.", contributors with a tappable email, official website / GitHub / latest-release links, and an honest disclosure of what the Store fetches online and how every download is verified before Android's own confirmation.
+- Installs over 0.33 without uninstalling or clearing data, with the same signing key. Uninstalling may erase local data. Upgrade from 0.33 checked on an Android 15 emulator; no independently verified physical test of these exact bytes.
+
+## தமிழ்
+
+- **தவறாகாத நிறுவல் அனுமதி வழிகாட்டுதல்.** அங்காடி இனி Android-இன் "தெரியாத மூலங்களிலிருந்து நிறுவு" அனுமதியை நேரலை நிலையாகக் கண்காணிக்கும்: அமைப்புகளில் அனுமதித்து அங்காடிக்குத் திரும்பினால் எச்சரிக்கை தானாக மறையும் — பழைய செய்தி இருக்காது, நிறுவு பொத்தான் அதே வருகையில் மீண்டும் தோன்றும். வழிகாட்டுதல் இனி செயலியைப் பெயரிட்டுக் கூறும் ("தமிழன் அங்காடியிலிருந்து செயலிகளை நிறுவ அனுமதிக்கவும்"), தமிழன் மட்டுமே வழங்கப்படும் Android TV-யிலும்.
+- **ஒவ்வொரு RP Ideas செயலிக்கும் ஒரே பற்றி பக்கம்.** உதவி / பற்றி இனி அனைத்து RP Ideas செயலிகளின் ஒருங்கிணைந்த தரத்தைப் பின்பற்றுகிறது: மாறும் பதிப்பு, "இலவசம், திறந்த மூலம் · விளம்பரங்கள் இல்லை · கண்காணிப்பு இல்லை.", தட்டக்கூடிய மின்னஞ்சலுடன் பங்களிப்பாளர்கள், அதிகாரப்பூர்வ இணையதளம் / GitHub / சமீபத்திய பதிப்பு இணைப்புகள், மற்றும் அங்காடி இணையத்தில் எதைப் பெறுகிறது, ஒவ்வொரு பதிவிறக்கமும் Android-இன் உறுதிப்படுத்தலுக்கு முன் எப்படி சரிபார்க்கப்படுகிறது என்பதற்கான நேர்மையான விளக்கம்.
+- 0.33-இன் மேல் நீக்காமலும் தரவை அழிக்காமலும், அதே கையொப்பத் திறவியுடன் நிறுவலாம். நீக்கினால் உள்ளூர் தரவு அழியலாம். 0.33-இலிருந்து மேம்படுத்துதல் Android 15 மாதிரிச் சாதனத்தில் சரிபார்க்கப்பட்டது; இந்தக் கோப்பு நேரடி கைப்பேசியில் தனியாகச் சோதிக்கப்படவில்லை.

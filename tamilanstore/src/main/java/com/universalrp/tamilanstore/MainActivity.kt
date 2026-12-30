@@ -375,20 +375,32 @@ class MainActivity : ComponentActivity() {
                         }
                         if (showAbout) item {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(bi("உருவாக்கம்: ரமேஷ்பிரதாப் R · RP Ideas. மென்பொருள் உதவி: Arena.ai Agent Mode.", "Created by Rameshprathap R · RP Ideas. Software assistance: Arena.ai Agent Mode."))
-                                TextButton(onClick = { open("https://github.com/universalrp2003/RP-Android-Apps") }) { Text(bi("மூல நிரல் / GitHub", "Source / GitHub")) }
                                 Text(bi("தமிழன் · $ownVersion. நமது ${model.apps.size} செயலிகள். கணக்கு, விளம்பரம் இல்லை.", "Tamilan · $ownVersion. Our ${model.apps.size} apps, no account or ads."), style = MaterialTheme.typography.bodySmall)
+                                Text(bi("இலவசம், திறந்த மூலம் · விளம்பரங்கள் இல்லை · கண்காணிப்பு இல்லை.", "Free and open-source · No ads · No tracking."), style = MaterialTheme.typography.bodySmall)
+                                Text(bi("பங்களிப்பாளர்கள்", "Contributors"), style = MaterialTheme.typography.titleSmall)
+                                TextButton(onClick = {
+                                    try { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:universalrp2003@gmail.com"))) }
+                                    catch (_: Exception) { message = "universalrp2003@gmail.com" }
+                                }) { Text(bi("திட்ட உருவாக்கம்: Ramesh prathap .R · universalrp2003@gmail.com", "Project development: Ramesh prathap .R · universalrp2003@gmail.com")) }
+                                Text(bi("AI மென்பொருள் உதவிப் பங்களிப்பு: Arena.ai Agent Mode", "AI software assistance: Arena.ai Agent Mode"))
+                                Text(bi("அதிகாரப்பூர்வ இணைப்புகள்", "Official Links"), style = MaterialTheme.typography.titleSmall)
+                                TextButton(onClick = { open(Catalog.WEBSITE) }) { Text(bi("RP-Android-Apps அதிகாரப்பூர்வ இணையதளம்", "RP-Android-Apps Official Website")) }
+                                TextButton(onClick = { open("https://github.com/universalrp2003/RP-Android-Apps") }) { Text(bi("RP-Android-Apps GitHub களஞ்சியம்", "RP-Android-Apps GitHub Repository")) }
+                                model.selfUpdate?.let { release ->
+                                    TextButton(onClick = { open(release.releaseUrl) }) { Text(bi("தமிழன் சமீபத்திய பொதுப் பதிப்பு", "Latest public Tamilan Store release")) }
+                                }
                                 // The count and the bundled-catalog date are derived from the catalog itself, never typed:
                                 // the old literal date went stale the moment the bundled list was rebuilt.
                                 val bundledDay = remember(model.bundledUpdated) { Catalog.catalogDay(model.bundledUpdated) }
                                 Text(bi("Store $ownVersion-உடன் வந்த பட்டியல்: ${model.apps.size} செயலிகள், ${bundledDay.ta}. இணையம் இருந்தால் வெளியீட்டுப் பட்டியல் புதுப்பிக்கப்படும். நிறுவிய பதிப்புகள் சாதனத்தில் மட்டும் ஒப்பிடப்படும். நிறுவியவுடன் திரும்பினால் நிலை புதுப்பிக்கும்.", "Bundled catalog: ${bundledDay.en} · ${model.apps.size} apps, shipped with Store $ownVersion. Public release metadata refreshes when online. Installed versions are compared locally; status refreshes when returning from installation."), style = MaterialTheme.typography.bodySmall)
+                                Text(bi("இணையம் இருக்கும்போது, அங்காடி பொதுப் பட்டியலையும் திரைப் படங்களையும் அதிகாரப்பூர்வ இணையதளம் மற்றும் GitHub-இலிருந்து புதுப்பிக்கும்; அந்தச் சேவைகள் உங்கள் IP முகவரி போன்ற வழக்கமான கோரிக்கைத் தகவலைப் பெறலாம். ஒவ்வொரு பதிவிறக்கமும் நிறுவி திறப்பதற்கு முன் அளவு, SHA-256 மற்றும் கையொப்பச் சான்றிதழால் சரிபார்க்கப்படும், எந்த நிறுவலுக்கும் முன்பும் Android உங்கள் உறுதிப்படுத்தலைக் கேட்கும்.", "When online, the Store refreshes the public app list and screenshots from the official website and GitHub; those services may receive ordinary request metadata such as your IP address. Every download is checked for size, SHA-256 and signing certificate before the installer opens, and Android asks for your confirmation before any install."), style = MaterialTheme.typography.bodySmall)
+                                Text(bi("ஆண்ட்ராய்டு பாதுகாப்பு எச்சரிக்கையைத் தவிர்க்க வேண்டாம்.", "Do not bypass an Android security warning."), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = {
                                     val enable = !UpdateNotifications.enabled(this@MainActivity)
                                     if (enable && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     else { UpdateNotifications.setEnabled(this@MainActivity,enable);packageRevision++ }
                                 }) { Text(if(UpdateNotifications.enabled(this@MainActivity)) bi("தினசரி அமைதியான அறிவிப்பு: இயங்குகிறது", "Daily silent alerts: on") else bi("தினசரி அமைதியான அறிவிப்பு: நிறுத்தம்", "Daily silent alerts: off")) }
                                 Text(bi("விருப்பப்பட்டால் மட்டும், 24 மணிநேரத்தில் அதிகபட்சம் ஒரு ஒலியில்லா அறிவிப்பு. இந்தப் பட்டியலில் உள்ள புதுப்பிப்புகளுக்கு மட்டும்; பின்னணி கட்டுப்பாடுகளால் தாமதமாகலாம்.", "Opt-in only: at most one silent notification per 24 hours for updates in this snapshot. Background restrictions may delay delivery."), style = MaterialTheme.typography.bodySmall)
-                                TextButton(onClick = { open(Catalog.WEBSITE) }) { Text(bi("இணையதளம்", "Website")) }
                             }
                         }
                         if (message.isNotEmpty()) item { Text(message, color = MaterialTheme.colorScheme.primary) }
