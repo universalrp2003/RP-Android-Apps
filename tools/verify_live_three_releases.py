@@ -180,6 +180,8 @@ def main():
     current_names.add('Weekly-Money-v1.8.1.apk')
     current_names.add('Animal-Sounds-v0.26.apk')
     checks.append(('Animal-Sounds-v0.26.apk', json.loads((ROOT/'docs/animal-sounds-0.26-publication-receipt.json').read_text())))
+    # Voice Notes 1.3.5 is the mirrored current build; 1.3.4 above stays checked as immutable history.
+    checks.append(('Voice-Notes-v1.3.5.apk', {'bytes': 1952870, 'apk_sha256': '913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/voice-notes-v1.3.5/Voice-Notes-v1.3.5.apk'}))
     checks.append(('CleanSweep-v3.00.apk', json.loads((ROOT/'docs/live-guard-3.00-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.01.apk', json.loads((ROOT/'docs/live-guard-3.01-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.02.apk', json.loads((ROOT/'docs/live-guard-3.02-publication-receipt.json').read_text())))
@@ -200,7 +202,7 @@ def main():
         assert 0 < pin['bytes'] < (270_000_000 if name.startswith('RP-Speech-Recognition-Engine-') else 120_000_000)
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
-            historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16', 'CleanSweep-v3.17.apk': 'live-guard-v3.17', 'Kurippu-v1.3.apk': 'kurippu-v1.3', 'Kurippu-v1.4.apk': 'kurippu-v1.4'}
+            historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16', 'CleanSweep-v3.17.apk': 'live-guard-v3.17', 'Kurippu-v1.3.apk': 'kurippu-v1.3', 'Kurippu-v1.4.apk': 'kurippu-v1.4', 'Voice-Notes-v1.3.4.apk': 'voice-notes-v1.3.4'}
             url = pin.get('url') or ('https://github.com/universalrp2003/RP-Android-Apps/releases/download/' + historical_tags[name] + '/' + name)
             assert url and url.startswith('https://github.com/universalrp2003/RP-Android-Apps/releases/download/') and url.endswith('/'+name)
             with urllib.request.urlopen(url, timeout=60) as response:
