@@ -1,4 +1,4 @@
-name: Animal Sounds 0.23 candidate (no publication)
+name: Animal Sounds 0.24 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -46,7 +46,7 @@ jobs:
           import xml.etree.ElementTree as ET
           cases = [c for p in Path('animalvoice/app/build/test-results/testDebugUnitTest').glob('*.xml') for c in ET.parse(p).getroot().iter('testcase')]
           bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None or c.find('skipped') is not None]
-          assert len(cases) == 26 and not bad, (len(cases), bad)
+          assert len(cases) == 38 and not bad, (len(cases), bad)
           print('::notice title=Animal Sounds unit tests::' + str(len(cases)) + ' tests passed')
           PY
       - name: Verify signed candidate identity, permissions and size
@@ -54,9 +54,9 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/animalvoice
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          cp animalvoice/app/build/outputs/apk/release/*.apk /tmp/animalvoice/Animal-Sounds-v0.23.apk || { echo "::error title=release APK::no APK under animalvoice/app/build/outputs/apk/release: $(ls animalvoice/app/build/outputs/apk/release 2>&1 | tr '\n' ' ')"; exit 1; }
-          "$tools/aapt" dump badging /tmp/animalvoice/Animal-Sounds-v0.23.apk > /tmp/animalvoice/badging.txt
-          grep -q "package: name='com.universalrp.animalvoice.experimental' versionCode='23' versionName='0.23'" /tmp/animalvoice/badging.txt || { echo "::error title=badging::$(grep '^package:' /tmp/animalvoice/badging.txt)"; exit 1; }
+          cp animalvoice/app/build/outputs/apk/release/*.apk /tmp/animalvoice/Animal-Sounds-v0.24.apk || { echo "::error title=release APK::no APK under animalvoice/app/build/outputs/apk/release: $(ls animalvoice/app/build/outputs/apk/release 2>&1 | tr '\n' ' ')"; exit 1; }
+          "$tools/aapt" dump badging /tmp/animalvoice/Animal-Sounds-v0.24.apk > /tmp/animalvoice/badging.txt
+          grep -q "package: name='com.universalrp.animalvoice.experimental' versionCode='24' versionName='0.24'" /tmp/animalvoice/badging.txt || { echo "::error title=badging::$(grep '^package:' /tmp/animalvoice/badging.txt)"; exit 1; }
           ! grep -q application-debuggable /tmp/animalvoice/badging.txt || { echo "::error title=badging::release APK reports application-debuggable"; exit 1; }
           python3 - <<'PY'
           import re
@@ -76,19 +76,19 @@ jobs:
               raise SystemExit(1)
           print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
           PY
-          "$tools/apksigner" verify --print-certs /tmp/animalvoice/Animal-Sounds-v0.23.apk > /tmp/animalvoice/signer.txt
+          "$tools/apksigner" verify --print-certs /tmp/animalvoice/Animal-Sounds-v0.24.apk > /tmp/animalvoice/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/animalvoice/signer.txt || { echo "::error title=signer::$(grep -i 'certificate SHA-256' /tmp/animalvoice/signer.txt | tr '\n' ' ')"; exit 1; }
           # A native runtime or a model that came back by mistake would show here first.
-          test "$(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.23.apk)" -lt 150000000 || { echo "::error title=size::APK is $(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.23.apk) bytes (limit 150000000)"; exit 1; }
-          (cd /tmp/animalvoice && sha256sum Animal-Sounds-v0.23.apk > Animal-Sounds-v0.23.apk.sha256)
-          echo "::notice title=Candidate APK::$(cat /tmp/animalvoice/Animal-Sounds-v0.23.apk.sha256) $(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.23.apk) bytes"
-      - name: Download and pin the published 0.22 for the update test
+          test "$(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.24.apk)" -lt 150000000 || { echo "::error title=size::APK is $(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.24.apk) bytes (limit 150000000)"; exit 1; }
+          (cd /tmp/animalvoice && sha256sum Animal-Sounds-v0.24.apk > Animal-Sounds-v0.24.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/animalvoice/Animal-Sounds-v0.24.apk.sha256) $(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.24.apk) bytes"
+      - name: Download and pin the published 0.23 for the update test
         run: |
           mkdir -p /tmp/animalvoice-previous
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.22/Animal-Sounds-v0.22.apk' -o /tmp/animalvoice-previous/Animal-Sounds-v0.22.apk
-          echo 'dcabd2d99a922b2634b76af5f4fa26db250a0122c527c68bb00716c985cdb708  /tmp/animalvoice-previous/Animal-Sounds-v0.22.apk' | sha256sum --check
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.23/Animal-Sounds-v0.23.apk' -o /tmp/animalvoice-previous/Animal-Sounds-v0.23.apk
+          echo 'a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6  /tmp/animalvoice-previous/Animal-Sounds-v0.23.apk' | sha256sum --check
       - run: sudo chmod a+rw /dev/kvm
-      - name: Screens at large text in Tamil and English, the bundled model, and the update from 0.22, on Android 15
+      - name: Screens at large text in Tamil and English, the bundled model, and the 0.24 candidate, on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         timeout-minutes: 30
         with:
@@ -101,7 +101,7 @@ jobs:
           script: bash animalvoice/run-emulator-checks.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Animal-Sounds-0.23-candidate
+          name: Animal-Sounds-0.24-candidate
           path: /tmp/animalvoice/
           retention-days: 30
           if-no-files-found: error

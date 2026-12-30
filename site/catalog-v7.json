@@ -223,7 +223,7 @@
       "sha256": "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23",
       "category": "audio",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Repairs the update notice, which never appeared in 0.21 and 0.22. This is the same APK file that was tested, not a rebuild.",
       "whatsNewTa": "0.21, 0.22 ஆகியவற்றில் ஒருபோதும் தோன்றாத புதுப்பிப்பு அறிவிப்பைச் சரிசெய்கிறது. சோதிக்கப்பட்ட அதே APK கோப்புதான் இது; மறுபடி உருவாக்கப்படவில்லை."
     },

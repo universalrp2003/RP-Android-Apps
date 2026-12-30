@@ -112,6 +112,9 @@ class MainActivity : ComponentActivity() {
     private var v3Candidates by mutableStateOf<List<BirdNetV3.Candidate>>(emptyList())
     private var v3ResultWindows by mutableIntStateOf(1)
     private var importRunning: AtomicBoolean? = null
+    private var regionFilter by mutableStateOf(RegionalSpecies.RegionFilter.ALL)
+    private var hideNonRegional by mutableStateOf(false)
+    private val spectrogramCols = mutableStateListOf<List<Float>>()
     private fun tr(ta: String, en: String) = if (tamil) ta else en
     /**
      * Tamil glyphs fill more of the em box than Latin letters, so the same sp reads larger and wraps earlier
@@ -127,6 +130,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Owner choice (November 2026): reference photos are on from the first launch; Settings can turn them off.
         autoPhotos = getPreferences(MODE_PRIVATE).getBoolean("auto_photos", true)
+        regionFilter = RegionalSpecies.RegionFilter.fromPref(getPreferences(MODE_PRIVATE).getString("region_filter", null))
+        hideNonRegional = getPreferences(MODE_PRIVATE).getBoolean("hide_non_regional", false)
+        SpeciesPresentation.registerRegionalNames(runCatching { RegionalSpecies.load(this) }.getOrDefault(emptyList()))
         birdnetReady = BirdNet.installed(this)
         updateV3Status()
         AppLanguageState.initialize(this)
@@ -251,6 +257,15 @@ class MainActivity : ComponentActivity() {
                                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                        if (spectrogramCols.isNotEmpty()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F2EE)), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (busy && !downloadingV3) tr("நேரலை ஒலிப் படம்", "Live sound picture") else tr("பதிவின் ஒலிப் படம்", "Recording sound picture"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    SpectrogramView(spectrogramCols.toList(), Modifier.fillMaxWidth().height(110.dp))
+                                    Text(tr("கிடைமட்டம்: நேரம் · கீழிருந்து மேல்: குறைந்தது முதல் உயர்ந்த சுருதி வரை.", "Across: time · bottom to top: low to high pitch."), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                         if (downloadingV3) {
                             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F2EE)), shape = RoundedCornerShape(16.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -276,10 +291,13 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(tr("சாத்தியமான ஒலி வகைகள்", "Possible sound sources"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     if (v3ResultWindows == 3) Text(tr("மூன்று பகுதிகளிலிருந்தும் அதிக மதிப்பெண் பெற்ற மூன்று ஊகங்கள் வரை; இவை உறுதி அல்ல.", "Up to three highest-scoring guesses across all three windows; these are not confirmations."), style = MaterialTheme.typography.bodySmall)
-                                    if (found.isEmpty()) Text(tr("தெளிவாகத் தெரியவில்லை.", "Unknown: no qualifying match."))
-                                    else found.forEach { guess ->
+                                    val visibleGuesses = visibleV3Guesses(found)
+                                    if (visibleGuesses.isEmpty()) Text(if (found.isEmpty()) tr("தெளிவாகத் தெரியவில்லை.", "Unknown: no qualifying match.") else tr("இந்தப் பகுதியில் ஊகம் இல்லை. மறைக்கப்பட்ட ஊகங்களைக் காண அமைப்புகளில் 'பகுதிக்கு வெளியே உள்ள ஊகங்களை மறை' அணைக்கவும்.", "No guess from this region. Turn off 'Hide guesses outside this region' in Settings to show the hidden guesses."))
+                                    else visibleGuesses.forEach { guess ->
                                         Text("• " + SpeciesPresentation.display(guess.scientific, guess.common, tamil))
                                         SpeciesPresentation.taxonGroup(guess.taxon, tamil)?.let { group -> Text(tr("வகை: ", "Group: ") + group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                                        SpeciesPresentation.regionBadge(guess.scientific, regionFilter, tamil)?.let { badge -> Text(tr("பகுதி: ", "Region: ") + badge, style = MaterialTheme.typography.labelMedium, color = Color(0xFF276A54)) }
+                                        SpeciesPresentation.regionalCaveat(guess.scientific, regionFilter, tamil)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A5A00)) }
                                         if (v3ResultWindows == 3) {
                                             val ranges = v3Candidates.firstOrNull { it.guess == guess }?.windows.orEmpty().joinToString(", ") { "${it * 3}–${it * 3 + 3}" }
                                             Text(tr("பகுதிகள்: $ranges விநாடி", "Qualifying windows: $ranges seconds"), style = MaterialTheme.typography.bodySmall)
@@ -320,6 +338,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        val capturedNow = samples
+                        val yamnetLabels = guesses.orEmpty().map { it.label }
+                        val callHint = remember(capturedNow, yamnetLabels) {
+                            capturedNow?.let { sample -> CallContext.analyze(sample, sampleRate)?.let { result -> CallContext.hint(result, yamnetLabels, tamil) } }
+                        }
+                        if (callHint != null) Text(callHint, style = MaterialTheme.typography.bodySmall, color = Color(0xFF276A54))
         }
     }
 
@@ -350,6 +374,33 @@ class MainActivity : ComponentActivity() {
                                     })
                                 }
                                 Text(tr("இயல்பாக இயக்கப்பட்டுள்ளது. ஒவ்வொரு அடையாளத்திற்கும் பிறகு இனப் பெயர்கள் மட்டும் Wikipedia/Wikimedia-க்கு அனுப்பப்படும்; ஒலி அனுப்பப்படாது. படங்கள் ஊகத்தை உறுதிப்படுத்தாது. விரும்பினால் இங்கே அணைக்கலாம்.", "On by default. After each identification only the species names are sent to Wikipedia/Wikimedia; no audio is sent. Photos do not confirm the guess. Turn it off here if you prefer."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(tr("பகுதி வடிப்பான்", "Region filter"), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+                                Text(tr("உங்கள் பகுதியின் பொதுவான இனங்களுக்கு தமிழ்ப் பெயர்களும் பகுதிக் குறியும் காட்டப்படும். இது ஊகத்தை மாற்றாது; இடம் பயன்படுத்தப்படாது.", "Species common in your region get Tamil names and a region badge. This never changes a guess and uses no location."), style = MaterialTheme.typography.bodySmall)
+                                listOf(
+                                    RegionalSpecies.RegionFilter.ALL to tr("உலகளாவிய அனைத்தும் (11,709)", "All global (11,709)"),
+                                    RegionalSpecies.RegionFilter.INDIA to tr("இந்தியா", "India"),
+                                    RegionalSpecies.RegionFilter.TAMIL_NADU to tr("தமிழ்நாடு மற்றும் தென்னிந்தியா", "Tamil Nadu & South India"),
+                                ).forEach { (option, label) ->
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = regionFilter == option, role = Role.RadioButton, onClick = {
+                                        regionFilter = option
+                                        getPreferences(MODE_PRIVATE).edit().putString("region_filter", option.pref).apply()
+                                    }), verticalAlignment = Alignment.CenterVertically) {
+                                        RadioButton(selected = regionFilter == option, onClick = null)
+                                        Text(label)
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(tr("பகுதிக்கு வெளியே உள்ள ஊகங்களை மறை", "Hide guesses outside this region"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    Switch(checked = hideNonRegional, enabled = regionFilter != RegionalSpecies.RegionFilter.ALL, onCheckedChange = { enabled ->
+                                        hideNonRegional = enabled
+                                        getPreferences(MODE_PRIVATE).edit().putBoolean("hide_non_regional", enabled).apply()
+                                    })
+                                }
+                                Text(tr("தமிழ்நாடு/இந்தியாவின் சுமார் 200 பொதுவான இனங்கள் மட்டுமே பட்டியலில் உள்ளன; பட்டியலில் இல்லை என்பது இங்கு இல்லை என்பதல்ல. இந்தத் தேர்வு இந்தப் போனிலேயே சேமிக்கப்படும்.", "The bundled list covers about 200 common Tamil Nadu/Indian species; not listed does not mean absent here. This choice is saved on this phone."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
@@ -398,8 +449,8 @@ class MainActivity : ComponentActivity() {
                                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("சரியான .tflite மாடலைப் பதிவிறக்கு", "Download the correct .tflite model")) }
                                 OutlinedButton(enabled = !busy, onClick = { v3ModelPicker.launch(arrayOf("*/*")) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("புதிய மாடல் கோப்பைத் தேர்வு செய்", "Select v3 model file") + if (v3ModelReady) " ✓" else "") }
                                 OutlinedButton(enabled = !busy, onClick = { v3LabelPicker.launch(arrayOf("*/*")) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("பெயர் பட்டியல் CSV கோப்பைத் தேர்வு செய்", "Select v3 labels CSV") + if (v3LabelsReady) " ✓" else "") }
-                                if (v3ModelReady && v3LabelsReady) {
-                                    TextButton(enabled = !busy, onClick = { BirdNetV3.model(this@MainActivity).delete(); BirdNetV3.labels(this@MainActivity).delete(); updateV3Status(); v3Guesses = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("புதிய மாடல் கோப்புகளை நீக்கு", "Remove v3 files")) }
+                                if (v3ModelReady || v3LabelsReady) {
+                                    TextButton(enabled = !busy, onClick = { BirdNetV3.model(this@MainActivity).delete(); BirdNetV3.labels(this@MainActivity).delete(); updateV3Status(); v3Guesses = null; v3Candidates = emptyList(); clearPhoto() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("புதிய மாடல் கோப்புகளை நீக்கு", "Remove v3 files")) }
                                     }
                             }
                         }
@@ -533,15 +584,17 @@ class MainActivity : ComponentActivity() {
     private fun listen() {
         if (busy) return
         clearPhoto()
-        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; sampleRate = AudioEngine.RATE; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true
+        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; sampleRate = AudioEngine.RATE; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; spectrogramCols.clear()
         val thisGeneration = ++generation
         val activeEngine = AudioEngine(this); engine = activeEngine
         job = lifecycleScope.launch {
+            var captured: ShortArray? = null
             try {
-                val captured = withContext(Dispatchers.IO) { activeEngine.capture() }
-                val found = withContext(Dispatchers.Default) { activeEngine.analyze(captured) }
-                if (generation == thisGeneration) { samples = captured; guesses = found.guesses } else captured.fill(0)
-            } catch (e: CancellationException) { throw e }
+                val audio = withContext(Dispatchers.IO) { activeEngine.capture(onChunk = { chunk, rate -> appendSpectrogram(chunk, rate) }) }
+                captured = audio
+                val found = withContext(Dispatchers.Default) { activeEngine.analyze(audio) }
+                if (generation == thisGeneration) { samples = audio; guesses = found.guesses } else audio.fill(0)
+            } catch (e: CancellationException) { captured?.fill(0); throw e }
               catch (_: Exception) { if (generation == thisGeneration) setMessage("மைக்ரோஃபோன் அல்லது ஒலி ஆய்வு செயல்படவில்லை. மீண்டும் முயற்சிக்கவும்.", "Microphone or sound analysis failed. Please try again.") }
             finally { if (generation == thisGeneration) busy = false }
         }
@@ -614,33 +667,35 @@ class MainActivity : ComponentActivity() {
     private fun listenV3() {
         if (busy || !BirdNetV3.ready(this)) return
         clearPhoto()
-        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true
+        samples?.fill(0); samples = null; guesses = null; v3Guesses = null; messageText = BilingualText.EMPTY; setV3Notice("", ""); busy = true; spectrogramCols.clear()
         sampleRate = BirdNetV3.RATE
         val windows = v3WindowCount
         v3Candidates = emptyList(); v3ResultWindows = windows
         val thisGeneration = ++generation
         val activeEngine = AudioEngine(this); engine = activeEngine
         job = lifecycleScope.launch {
+            var captured: ShortArray? = null
             try {
-                val captured = withContext(Dispatchers.IO) { activeEngine.capture(BirdNetV3.RATE, BirdNetV3.SAMPLES * windows) }
+                val audio = withContext(Dispatchers.IO) { activeEngine.capture(BirdNetV3.RATE, BirdNetV3.SAMPLES * windows) { chunk, rate -> appendSpectrogram(chunk, rate) } }
+                captured = audio
                 val found = withContext(Dispatchers.Default) {
                     val active = coroutineContext
-                    BirdNetV3.analyzeRecording(this@MainActivity, captured) { active.isActive }
+                    BirdNetV3.analyzeRecording(this@MainActivity, audio) { active.isActive }
                 }
                 if (generation == thisGeneration) {
-                    samples = captured
+                    samples = audio
                     v3Candidates = BirdNetV3.candidates(found.windows)
                     v3Guesses = v3Candidates.map { it.guess }
                     if (autoPhotos) loadReferencePhotos(v3Guesses.orEmpty().map { it.scientific })
-                } else captured.fill(0)
-            } catch (e: CancellationException) { throw e }
+                } else audio.fill(0)
+            } catch (e: CancellationException) { captured?.fill(0); throw e }
               catch (_: Exception) { if (generation == thisGeneration) setMessage("புதிய மாடல் செயல்படவில்லை. மீண்டும் முயற்சிக்கவும்.", "Could not record or analyse with the new model on this device.") }
             finally { if (generation == thisGeneration) busy = false }
         }
     }
     private fun replay() {
         val captured = samples ?: return
-        val activeEngine = engine ?: return
+        val activeEngine = engine ?: AudioEngine(this).also { engine = it }
         if (busy) return
         val thisGeneration = generation
         messageText = BilingualText.EMPTY; busy = true
@@ -651,10 +706,42 @@ class MainActivity : ComponentActivity() {
             finally { if (generation == thisGeneration) busy = false }
         }
     }
+    private fun appendSpectrogram(chunk: ShortArray, rate: Int) {
+        val bins = Spectrogram.binsFor(chunk, rate)
+        synchronized(spectrogramCols) {
+            spectrogramCols.add(bins)
+            while (spectrogramCols.size > 140) spectrogramCols.removeAt(0)
+        }
+    }
+    private fun visibleV3Guesses(found: List<BirdNetV3.Guess>): List<BirdNetV3.Guess> =
+        if (hideNonRegional && regionFilter != RegionalSpecies.RegionFilter.ALL)
+            found.filter { SpeciesPresentation.isRegionalMatch(it.scientific, regionFilter) }
+        else found
     private fun stopAndClear() {
         clearPhoto()
         generation++; importRunning?.set(false); importRunning = null; engine?.stop(); engine = null; job?.cancel(); job = null; samples?.fill(0); samples = null
-        guesses = null; v3Guesses = null; confirmReplay = false; confirmDownload = false; downloadingV3 = false; downloadWaiting = false; downloadBytes = 0L; downloadTotal = null; busy = false
+        guesses = null; v3Guesses = null; v3Candidates = emptyList(); spectrogramCols.clear()
+        confirmReplay = false; confirmDownload = false; downloadingV3 = false; downloadWaiting = false; downloadBytes = 0L; downloadTotal = null; busy = false
     }
-    override fun onStop() { stopAndClear(); super.onStop() }
+    /**
+     * Backgrounding must not destroy the user's results or an active model download:
+     * opening a credit link, an image search or locking the screen during the ~79 MB
+     * download used to wipe every guess and cancel the download. Only an active
+     * microphone capture or replay is stopped here; results, photos and V3
+     * downloads/imports survive until [onDestroy] (or a new listen) clears them.
+     */
+    override fun onStop() {
+        if (isFinishing) { stopAndClear(); super.onStop(); return }
+        val audioJobActive = job?.isActive == true && !downloadingV3 && importRunning == null
+        engine?.stop(); engine = null
+        if (audioJobActive) {
+            generation++
+            job?.cancel(); job = null
+            samples?.fill(0); samples = null
+            synchronized(spectrogramCols) { spectrogramCols.clear() }
+            busy = false
+        }
+        super.onStop()
+    }
+    override fun onDestroy() { stopAndClear(); super.onDestroy() }
 }

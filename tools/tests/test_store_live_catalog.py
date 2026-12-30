@@ -345,6 +345,10 @@ class GalleryCatalogTest(unittest.TestCase):
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
         expected = current["apps"][:-4]
+        sounds = next(app for app in expected if app["id"] == "animalvoice")
+        # Honest-catalog correction: live feeds mark Animal Sounds not-offline-only (INTERNET
+        # reference photos, BirdNET+ download, daily update check); the shipped fallback keeps its flag.
+        sounds["offlineOnly"] = False
         guard = next(app for app in expected if app["id"] == "liveguard")
         self.assertEqual(guard["version"], "3.19")  # immutable Store 0.30 fallback
         receipt = json.loads((ROOT/"docs/live-guard-3.22-publication-receipt.json").read_text())
