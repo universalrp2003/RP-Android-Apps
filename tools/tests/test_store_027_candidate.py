@@ -34,6 +34,7 @@ class Store027CandidateTest(unittest.TestCase):
     def test_upgrade_fixture_keeps_the_public_previous_version_and_checks_candidate(self):
         script = (ROOT / 'tamilanstore/tools/signed-upgrade-027-smoke.py').read_text()
         self.assertIn("('0.33', 35)", script)
+        self.assertIn("'3f60c7b3cadd66b8d85a465006142f65be63e8e14258d850753e4eba8e06e21b'  # public Store 0.33 APK", script)
         self.assertIn("('0.34', 36)", script)
         self.assertIn("h.adb('install', '-r', str(candidate))", script)
         self.assertIn('private_file_preserved=True', script)
