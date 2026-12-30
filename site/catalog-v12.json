@@ -217,15 +217,15 @@
       "name": "Animal Sounds",
       "tamilName": "விலங்கு ஒலிகள்",
       "packageName": "com.universalrp.animalvoice.experimental",
-      "version": "0.23",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.23/Animal-Sounds-v0.23.apk",
-      "size": 52813729,
-      "sha256": "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23",
+      "version": "0.24",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.24/Animal-Sounds-v0.24.apk",
+      "size": 21660956,
+      "sha256": "baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.24",
       "category": "audio",
       "offlineOnly": false,
-      "whatsNewEn": "Repairs the update notice, which never appeared in 0.21 and 0.22. This is the same APK file that was tested, not a rebuild.",
-      "whatsNewTa": "0.21, 0.22 ஆகியவற்றில் ஒருபோதும் தோன்றாத புதுப்பிப்பு அறிவிப்பைச் சரிசெய்கிறது. சோதிக்கப்பட்ட அதே APK கோப்புதான் இது; மறுபடி உருவாக்கப்படவில்லை."
+      "whatsNewEn": "0.24: results and model downloads survive leaving the app; partial model installs can be removed; Tamil names and a region filter for common Tamil Nadu/Indian species; acoustic call-pattern hints; a live sound picture. The APK is now ARM-only and much smaller (21.7 MB).",
+      "whatsNewTa": "0.24: செயலியை விட்டு வெளியேறினாலும் முடிவுகளும் மாடல் பதிவிறக்கங்களும் தங்கும்; பாதி நிறுவல்களை நீக்கலாம்; பொதுவான தமிழ்நாடு/இந்திய இனங்களுக்குத் தமிழ்ப் பெயர்களும் பகுதி வடிப்பானும்; ஒலி அமைப்புக் குறிப்புகள்; நேரலை ஒலிப் படம். APK இனி ARM-மட்டும், பல மடங்கு சிறிது (21.7 MB)."
     },
     {
       "id": "kurippu",

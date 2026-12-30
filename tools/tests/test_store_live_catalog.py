@@ -193,10 +193,10 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual('Animal Sounds',sounds['name'])
         self.assertEqual('com.universalrp.animalvoice.experimental',sounds['packageName'])
         # The Store 0.18 fallback is frozen at Radio 1.31 and Secret Message 1.1.3; the live feed may safely advance.
-        # Animal Sounds 0.23 was published after Store 0.27 shipped; the bundled entry stays 0.22.
-        self.assertEqual((next(a for a in bundled if a['id'] == 'animalvoice')['version'], sounds['version']), ('0.22', '0.23'))
+        # Animal Sounds 0.24 was published after Store 0.27 shipped; the snapshot bundled entry stays 0.22.
+        self.assertEqual((next(a for a in bundled if a['id'] == 'animalvoice')['version'], sounds['version']), ('0.22', '0.24'))
         self.assertEqual((sounds['size'], sounds['sha256']),
-                         (52813729, 'a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6'))
+                         (21660956, 'baa7d308be10303fda8b15cc53770d1a07ccfd3102e67b8a64441553bf3caf1a'))
         dynamic_ids = ('radio', 'pulseeq', 'oorarivippu', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney')
         self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', 'dailycollection', 'filemanager', *dynamic_ids)],
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
