@@ -88,7 +88,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'smsguard': ('1.1.28', '34', 'sms-guard-v1.1.28'),
             'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
-            'vasanthi': ('1.1.6', '9', 'vasanthi-ai-v1.1.6'),
+            'vasanthi': ('1.1.7', '10', 'vasanthi-ai-v1.1.7'),
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.9', '10', 'elderly-launcher-v1.9'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),

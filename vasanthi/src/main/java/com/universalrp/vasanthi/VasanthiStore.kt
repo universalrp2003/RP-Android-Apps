@@ -56,6 +56,7 @@ class VasanthiStore(private val file: File) {
     }
 
     /** Reads the file the first time and returns the in-memory list after that. */
+    @Synchronized
     fun load(): List<VasanthiEntry> {
         cached?.let { return it }
         val read = readFile()
@@ -64,6 +65,7 @@ class VasanthiStore(private val file: File) {
     }
 
     /** Appends one entry, drops the oldest past the cap, and schedules a write. */
+    @Synchronized
     fun add(entry: VasanthiEntry): List<VasanthiEntry> {
         val merged = (listOf(entry) + load()).sortedByDescending { it.timestampMs }.take(MAX_ENTRIES)
         cached = merged
@@ -71,6 +73,7 @@ class VasanthiStore(private val file: File) {
         return merged
     }
 
+    @Synchronized
     fun delete(id: Long): List<VasanthiEntry> {
         val kept = load().filterNot { it.id == id }
         cached = kept
@@ -78,6 +81,7 @@ class VasanthiStore(private val file: File) {
         return kept
     }
 
+    @Synchronized
     fun clear() {
         cached = emptyList()
         scheduleWrite()
@@ -131,7 +135,16 @@ class VasanthiStore(private val file: File) {
                     .put(FIELD_URGENT, entry.urgent),
             )
         }
-        file.writeText(array.toString())
+        // Write to a sibling .tmp file, then rename it over the history in one step: a process
+        // killed mid-write can no longer leave a half-written history behind.
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(array.toString())
+        if (!tmp.renameTo(file)) {
+            // renameTo is atomic on the same filesystem but can still refuse (some mounts);
+            // fall back to a direct write so the history is saved rather than lost.
+            file.writeText(array.toString())
+            tmp.delete()
+        }
     }
 
     companion object {

@@ -725,7 +725,7 @@ def verify_about_links() -> None:
             'tagPrefix = "oor-arivippu"', 'version = "1.1.27"',
             'tagPrefix = "secret-message"', 'version = "1.3.1"',
             'tagPrefix = "voice-notes"', 'version = "1.3.4"',
-            'tagPrefix = "vasanthi-ai"', 'version = "1.1.6"',
+            'tagPrefix = "vasanthi-ai"', 'version = "1.1.7"',
             'tagPrefix = "elderly-launcher"', 'publishedVersion = "1.9"',
             'OFFICIAL_WEBSITE_URL = "https://universalrp2003.github.io/RP-Android-Apps/"',
         )

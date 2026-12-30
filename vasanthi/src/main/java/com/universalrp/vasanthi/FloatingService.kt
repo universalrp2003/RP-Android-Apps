@@ -33,6 +33,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -126,6 +127,15 @@ class FloatingService : Service() {
                 }
                 return START_STICKY
             }
+            ACTION_APPLY -> {
+                // A switch on the main screen changed which pipelines should run. The service is
+                // already up (applySettings only sends this while listening or visible), so just
+                // apply the new combination and redraw panel and notification to match.
+                applyEnabled()
+                refreshPanel()
+                refreshNotification()
+                return START_STICKY
+            }
         }
         if (!enterForeground()) return START_NOT_STICKY
         if (!VasanthiState.overlayVisible) showBubble()
@@ -157,6 +167,13 @@ class FloatingService : Service() {
     // ---------------------------------------------------------------- foreground
 
     private fun startInForeground(): Notification {
+        val listening = VasanthiState.listening
+        val notification = buildNotification(listening)
+        postForeground(notification, listening)
+        return notification
+    }
+
+    private fun buildNotification(listening: Boolean): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -169,18 +186,28 @@ class FloatingService : Service() {
             }
             manager.createNotificationChannel(channel)
         }
-        val listening = VasanthiState.listening
 
         // The toggle is the reason this notification exists: the owner asked to be able to turn
         // listening on without going to find the app, and a notification that only offers a stop
         // makes him hunt for the launcher every time.
         val toggleIntent = Intent(this, FloatingService::class.java).setAction(ACTION_TOGGLE)
-        val togglePending = PendingIntent.getService(
-            this,
-            1,
-            toggleIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        // Starting from a notification action can happen while the app is in the background;
+        // a foreground-service PendingIntent on API 26+ keeps that from throwing.
+        val togglePending = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(
+                this,
+                1,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            PendingIntent.getService(
+                this,
+                1,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
         val stopIntent = Intent(this, FloatingService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this,
@@ -216,7 +243,6 @@ class FloatingService : Service() {
                 stopPending,
             )
             .build()
-        postForeground(notification, listening)
         return notification
     }
 
@@ -238,12 +264,25 @@ class FloatingService : Service() {
             val posted = runCatching { startForeground(NOTIFICATION_ID, notification, type) }
             if (posted.isSuccess) return
         }
-        runCatching { startForeground(NOTIFICATION_ID, notification) }
+        // Not caught: during the initial enterForeground() a failure here must reach its
+        // catch, which stops the service cleanly, instead of leaving a service that believes
+        // it is foreground and is later killed with ForegroundServiceDidNotStartInTimeException.
+        // The refresh path already catches around startInForeground().
+        startForeground(NOTIFICATION_ID, notification)
     }
 
     /** Redraws the notification to say what the app is doing now, without restarting anything. */
     private fun refreshNotification() {
-        runCatching { startInForeground() }
+        runCatching {
+            if (VasanthiState.listening) {
+                startInForeground()
+            } else {
+                // Paused: the service is already foreground, so update its notification in
+                // place. Re-entering startForeground with type 0 is rejected on Android 14+.
+                val notification = buildNotification(false)
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+            }
+        }
     }
 
     /**
@@ -600,8 +639,12 @@ class FloatingService : Service() {
      */
     private val speechWatchdog: Runnable = object : Runnable {
         override fun run() {
-            if (!micWithRecognizer) return
-            resumeMic()
+            // With sound naming off the recogniser holds the microphone outright, so there is
+            // no shared mic to hand back (micWithRecognizer is false) — but a recogniser that
+            // never reports back is still stuck and must be cancelled and retried.
+            if (!micWithRecognizer && !(VasanthiState.listening && VasanthiState.voiceEnabled)) return
+            speech?.cancelAttempt()
+            if (micWithRecognizer) resumeMic()
             handler.postDelayed(speechTick, SPEECH_GAP_MS)
         }
     }
@@ -613,11 +656,12 @@ class FloatingService : Service() {
         if (!VasanthiState.listening || !VasanthiState.voiceEnabled) return
         // Ask less often when it keeps failing for the same reason, so a phone with no network is
         // not retrying every few seconds all day. With sound naming off there is nothing to give
-        // back, so the next attempt starts at once.
+        // back, so the next attempt starts at once — unless it keeps failing, in which case the
+        // error backoff still applies (backoffMs() is 0 while attempts succeed or stay silent).
         val gap = if (VasanthiState.soundEnabled) {
             SPEECH_GAP_MS + (speech?.backoffMs() ?: 0L)
         } else {
-            0L
+            speech?.backoffMs() ?: 0L
         }
         handler.postDelayed(speechTick, gap)
     }
@@ -708,7 +752,8 @@ class FloatingService : Service() {
                 if (state != AudioRecord.RECORDSTATE_RECORDING) break
                 val read = record.read(shorts, 0, shorts.size)
                 if (read <= 0) continue
-                VasanthiState.level = SoundMeter.levelOf(shorts, read)
+                val level = SoundMeter.levelOf(shorts, read)
+                handler.post { VasanthiState.level = level }
                 if (pendingCount + read < SoundClassifier.WINDOW_SAMPLES) {
                     for (i in 0 until read) pending[pendingCount + i] = shorts[i] / 32768f
                     pendingCount += read
@@ -724,7 +769,7 @@ class FloatingService : Service() {
                 } else {
                     listOfNotNull(SoundGate.silenceScore())
                 }
-                scores.firstOrNull()?.let { VasanthiState.recordSound(it) }
+                scores.firstOrNull()?.let { sound -> handler.post { VasanthiState.recordSound(sound) } }
                 val leftover = read - take
                 if (leftover > 0) {
                     for (i in 0 until leftover) pending[i] = shorts[take + i] / 32768f
@@ -840,6 +885,7 @@ class FloatingService : Service() {
         private const val NOTIFICATION_ID = 4701
         private const val ACTION_STOP = "com.universalrp.vasanthi.STOP"
         private const val ACTION_TOGGLE = "com.universalrp.vasanthi.TOGGLE"
+        private const val ACTION_APPLY = "com.universalrp.vasanthi.APPLY"
         private const val BUBBLE_START_Y = 220
         private const val REFRESH_MS = 200L
         private const val URGENT_BUZZ_MS = 220L
@@ -891,9 +937,27 @@ class FloatingService : Service() {
 
         /** Turns listening on or off without ending the service or its notification. */
         fun toggle(context: Context) {
-            context.startService(
+            // Foreground-service start on API 26+ so a toggle fired from the notification
+            // while the app is in the background does not throw IllegalStateException;
+            // ContextCompat falls back to a plain startService before that.
+            ContextCompat.startForegroundService(
+                context,
                 Intent(context, FloatingService::class.java).setAction(ACTION_TOGGLE),
             )
+        }
+
+        /**
+         * Tells a running service that a main-screen switch changed.
+         *
+         * Sent only while listening or visible, when the service is already foreground, so a
+         * plain startService to the existing instance is safe and cannot be rejected.
+         */
+        fun applySettings(context: Context) {
+            if (VasanthiState.listening || VasanthiState.overlayVisible) {
+                context.startService(
+                    Intent(context, FloatingService::class.java).setAction(ACTION_APPLY),
+                )
+            }
         }
     }
 }

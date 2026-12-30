@@ -33,6 +33,9 @@ object TamilTranslator {
     private var modelReady = false
     private var unavailable = false
 
+    /** One handler for every delayed retry, instead of a fresh one per attempt. */
+    private val handler = Handler(Looper.getMainLooper())
+
     /** True once the Tamil model is on the phone and translation will work. */
     val isReady: Boolean
         get() = modelReady
@@ -64,8 +67,12 @@ object TamilTranslator {
                 VasanthiState.translatorReady = true
             }
             .addOnFailureListener {
-                // No model and no way to get one. The app carries on showing Tamil it already has.
-                unavailable = true
+                // No model this time (offline at startup, most likely). That is not permanent:
+                // drop the client so a later prepare()/translate() can retry when there is
+                // network again. Only a client that cannot even be created (above) marks
+                // translation unavailable for good.
+                runCatching { client.close() }
+                if (translator === client) translator = null
             }
     }
 
@@ -103,9 +110,8 @@ object TamilTranslator {
      * writing it straight into the history would put a line she cannot read in the one place that
      * is supposed to hold only Tamil. So it waits, and gives up on English rather than on the line.
      */
-    private fun whenModelReady(onReady: () -> Unit, onGiveUp: () -> Unit) {
+    private fun whenModelReady(onReady: () -> Unit, onGiveUp: () -> Unit, attempt: Int = 0) {
         if (translator != null && modelReady) {
-            attempts = 0
             onReady()
             return
         }
@@ -113,16 +119,17 @@ object TamilTranslator {
             onGiveUp()
             return
         }
-        attempts += 1
-        if (attempts > MODEL_WAIT_ATTEMPTS) {
-            attempts = 0
+        // A previous download failure dropped the client; start one again now that a line
+        // actually needs translating, instead of waiting on a client that no longer exists.
+        if (translator == null) prepare()
+        if (attempt > MODEL_WAIT_ATTEMPTS) {
             // No model and none coming. The line still has to be written down, because a line she
             // cannot read is better than no line, and losing it is not one of the options.
             onGiveUp()
             return
         }
-        Handler(Looper.getMainLooper()).postDelayed({
-            whenModelReady(onReady, onGiveUp)
+        handler.postDelayed({
+            whenModelReady(onReady, onGiveUp, attempt + 1)
         }, MODEL_WAIT_MS)
     }
 
@@ -141,7 +148,6 @@ object TamilTranslator {
         onComplete: () -> Unit,
     ) {
         if (index >= words.size) {
-            attempts = 0
             onComplete()
             return
         }
@@ -160,6 +166,7 @@ object TamilTranslator {
     }
 
     fun release() {
+        handler.removeCallbacksAndMessages(null)
         runCatching { translator?.close() }
         translator = null
         modelReady = false
@@ -171,6 +178,4 @@ object TamilTranslator {
     /** How long between those checks. */
     private const val MODEL_WAIT_MS = 1_000L
 
-    /** How many lines are currently waiting for the model, so one line does not spawn many. */
-    private var attempts = 0
 }

@@ -131,13 +131,14 @@ class SoundClassifier private constructor(
          * interpreter would fail with an error that says nothing about compression.
          */
         private fun loadModel(context: Context): MappedByteBuffer {
-            val descriptor = context.assets.openFd(MODEL_ASSET)
-            return FileInputStream(descriptor.fileDescriptor).use { stream ->
-                stream.channel.map(
-                    FileChannel.MapMode.READ_ONLY,
-                    descriptor.startOffset,
-                    descriptor.declaredLength,
-                )
+            context.assets.openFd(MODEL_ASSET).use { descriptor ->
+                return FileInputStream(descriptor.fileDescriptor).use { stream ->
+                    stream.channel.map(
+                        FileChannel.MapMode.READ_ONLY,
+                        descriptor.startOffset,
+                        descriptor.declaredLength,
+                    )
+                }
             }
         }
     }
