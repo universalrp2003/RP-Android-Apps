@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.GeomagneticField
 import android.location.Location
+import android.os.Build
 import android.os.SystemClock
 import android.view.Surface
 import android.view.WindowManager
@@ -52,6 +53,9 @@ private fun rememberCompass(): CompassReading {
         val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         // A game rotation vector has no north reference and must never be used as a compass.
         val magnetic = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        // Cached once: resolving the window service on every sensor event is wasteful, and
+        // defaultDisplay is deprecated from API 30 (context.display rotation is the replacement).
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         var accuracy = SensorManager.SENSOR_STATUS_UNRELIABLE
         val listener = object : SensorEventListener {
             override fun onAccuracyChanged(sensor: Sensor?, value: Int) { accuracy = value; if (value == SensorManager.SENSOR_STATUS_UNRELIABLE) reading = CompassReading() }
@@ -60,7 +64,11 @@ private fun rememberCompass(): CompassReading {
                 val adjusted = FloatArray(9)
                 SensorManager.getRotationMatrixFromVector(rotation, event.values)
                 @Suppress("DEPRECATION")
-                val displayRotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
+                val displayRotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    runCatching { context.display?.rotation }.getOrNull()
+                } else {
+                    runCatching { windowManager?.defaultDisplay?.rotation }.getOrNull()
+                } ?: Surface.ROTATION_0
                 val axes = when (displayRotation) {
                     Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
                     Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y

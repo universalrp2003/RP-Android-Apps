@@ -1,0 +1,15 @@
+{
+  "owner_authorized": true,
+  "tag": "oor-arivippu-v1.1.27",
+  "asset": "Oor-Arivippu-v1.1.27.apk",
+  "source": "904c3fd963cf3d475c17b346d4cbb324f128e5ea",
+  "head_branch": "arena/da3de78b-rp-android-apps",
+  "run_id": 52665227445,
+  "run_attempt": 1,
+  "artifact_id": 18205084863,
+  "artifact_name": "oorarivippu-stable-candidate-3399",
+  "artifact_digest": "sha256:ef17c9690d4085cb66ac43968da9cc0549b394bd810b7d4f1da234e75620d6dd",
+  "bytes": 1806523,
+  "apk_sha256": "24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

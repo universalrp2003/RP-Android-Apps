@@ -191,6 +191,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Report candidate receipt for pinning
+        if: ${{ env.PUBLISH_REQUESTED != 'true' }}
+        shell: bash
+        env:
+          SHA256: ${{ steps.apk.outputs.sha256 }}
+          SIZE: ${{ steps.apk.outputs.size }}
+          TAG: ${{ steps.apk.outputs.tag }}
+        run: |
+          echo "::notice::OOR-CANDIDATE tag=$TAG sha256=$SHA256 bytes=$SIZE run=${{ github.run_id }} sha=${{ github.sha }}"
+
       - name: Preflight both official repositories and release tags
         if: ${{ env.PUBLISH_REQUESTED == 'true' }}
         env:

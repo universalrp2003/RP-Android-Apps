@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId = "com.oorarivippu.voiceannouncer"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 31
-        versionName = "1.1.26"
+        versionCode = 32
+        versionName = "1.1.27"
         // Configured only after the separate family service passes its real HTTPS checks.
         val familyUrl = providers.gradleProperty("oorFamilyServiceUrl").orElse("").get()
         require(familyUrl.isEmpty() || familyUrl.matches(Regex("https://oor-family-relay\\.[a-z0-9-]+\\.workers\\.dev")))
