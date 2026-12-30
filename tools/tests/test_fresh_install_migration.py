@@ -86,7 +86,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'oorarivippu': ('1.1.27', '32', 'oor-arivippu-v1.1.27'),
             # 1.1.26 is published (a received SMS is read aloud, and on time).
             'smsguard': ('1.1.28', '34', 'sms-guard-v1.1.28'),
-            'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),
+            'voicenotes': ('1.3.5', '9', 'voice-notes-v1.3.5'),
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
             'vasanthi': ('1.1.7', '10', 'vasanthi-ai-v1.1.7'),
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),

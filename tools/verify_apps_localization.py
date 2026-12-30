@@ -724,7 +724,7 @@ def verify_about_links() -> None:
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
             'tagPrefix = "oor-arivippu"', 'version = "1.1.27"',
             'tagPrefix = "secret-message"', 'version = "1.3.1"',
-            'tagPrefix = "voice-notes"', 'version = "1.3.4"',
+            'tagPrefix = "voice-notes"', 'version = "1.3.5"',
             'tagPrefix = "vasanthi-ai"', 'version = "1.1.7"',
             'tagPrefix = "elderly-launcher"', 'publishedVersion = "1.9"',
             'OFFICIAL_WEBSITE_URL = "https://universalrp2003.github.io/RP-Android-Apps/"',
