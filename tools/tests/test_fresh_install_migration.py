@@ -90,7 +90,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
             'vasanthi': ('1.1.6', '9', 'vasanthi-ai-v1.1.6'),
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
-            'launcher': ('1.8', '9', 'elderly-launcher-v1.8'),
+            'launcher': ('1.9', '10', 'elderly-launcher-v1.9'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
             'tamilanstore': ('0.34', '36', 'tamilan-store-v0.34'),
         }

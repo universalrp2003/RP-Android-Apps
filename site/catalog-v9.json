@@ -148,7 +148,7 @@
       "sha256": "6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/elderly-launcher-v1.8",
       "category": "seniors",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Favourite contacts use aligned buttons and remove controls, including wrapped names. Large text uses a single column.",
       "whatsNewTa": "விருப்பத் தொடர்புகளின் பெயர் நீளமாக இருந்தாலும் அழைப்பு மற்றும் நீக்கு பொத்தான்கள் சீராக இருக்கும். பெரிய எழுத்தில் ஒரு நெடுவரிசையாகக் காட்டும்."
     },

@@ -55,10 +55,12 @@ object Favourites {
                 val name = it.getString(nameIndex)?.trim().orEmpty()
                 val number = it.getString(numberIndex)?.trim().orEmpty()
                 if (name.isEmpty() || number.isEmpty()) continue
+                val norm = normalise(number)
+                if (norm.isEmpty()) continue
                 // A contact with three numbers would otherwise appear three times.
-                val key = name + "\u0000" + number
+                val key = name + "\u0000" + norm
                 if (!seen.add(key)) continue
-                found.add(Favourite(name = name, number = normalise(number)))
+                found.add(Favourite(name = name, number = norm))
             }
         }
         return found
@@ -83,7 +85,7 @@ object Favourites {
     }
 
     fun save(context: Context, list: List<Favourite>) {
-        val encoded = list.joinToString(RECORD) { it.name + SEP + it.number }
+        val encoded = list.joinToString(RECORD) { it.name.replace(SEP, " ").replace(RECORD, " ") + SEP + it.number }
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY, encoded)
