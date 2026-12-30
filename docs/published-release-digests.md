@@ -1,3 +1,8 @@
+## DailyVault 0.6
+
+- [DailyVault-v0.6.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.6/DailyVault-v0.6.apk): 1,313,236 bytes; SHA-256 `544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936`; code 6.
+- Published 2026-12-30T12:20:39Z (release 503888776, asset 971523973) by [run 52746514229](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52746514229) (`[publish-dailyvault]`): full Python suite (1293 tests), signed build, package/version/signer badging verified, exact APK exercised on the Android 15 emulator in the same workflow, then published; the public asset digest matches the built APK. Notes: `releases/daily-vault-v0.6.md`. No physical-phone test of these bytes is recorded.
+
 ## PulseEQ 1.15
 
 - [PulseEQ-v1.15.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.15/PulseEQ-v1.15.apk): 1,449,946 bytes; SHA-256 `8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70`; code 16. [Authorization](pulseeq/approved-1.15.json)

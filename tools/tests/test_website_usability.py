@@ -40,7 +40,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_changed_tag_and_stale_date_are_rejected(self):
         stamp = self.evidence['releases']['live-guard-v3.22']
         for stale in [self.source.replace('datetime="' + stamp + '"', 'datetime="2025-01-01T01:00:00Z"', 1),
-                      self.source.replace('>30 Oct 2026</time>', '>31 Oct 2026</time>', 1),
+                      self.source.replace('data-release-tag="daily-vault-v0.6">30 Dec 2026<', 'data-release-tag="daily-vault-v0.6">31 Dec 2026<', 1),
                       self.source.replace('data-release-tag="live-guard-v3.22"', 'data-release-tag="live-guard-v0.0"', 1)]:
             with self.assertRaises(ValueError):
                 dates.check(stale, self.evidence)
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:14], ['app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio', 'app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message', 'app-smart-gallery'])
+        self.assertEqual(ids[:14], ['app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio', 'app-tv-guard', 'app-system-app-disabler', 'app-phone-to-phone', 'app-secret-message'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'

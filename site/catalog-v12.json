@@ -118,7 +118,7 @@
       "sha256": "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/voice-notes-v1.3.4",
       "category": "daily",
-      "offlineOnly": true,
+      "offlineOnly": false,
       "whatsNewEn": "Long notes no longer use the short-alert 4.2-second synthesis budget split between voices. Notes are split into at most 300-character clips, each with one 45-second total deadline…",
       "whatsNewTa": "நீண்ட குறிப்புகளுக்கு குறுகிய அறிவிப்பின் 4.2 நொடி கால வரம்பு இனி பயன்படுத்தப்படாது. ஒவ்வொரு அதிகபட்ச 300 எழுத்துத் துண்டுக்கும் மொத்தம் 45 நொடிகள்; அதே மொழியில் தனித்த உயர்தரக்…"
     },
@@ -157,15 +157,15 @@
       "name": "DailyVault",
       "tamilName": "தினக்கணக்கு",
       "packageName": "com.universalrp.dailyvault",
-      "version": "0.5",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.5/DailyVault-v0.5.apk",
-      "size": 11712552,
-      "sha256": "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5",
+      "version": "0.6",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.6/DailyVault-v0.6.apk",
+      "size": 1313236,
+      "sha256": "544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6",
       "category": "daily",
-      "offlineOnly": true,
-      "whatsNewEn": "New home screen, clearer expense/note choice, search, monthly spend by category, date/time pickers and a separate backup section.",
-      "whatsNewTa": "புதிய முகப்பு, தெளிவான செலவு/குறிப்பு தேர்வு, தேடல், வகை வாரியான மாதச் செலவு, தேதி/நேரத் தேர்வுகள் மற்றும் தனி காப்புப் பகுதி. தமிழ்/ஆங்கிலம் மற்றும் போனின் ஒளி/இருள் தோற்றம்…"
+      "offlineOnly": false,
+      "whatsNewEn": "Stale error text no longer appears in newly opened dialogs, language now syncs with the other RP apps, times follow your phone clock setting, and Help / About lists our apps and links.",
+      "whatsNewTa": "புதிதாகத் திறக்கும் உரையாடல்களில் பழைய பிழைச் செய்தி தெரியாது; மொழி மற்ற RP செயலிகளுடன் ஒத்திருக்கும்; நேரம் போனின் அமைப்பைப் பின்பற்றும்; உதவி / பற்றியில் செயலிப் பட்டியலும் இணைப்புகளும் சேர்ந்தன."
     },
     {
       "id": "tvguard",

@@ -724,7 +724,7 @@ def verify_about_links() -> None:
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
             'tagPrefix = "oor-arivippu"', 'version = "1.1.27"',
             'tagPrefix = "secret-message"', 'version = "1.3.1"',
-            'tagPrefix = "voice-notes"', 'version = "1.3.4"',
+            'tagPrefix = "voice-notes"', 'version = "1.3.5"',
             'tagPrefix = "vasanthi-ai"', 'version = "1.1.7"',
             'tagPrefix = "elderly-launcher"', 'publishedVersion = "1.9"',
             'OFFICIAL_WEBSITE_URL = "https://universalrp2003.github.io/RP-Android-Apps/"',
@@ -1103,8 +1103,8 @@ def verify_module_versions_match_sister_apps() -> int:
             checked += 1
             continue
         if gradle.parent.name == "dailyvault":
-            if pkg.group(1) != "com.universalrp.dailyvault" or ver.group(1) != "0.5":
-                raise ValueError("Daily Vault 0.5 identity/version changed; review publication gates")
+            if pkg.group(1) != "com.universalrp.dailyvault" or ver.group(1) != "0.6":
+                raise ValueError("Daily Vault 0.6 identity/version changed; review publication gates")
             if by_package.get(pkg.group(1)) != ver.group(1):
                 raise ValueError("DailyVault directory candidate version differs from source")
             continue

@@ -9,14 +9,14 @@ and 27 an app that does not set `usesCleartextTraffic` **is allowed to send plai
 | App | Declared `usesCleartextTraffic` | Plaintext possible? |
 |---|---|---|
 | Ramesh Radio | `true` | Yes — 202 of 616 seeded stations are `http://` |
-| Live Guard (cleaner), PulseEQ, Oorarivippu, SMS Guard, Voice Notes, Expense Tracker, Vasanthi, Podcast, Launcher, App Disabler, TV Guard, Secret Message | **undeclared** (12 apps) | **Yes on API 26–27**, blocked on API 28+ |
-| Animal Sounds, Daily Vault, Kurippu, Tamilan Store, Tamilan Keyboard, Vocal Remover, Weekly Money | `false` | No |
+| Live Guard (cleaner), PulseEQ, Oorarivippu, SMS Guard, Expense Tracker, Vasanthi, Podcast, Launcher, App Disabler, TV Guard, Secret Message | **undeclared** (11 apps) | **Yes on API 26–27**, blocked on API 28+ |
+| Animal Sounds, Daily Vault, Kurippu, Voice Notes (since 1.3.5), Tamilan Store, Tamilan Keyboard, Vocal Remover, Weekly Money | `false` | No |
 | Any app | no `networkSecurityConfig` anywhere | — |
 
 No app in the repository has a `res/xml/network_security_config.xml`. The single-attribute approach
 is doing all the work.
 
-Every one of those twelve apps holds `android.permission.INTERNET`, so none of this is theoretical.
+Every one of those eleven apps holds `android.permission.INTERNET`, so none of this is theoretical.
 
 ## Ramesh Radio — deliberate and correct
 

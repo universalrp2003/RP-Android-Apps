@@ -39,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +63,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import com.universalrp.updates.AppLanguage
 import com.universalrp.updates.AppLanguageState
+import com.universalrp.updates.SisterApps
 import kotlinx.coroutines.launch
 
 /**
@@ -241,6 +243,7 @@ fun VoiceNotesScreen(
     var status by remember { mutableStateOf("") }
     var showHelp by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<VoiceNote?>(null) }
+    var deletingNote by remember { mutableStateOf<VoiceNote?>(null) }
     var editText by remember { mutableStateOf("") }
     var pendingVoiceNote by remember { mutableStateOf<VoiceNote?>(null) }
     var showVoicePrivacy by remember {
@@ -312,7 +315,10 @@ fun VoiceNotesScreen(
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, speaker) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) stopPlayback()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                stopPlayback()
+                if (listening) { recognizer?.cancel(); listening = false }
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
@@ -339,34 +345,42 @@ fun VoiceNotesScreen(
 
             override fun onError(error: Int) {
                 listening = false
-                status = tr(
-                    "Could not hear that. Tap the microphone and try again.",
-                    "கேட்க முடியவில்லை. மைக்கை தட்டி மீண்டும் முயற்சிக்கவும்.",
-                )
+                // Read the language live: this remembered listener must not
+                // keep the language that was current when it was created.
+                val liveTamil = AppLanguageState.current == AppLanguage.TAMIL
+                status = if (liveTamil) {
+                    "கேட்க முடியவில்லை. மைக்கை தட்டி மீண்டும் முயற்சிக்கவும்."
+                } else {
+                    "Could not hear that. Tap the microphone and try again."
+                }
             }
 
             override fun onResults(results: Bundle?) {
                 listening = false
+                // Live language, as in onError: never the stale captured one.
+                val liveTamil = AppLanguageState.current == AppLanguage.TAMIL
                 val heard = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
                     ?.trim()
                     .orEmpty()
                 if (heard.isEmpty()) {
-                    status = tr(
-                        "Nothing was heard. Tap the microphone and try again.",
-                        "எதுவும் கேட்கவில்லை. மைக் தட்டி மீண்டும் முயற்சிக்கவும்.",
-                    )
+                    status = if (liveTamil) {
+                        "எதுவும் கேட்கவில்லை. மைக் தட்டி மீண்டும் முயற்சிக்கவும்."
+                    } else {
+                        "Nothing was heard. Tap the microphone and try again."
+                    }
                     return
                 }
                 val note = VoiceNote(
                     id = java.util.UUID.randomUUID().toString(),
-                    text = heard,
+                    text = heard.take(NoteStore.MAX_NOTE_CHARS),
                     createdAtEpochMs = System.currentTimeMillis(),
                 )
+                // persist() already clears status on success and sets the
+                // save-failure message on failure; do not overwrite it here.
                 persist(NoteStore.add(notes, note))
                 newlyAddedNoteId = note.id
-                status = ""
             }
 
             override fun onPartialResults(partialResults: Bundle?) = Unit
@@ -430,6 +444,7 @@ fun VoiceNotesScreen(
             onDismissRequest = { showHelp = false },
             title = { Text(tr("Voice Notes · About / Guide", "குரல் குறிப்பு · பற்றி / வழிகாட்டி")) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(tr("Version ${BuildConfig.VERSION_NAME}", "பதிப்பு ${BuildConfig.VERSION_NAME}"))
                 Text(tr("Tap the microphone to dictate; use play for HD voice, edit to correct, and the bin to delete. Dictation uses your phone's recognition service. HD playback sends selected text to the online neural voice service; no robotic fallback. Notes stay in app storage; uninstalling deletes them.",
                     "மைக் பொத்தானால் பேசிப் பதிவு செய்யுங்கள். கேட்க play, திருத்த பென்சில், நீக்க குப்பைத்தொட்டி. பேச்சறிதல் போனின் சேவையைப் பயன்படுத்தும். HD வாசிப்புக்கு தேர்ந்தெடுத்த உரை இணையக் குரல் சேவைக்கு அனுப்பப்படும்; இயந்திரக் குரல் மாற்றுவழி இல்லை. குறிப்புகள் செயலியில் சேமிக்கப்படும்; செயலியை நீக்கினால் அழியும்."))
                 Text(tr("Created by Rameshprathap R · RP Ideas. Software assistance: Arena.ai Agent Mode.", "உருவாக்கம்: ரமேஷ்பிரதாப் R · RP Ideas. மென்பொருள் உதவி: Arena.ai Agent Mode."))
@@ -443,6 +458,14 @@ fun VoiceNotesScreen(
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                         android.net.Uri.parse("https://universalrp2003.github.io/RP-Android-Apps/"))) }
                 }) { Text(tr("Our apps / Website", "நமது செயலிகள் / இணையதளம்")) }
+                Text(tr("Our apps", "எமது செயலிகள்"))
+                SisterApps.all.forEachIndexed { index, app ->
+                    val primary = if (tamil && app.tamilName.isNotBlank()) app.tamilName else app.name
+                    val secondary = if (tamil) app.name else app.tamilName
+                    val displayName = if (secondary.isBlank() || secondary == primary || primary.contains(secondary)) primary else "$primary · $secondary"
+                    Text("${index + 1}. $displayName")
+                }
+                Text(tr("Do not bypass an Android security warning.", "ஆண்ட்ராய்டு பாதுகாப்பு எச்சரிக்கையைத் தவிர்க்க வேண்டாம்."))
             } },
             confirmButton = { TextButton(onClick = { showHelp = false }) { Text(tr("Close", "மூடு")) } }
         )
@@ -475,7 +498,7 @@ fun VoiceNotesScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Filled.Stop,
-                            contentDescription = tr("நிறுத்து", "Stop"),
+                            contentDescription = tr("Stop", "நிறுத்து"),
                             tint = Color(0xFF2A1200),
                             modifier = Modifier.size(34.dp),
                         )
@@ -490,8 +513,8 @@ fun VoiceNotesScreen(
                         .clickable {
                             if (recognizer == null) {
                                 status = tr(
-                                    "இந்தத் தொலைபேசியில் பேச்சு அறிதல் இல்லை.",
                                     "This phone has no speech recogniser.",
+                                    "இந்தத் தொலைபேசியில் பேச்சு அறிதல் இல்லை.",
                                 )
                                 return@clickable
                             }
@@ -516,7 +539,7 @@ fun VoiceNotesScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Filled.Mic,
-                            contentDescription = tr("பேசுங்கள்", "Dictate"),
+                            contentDescription = tr("Dictate", "பேசுங்கள்"),
                             tint = Accent,
                             modifier = Modifier.size(34.dp),
                         )
@@ -581,7 +604,7 @@ fun VoiceNotesScreen(
                             editingNote = note
                             editText = note.text
                         },
-                        onDelete = { if (speakingId == note.id) stopPlayback(); persist(NoteStore.remove(notes, note.id)) },
+                        onDelete = { deletingNote = note },
                     )
                 }
             }
@@ -654,6 +677,28 @@ fun VoiceNotesScreen(
                 dismissButton = { TextButton(onClick = { editingNote = null }) { Text(tr("Cancel", "ரத்து")) } },
             )
         }
+
+        if (deletingNote != null) {
+            val note = deletingNote
+            AlertDialog(
+                onDismissRequest = { deletingNote = null },
+                title = { Text(tr("Delete this note?", "இந்தக் குறிப்பை நீக்கவா?")) },
+                text = { Text(tr(
+                    "This note will be removed from this phone. This cannot be undone.",
+                    "இந்தக் குறிப்பு இந்தத் தொலைபேசியிலிருந்து நீக்கப்படும். இதை மீட்டெடுக்க முடியாது.",
+                )) },
+                confirmButton = {
+                    Button(onClick = {
+                        if (note != null) {
+                            if (speakingId == note.id) stopPlayback()
+                            persist(NoteStore.remove(notes, note.id))
+                        }
+                        deletingNote = null
+                    }) { Text(tr("Delete", "அழி")) }
+                },
+                dismissButton = { TextButton(onClick = { deletingNote = null }) { Text(tr("Cancel", "ரத்து")) } },
+            )
+        }
     }
 }
 
@@ -700,22 +745,24 @@ private fun NoteRow(
                 color = TextPrimary,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                Icons.Filled.Edit,
-                contentDescription = if (tamil) "திருத்து" else "Edit",
-                tint = TextSecondary,
-                modifier = Modifier.size(22.dp).clickable { onEdit() },
-            )
-            Spacer(Modifier.width(12.dp))
-            Icon(
-                Icons.Filled.Delete,
-                contentDescription = if (tamil) "அழி" else "Delete",
-                tint = TextSecondary,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clickable { onDelete() },
-            )
+            // IconButton gives each action its own minimum 48 dp touch target,
+            // so Edit cannot be missed into Delete.
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = if (tamil) "திருத்து" else "Edit",
+                    tint = TextSecondary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = if (tamil) "அழி" else "Delete",
+                    tint = TextSecondary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

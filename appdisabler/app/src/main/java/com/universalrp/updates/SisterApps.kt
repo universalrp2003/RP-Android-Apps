@@ -117,7 +117,7 @@ object SisterApps {
             name = "Voice Notes",
             tamilName = "குரல் குறிப்பு",
             tagPrefix = "voice-notes",
-            version = "1.3.4",
+            version = "1.3.5",
             publishedVersion = "1.3.4",
             packageName = "com.universalrp.voicenotes",
             aboutLabel = "Voice Notes — GitHub release",
@@ -144,7 +144,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "dailyvault", name = "DailyVault", tamilName = "தினக்கணக்கு",
-            tagPrefix = "daily-vault", version = "0.5", publishedVersion = "0.5",
+            tagPrefix = "daily-vault", version = "0.6", publishedVersion = "0.6",
             packageName = "com.universalrp.dailyvault", aboutLabel = "தினக்கணக்கு / DailyVault — GitHub release",
         ),
         SisterApp(

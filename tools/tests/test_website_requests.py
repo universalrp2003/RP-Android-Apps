@@ -115,7 +115,7 @@ class WebsiteRequestsTest(unittest.TestCase):
         self.assertEqual({tag for _, tag in table}, ld_tags)
         self.assertEqual({tag for _, tag in cards}, ld_tags)
         self.assertIn('Tamilan-Store-v0.35.apk', ld_assets)
-        self.assertIn('DailyVault-v0.5.apk', ld_assets)
+        self.assertIn('DailyVault-v0.6.apk', ld_assets)
         self.assertIn('Kurippu-v1.5.apk', ld_assets)
         self.assertIn('kurippu-v1.5', ld_tags)
         optional_tags = {'tamilan-store-v0.35'}
@@ -173,7 +173,7 @@ class WebsiteRequestsTest(unittest.TestCase):
     def test_parity_gate_rejects_missing_apps_duplicates_and_stale_metadata(self):
         missing_json_ld = self.source.replace('"position": 16,', '"position": 13,')
         self.assert_site_rejected(missing_json_ld)
-        duplicate_card = self.source.replace('data-name="DailyVault-v0.5.apk"',
+        duplicate_card = self.source.replace('data-name="DailyVault-v0.6.apk"',
                                              'data-name="Tamilan-Store-v0.35.apk"', 1)
         self.assert_site_rejected(duplicate_card)
         stale_sha = self.source.replace(
@@ -184,7 +184,7 @@ class WebsiteRequestsTest(unittest.TestCase):
         self.assert_site_rejected(stale_sha)
         stale_size = self.source.replace('<div class="mini">12.2 MB', '<div class="mini">12.1 MB')
         self.assert_site_rejected(stale_size)
-        missing_card_size = self.source.replace('<div class="mini">11.7 MB · <strong>SHA-256 verified ✓</strong></div>', '', 1)
+        missing_card_size = self.source.replace('<div class="mini">1.3 MB · <strong>SHA-256 verified ✓</strong></div>', '', 1)
         self.assertNotEqual(missing_card_size, self.source)
         self.assert_site_rejected(missing_card_size)
         stale_tamil_count = self.source.replace('அனைத்து 17 RP Ideas செயலிகள்',

@@ -23,7 +23,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'kurippu', 'pulseeq', 'oorarivippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney'):
+            if app not in ('radio', 'kurippu', 'pulseeq', 'oorarivippu', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard', 'launcher', 'vasanthi', 'weeklymoney', 'dailyvault', 'voicenotes'):
                 self.assertEqual(old[app], live[app], app)
         # Animal Sounds 0.26 was published after Store 0.27 shipped: the bundled fallback keeps the
         # 0.22 entry, the live feed names the receipt's exact bytes.
@@ -70,6 +70,14 @@ class StoreCertificateRegression(unittest.TestCase):
                          ('1.15', '8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70', False))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['pulseeq'][key], live['pulseeq'][key])
+        # DailyVault 0.6 / Voice Notes 1.3.5 honest-catalog corrections: the live feed is
+        # not-offline-only (daily release check / online HD playback + automatic checks);
+        # the shipped fallback keeps its original flag.
+        for app_id in ('dailyvault', 'voicenotes'):
+            self.assertTrue(old[app_id]['offlineOnly'], app_id)
+            self.assertFalse(live[app_id]['offlineOnly'], app_id)
+            for key in ('id', 'name', 'tamilName', 'packageName'):
+                self.assertEqual(old[app_id][key], live[app_id][key])
         historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
         self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))

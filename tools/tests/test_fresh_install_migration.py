@@ -22,7 +22,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('sms-guard-v1.1.28', 'SMS-Guard-v1.1.28.apk', '1.1.28', 1901697, '5bbbd803ee4bfab7b34e1d7b6ef4689dc558b7ae4618339ee6fe2a6014a997b4'),
             ('vasanthi-ai-v1.1.7', 'Vasanthi-AI-v1.1.7.apk', '1.1.7', 38508151, 'f1a8a6ca4c45a5d13e967ef5970346a92896ee8fc313b0eab84a2678fbbe3606'),
             ('oor-arivippu-v1.1.27', 'Oor-Arivippu-v1.1.27.apk', '1.1.27', 1806523, '24b4baa8084cb617ff921b3842957e29a1c29d2bd64cc135ff62c9b2728578f1'),
-            ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
+            ('daily-vault-v0.6', 'DailyVault-v0.6.apk', '0.6', 1313236, '544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936'),
             ('tamilan-store-v0.35', 'Tamilan-Store-v0.35.apk', '0.35', 1385267, '04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c'),
             ('elderly-launcher-v1.9', 'Elderly-Launcher-v1.9.apk', '1.9', 1093887, 'dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
@@ -86,12 +86,12 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'oorarivippu': ('1.1.27', '32', 'oor-arivippu-v1.1.27'),
             # 1.1.26 is published (a received SMS is read aloud, and on time).
             'smsguard': ('1.1.28', '34', 'sms-guard-v1.1.28'),
-            'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),
+            'voicenotes': ('1.3.5', '9', 'voice-notes-v1.3.5'),
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
             'vasanthi': ('1.1.7', '10', 'vasanthi-ai-v1.1.7'),
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.9', '10', 'elderly-launcher-v1.9'),
-            'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
+            'dailyvault': ('0.6', '6', 'daily-vault-v0.6'),
             'tamilanstore': ('0.35', '37', 'tamilan-store-v0.35'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
@@ -148,7 +148,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         self.assertIn('- dailyvault', workflow)
         self.assertIn("echo 'version=0.27'", workflow)
         self.assertNotIn("echo 'version=0.24'", workflow)
-        self.assertIn("echo 'version=0.5'", workflow)
+        self.assertIn("echo 'version=0.6'", workflow)
         self.assertIn('app: ${{ fromJSON(', workflow)
         self.assertIn("format('[\"{0}\"]', inputs.app)", workflow)
         self.assertIn("if: ${{ env.PUBLISH_REQUESTED == 'true' }}", workflow)

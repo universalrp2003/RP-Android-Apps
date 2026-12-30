@@ -2,6 +2,11 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — DailyVault 0.6 / code 6 (30 December 2026)
+
+- [DailyVault 0.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.6): [`DailyVault-v0.6.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.6/DailyVault-v0.6.apk), 1,313,236 bytes; SHA-256 `544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936`. Published 2026-12-30T12:20:39Z (release 503888776, asset 971523973) by run 52746514229.
+- Stale dialog error text is cleared when entry/password dialogs open and dismiss, the interface language now follows the shared Tamil/English choice (migrating the old per-app setting once), entry times follow the phone's 12/24-hour setting, and Help / About now carries the unified RP Ideas links and numbered app list. Same package and signer; update in place. Automated tests, lint and the Android 15 emulator exercised the exact APK in the publish workflow; no physical-phone test is claimed. See [release notes](releases/daily-vault-v0.6.md) and [digests](docs/published-release-digests.md).
+
 ## Published — Live Guard 3.21 / code 126 (18 December 2026)
 
 - [Release notes](releases/live-guard-v3.21.md) · [APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk) · [Verification](docs/live-guard-3.21-publication-receipt.json). 14,922,211 bytes, SHA-256 `2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf`. These bytes were not installed on a phone.
