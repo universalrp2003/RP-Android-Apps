@@ -1372,6 +1372,8 @@ private fun writePdfPage(
                     w.row(L(tamil, "Next aligned window ends", "அடுத்த சீரமைந்த காலம் முடிவு"),
                         formatInstant(end, zone, tamil))
                 }
+                w.row(L(tamil, "Practical takeaway", "நடைமுறை ஆலோசனை"),
+                    if (tamil) domain.takeawayTa else domain.takeawayEn)
                 w.note(if (tamil) domain.proofTa else domain.proofEn)
                 domain.points.forEach { point ->
                     w.note("\u2022 " + if (tamil) point.ta else point.en)

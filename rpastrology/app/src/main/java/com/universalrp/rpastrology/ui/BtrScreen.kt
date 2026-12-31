@@ -62,12 +62,47 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private data class EventRowState(
+internal data class EventRowState(
     val key: String,
     val kindKey: String,
     val dateText: String,
     val negative: Boolean = false
 )
+
+/**
+ * BTR inputs and latest results for ONE chart (owner 0.8.19). Owned by
+ * `ChartResultScreen` and keyed by [ChartKey] in `MainActivity`, so tab
+ * switches (KP Brain, Palan, Varga, Shadbala) and returning to the chart
+ * never wipe the entered life events, the ±min window or the candidates.
+ * Rows survive leaving the chart too: they are saved on the matching profile.
+ */
+class BtrSession {
+    val eventRows = mutableStateOf(listOf(EventRowState("e1", "marriage", "")))
+    val candidates = mutableStateOf<List<BtrEngine.EventCandidate>>(emptyList())
+    val searched = mutableStateOf(false)
+    val windowMinutes = mutableStateOf(5)
+    val predictions = mutableStateOf<List<BtrEngine.PredictedEvent>?>(null)
+    val consumedPred = mutableStateOf<Set<String>>(emptySet())
+
+    /** True once saved profile events were loaded (or there are none). */
+    var seeded by mutableStateOf(false)
+
+    /** Loads the saved rows once; later calls are no-ops. */
+    fun seed(saved: List<BtrSavedEvent>) {
+        if (seeded) return
+        if (saved.isNotEmpty()) {
+            eventRows.value = saved.mapIndexed { i, e ->
+                EventRowState("s$i", e.kindKey, e.dateText, e.negative)
+            }
+        }
+        seeded = true
+    }
+
+    /** Rows worth saving: a blank placeholder row is not an entered event. */
+    fun savableEvents(): List<BtrSavedEvent> = eventRows.value
+        .filter { it.dateText.isNotBlank() }
+        .map { BtrSavedEvent(it.kindKey, it.dateText, it.negative) }
+}
 
 private fun predKey(p: BtrEngine.PredictedEvent): String = "${p.kindKey}:${p.peakDate}"
 
@@ -83,7 +118,10 @@ fun BtrScreen(
     result: ChartResult,
     tamil: Boolean,
     settings: AstrologySettings,
-    onRecalculate: (ChartResult) -> Unit
+    onRecalculate: (ChartResult) -> Unit,
+    session: BtrSession,
+    /** Saves the entered events on the matching profile (owner 0.8.19). */
+    onEventsChanged: (List<BtrSavedEvent>) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -97,16 +135,20 @@ fun BtrScreen(
     var inspectMoonLv by remember { mutableStateOf<FiveLevels?>(null) }
     var confirmApply by remember { mutableStateOf<Instant?>(null) }
 
-    var eventRows by remember {
-        mutableStateOf(listOf(EventRowState("e1", "marriage", "")))
-    }
-    var eventCandidates by remember { mutableStateOf<List<BtrEngine.EventCandidate>>(emptyList()) }
-    var searched by remember { mutableStateOf(false) }
-    var windowMinutes by remember { mutableStateOf(5) }
+    // Hoisted (owner 0.8.19): these survive tab switches and navigation.
+    var eventRows by session.eventRows
+    var eventCandidates by session.candidates
+    var searched by session.searched
+    var windowMinutes by session.windowMinutes
 
-    // Past-event auto-predictor state
-    var predictions by remember { mutableStateOf<List<BtrEngine.PredictedEvent>?>(null) }
-    var consumedPred by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Past-event auto-predictor state (also hoisted with the session)
+    var predictions by session.predictions
+    var consumedPred by session.consumedPred
+
+    // Persist every real change of the rows on the chart's profile.
+    LaunchedEffect(eventRows, session.seeded) {
+        if (session.seeded) onEventsChanged(session.savableEvents())
+    }
 
     LaunchedEffect(result) {
         predictions = withContext(Dispatchers.Default) {

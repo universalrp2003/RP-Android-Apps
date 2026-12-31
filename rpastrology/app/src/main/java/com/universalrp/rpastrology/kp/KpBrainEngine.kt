@@ -113,13 +113,16 @@ object KpBrainEngine {
 
     /** Category index -> (English, Tamil). */
     val CATEGORIES: List<Pair<String, String>> = listOf(
-        "Marriage" to "திருமணம்",
+        "Marriage & Family" to "திருமணம் & குடும்பம்",
         "Career & Business" to "வேலை & தொழில்",
         "Wealth, Debt & Property" to "பணம் & சொத்து",
-        "Foreign" to "வெளிநாடு",
         "Children & Education" to "குழந்தை & கல்வி",
-        "Health & Legal" to "ஆரோக்கியம் & சட்டம்",
-        "Current Period & Transit" to "தற்போதைய காலம்"
+        "Travel & Foreign" to "பயணம் & வெளிநாடு",
+        "Health & Recovery" to "ஆரோக்கியம்",
+        "Legal, Disputes & Competition" to "சட்டம் & வழக்கு",
+        "Spirituality & Life Path" to "ஆன்மீகம் & வாழ்க்கை",
+        "Current Period & Transits" to "தற்போதைய காலம்",
+        "Timing & Practical Guidance" to "சாதக காலம் & வழிகாட்டி"
     )
 
     private fun q(
@@ -131,7 +134,7 @@ object KpBrainEngine {
 
     val QUESTIONS: List<BrainQuestion> = listOf(
         // --- இன்றைய முழு பலன் / Today's full prediction (owner 0.8.8, first) ---
-        q("today_forecast", 6, "Today's Full Prediction", "இன்றைய முழு பலன்",
+        q("today_forecast", 8, "Today's Full Prediction", "இன்றைய முழு பலன்",
             setOf(1, 3, 6, 10, 11), setOf(8, 12), 1,
             listOf("today's forecast", "today forecast", "daily forecast", "today's prediction",
                 "இன்றைய முழு பலன்", "இன்றைய பலன்", "தினசரி பலன்"), "todayForecast"),
@@ -190,32 +193,32 @@ object KpBrainEngine {
             setOf(2, 11), setOf(8, 12), 2,
             listOf("savings", "save money", "accumulate", "சேமிப்பு", "சேமிக்க")),
         // --- வெளிநாடு / Foreign ---
-        q("foreign_trip", 3, "Short foreign trip", "குறுகிய வெளிநாட்டுப் பயணம்",
+        q("foreign_trip", 4, "Short foreign trip", "குறுகிய வெளிநாட்டுப் பயணம்",
             setOf(3, 9, 12), setOf(8), 12,
             listOf("foreign trip", "travel abroad", "overseas trip", "abroad travel", "வெளிநாட்டுப் பயணம்", "வெளிநாடு போவேனா")),
-        q("foreign_job", 3, "Foreign job / PR / settlement", "வெளிநாட்டு வேலை / நிரந்தரக் குடியிருப்பு",
+        q("foreign_job", 4, "Foreign job / PR / settlement", "வெளிநாட்டு வேலை / நிரந்தரக் குடியிருப்பு",
             setOf(2, 3, 6, 9, 11, 12), setOf(4, 8), 9,
             listOf("foreign job", "settle abroad", "pr abroad", "work abroad", "வெளிநாட்டு வேலை", "வெளிநாட்டில் குடியேற")),
-        q("foreign_return", 3, "Return to homeland", "சொந்த ஊர் திரும்புதல்",
+        q("foreign_return", 4, "Return to homeland", "சொந்த ஊர் திரும்புதல்",
             setOf(4, 12), setOf(3, 9), 4,
             listOf("return home", "come back", "return to india", "திரும்பி வருவேனா", "சொந்த ஊர் திரும்ப")),
         q("foreign_education", 3, "Foreign education", "வெளிநாட்டுக் கல்வி",
             setOf(3, 9, 12), setOf(8), 9,
             listOf("foreign study", "study abroad", "overseas education", "வெளிநாட்டுக் கல்வி", "வெளிநாட்டில் படி")),
         // --- குழந்தை & கல்வி / Children & Education ---
-        q("child_promise", 4, "Child birth promise", "குழந்தை வாக்குறுதி",
+        q("child_promise", 3, "Child birth promise", "குழந்தை வாக்குறுதி",
             setOf(2, 5, 11), setOf(1, 4, 10), 5,
             listOf("child", "baby", "children", "குழந்தை", "கர்ப்பம்")),
-        q("child_timing", 4, "Child birth timing", "குழந்தை பிறப்பு நேரம்",
+        q("child_timing", 3, "Child birth timing", "குழந்தை பிறப்பு நேரம்",
             setOf(2, 5, 11), setOf(1, 4, 10), 5,
             listOf("child birth timing", "when will child", "conceive", "குழந்தை பிறப்பு நேரம்", "குழந்தை எப்போது")),
-        q("higher_education", 4, "Higher education / degree", "உயர்கல்வி / பட்டம்",
+        q("higher_education", 3, "Higher education / degree", "உயர்கல்வி / பட்டம்",
             setOf(4, 9, 11), setOf(8, 12), 9,
             listOf("higher education", "degree", "masters", "pg study", "உயர்கல்வி", "பட்டம்")),
-        q("competitive_exams", 4, "Competitive examinations", "போட்டித் தேர்வுகள்",
+        q("competitive_exams", 3, "Competitive examinations", "போட்டித் தேர்வுகள்",
             setOf(4, 6, 9, 11), setOf(8, 12), 9,
             listOf("competitive exam", "entrance exam", "exam success", "தேர்வு வெற்றி", "போட்டித் தேர்வு")),
-        q("education_promise", 4, "Education promise", "கல்வி வாக்குறுதி",
+        q("education_promise", 3, "Education promise", "கல்வி வாக்குறுதி",
             setOf(4, 9, 11), setOf(8, 12), 4,
             listOf("education", "study", "studies", "academic", "கல்வி", "படிப்பு")),
         // --- ஆரோக்கியம் & சட்டம் / Health & Legal ---
@@ -225,7 +228,7 @@ object KpBrainEngine {
         q("surgery_windows", 5, "Surgery / hospitalization risk windows", "அறுவை சிகிச்சை / மருத்துவமனை அபாயக் காலங்கள்",
             setOf(6, 8, 12), setOf(1, 5, 11), 6,
             listOf("surgery", "hospitalization", "hospital", "operation", "அறுவை சிகிச்சை", "மருத்துவமனை"), isRisk = true),
-        q("legal_success", 5, "Legal / court success", "வழக்கு / நீதிமன்ற வெற்றி",
+        q("legal_success", 6, "Legal / court success", "வழக்கு / நீதிமன்ற வெற்றி",
             setOf(6, 11), setOf(8, 12), 6,
             listOf("legal", "court", "case success", "lawsuit", "வழக்கு", "நீதிமன்றம்", "சட்டம்")),
         q("accident_risk", 5, "Accident / injury risk windows", "விபத்து / காய அபாயக் காலங்கள்",
@@ -235,18 +238,103 @@ object KpBrainEngine {
             setOf(1, 10, 11), setOf(6, 8, 12), 1,
             listOf("recovery", "heal", "cure", "get well", "குணம்", "மீட்பு", "உடல்நலம் தேறுமா")),
         // --- தற்போதைய காலம் / Current Period & Transit ---
-        q("current_dbas", 6, "Current Dasha–Bhukti–Antara–Sookshma", "தற்போதைய தசா–புக்தி–அந்தரம்–சூட்சுமம்",
+        q("current_dbas", 8, "Current Dasha–Bhukti–Antara–Sookshma", "தற்போதைய தசா–புக்தி–அந்தரம்–சூட்சுமம்",
             setOf(2, 6, 10, 11), setOf(8, 12), 10,
             listOf("current dasha", "running dasha", "now running", "தற்போதைய தசா", "ஓடும் தசை", "தசா நிலை"), "current"),
-        q("next12", 6, "Next 12-month forecast", "அடுத்த 12 மாத முன்னறிவிப்பு",
+        q("next12", 8, "Next 12-month forecast", "அடுத்த 12 மாத முன்னறிவிப்பு",
             setOf(2, 6, 10, 11), setOf(8, 12), 10,
             listOf("next 12 months", "next year forecast", "coming year", "அடுத்த 12", "வரும் ஆண்டு", "அடுத்த ஆண்டு"), "next12"),
-        q("transit_impact", 6, "Current transit & Chandrashtamam impact", "தற்போதைய கோச்சாரம் & சந்திராஷ்டமத் தாக்கம்",
+        q("transit_impact", 8, "Current transit & Chandrashtamam impact", "தற்போதைய கோச்சாரம் & சந்திராஷ்டமத் தாக்கம்",
             setOf(1, 10, 11), setOf(6, 8, 12), 1,
             listOf("transit impact", "chandrashtamam", "current transit", "கோச்சாரம்", "சந்திராஷ்டமம்"), "transit"),
-        q("period_quality", 6, "Overall current period quality", "தற்போதைய காலத்தின் பொதுத் தன்மை",
+        q("period_quality", 8, "Overall current period quality", "தற்போதைய காலத்தின் பொதுத் தன்மை",
             setOf(1, 2, 10, 11), setOf(6, 8, 12), 10,
-            listOf("overall period", "current period", "how is this period", "தற்போதைய காலம்", "கால நிலை"))
+            listOf("overall period", "current period", "how is this period", "தற்போதைய காலம்", "கால நிலை")),
+        // --- 0.8.19 expansion: 21 more predictable life questions ---
+        q("spouse_nature", 0, "Spouse nature & background", "வாழ்க்கைத் துணையின் இயல்பு & பின்னணி",
+            setOf(7, 9, 11), setOf(6, 8, 12), 7,
+            listOf("spouse nature", "husband nature", "wife nature", "spouse background", "partner background",
+                "கணவர் இயல்பு", "மனைவி இயல்பு", "துணை இயல்பு", "வாழ்க்கைத் துணை பின்னணி"), timeless = true),
+        q("family_peace", 0, "Family peace & in-laws", "குடும்ப அமைதி & மாமியார்-மருமகள் உறவு",
+            setOf(2, 4, 11), setOf(6, 8, 12), 4,
+            listOf("family peace", "in-laws", "in laws", "mother in law", "family harmony",
+                "குடும்ப அமைதி", "மாமியார்", "மாமனார்", "குடும்பம்")),
+        q("business_partnership", 1, "Business partnership success", "கூட்டுத் தொழில் வெற்றி",
+            setOf(7, 10, 11), setOf(6, 8, 12), 7,
+            listOf("partnership", "business partner", "partner business", "joint business",
+                "கூட்டுத் தொழில்", "பார்ட்னர்", "கூட்டாளி")),
+        q("career_breakthrough", 1, "Career breakthrough / retirement", "தொழில் திருப்புமுனை / ஓய்வு",
+            setOf(2, 10, 11), setOf(8, 12), 10,
+            listOf("breakthrough", "career turning", "retire", "retirement",
+                "திருப்புமுனை", "ஓய்வு", "ஓய்வு பெறுவது")),
+        q("ancestral_property", 2, "Ancestral property / inheritance", "பூர்விக சொத்து / வாரிசு உரிமை",
+            setOf(4, 8, 11), setOf(6, 12), 4,
+            listOf("inheritance", "inherit", "ancestral", "father property", "family property",
+                "பூர்விக சொத்து", "பாரம்பரிய சொத்து", "வாரிசு", "சொத்துரிமை")),
+        q("loan_approval", 2, "Loan approval", "கடன் அனுமதி",
+            setOf(6, 11), setOf(8, 12), 6,
+            listOf("loan approval", "loan sanction", "loan approved", "get a loan",
+                "கடன் அனுமதி", "லோன் அனுமதி", "லோன் கிடைக்குமா")),
+        q("child_wellbeing", 3, "Child's wellbeing & progress", "குழந்தையின் நலம் & முன்னேற்றம்",
+            setOf(5, 9, 11), setOf(6, 8, 12), 5,
+            listOf("child progress", "child health", "child wellbeing", "children wellbeing",
+                "குழந்தையின் நலம்", "குழந்தை முன்னேற்றம்", "குழந்தை ஆரோக்கியம்")),
+        q("scholarship", 3, "Scholarship & study support", "உதவித்தொகை & படிப்பு ஆதரவு",
+            setOf(4, 9, 12), setOf(8), 9,
+            listOf("scholarship", "stipend", "study grant", "education loan",
+                "உதவித்தொகை", "கல்வி உதவி", "கல்வி கடன்")),
+        q("relocation", 4, "Relocation / house shift", "இடமாற்றம் / வீடு மாற்றம்",
+            setOf(3, 4, 12), setOf(8), 4,
+            listOf("relocat", "shift house", "move house", "house shift", "change city",
+                "இடமாற்றம்", "வீடு மாற்ற", "குடி பெயர")),
+        q("short_travel", 4, "Short & frequent travel", "குறுகிய & அடிக்கடி பயணம்",
+            setOf(3, 9), setOf(8, 12), 3,
+            listOf("short travel", "frequent travel", "local travel", "travelling often",
+                "அடிக்கடி பயணம்", "குறுகிய பயணம்", "சிறு பயணம்")),
+        q("permanent_settlement", 4, "Permanent foreign settlement / residency", "நிரந்தர வெளிநாட்டு குடியுரிமை",
+            setOf(3, 9, 12), setOf(4, 8), 12,
+            listOf("permanent residen", "green card", "citizenship", "settle abroad permanently",
+                "நிரந்தர குடியுரிமை", "குடியுரிமை", "நிரந்தரமாக வெளிநாடு")),
+        q("mental_peace", 5, "Mental peace, stress & sleep", "மன அமைதி, மன அழுத்தம் & தூக்கம்",
+            setOf(4, 12), setOf(1, 6, 8), 12,
+            listOf("stress", "mental peace", "sleep", "anxiety", "depression", "insomnia",
+                "மன அமைதி", "மன அழுத்தம்", "தூக்கம்", "கவலை")),
+        q("govt_penalty", 6, "Government, tax & penalty caution", "அரசு, வரி & அபராத எச்சரிக்கை",
+            setOf(8, 12), setOf(2, 11), 8,
+            listOf("tax", "penalty", "fine", "government notice", "income tax", "audit",
+                "வரி", "அபராதம்", "அரசு நோட்டீஸ்", "வருமான வரி"), isRisk = true),
+        q("rivals", 6, "Overcoming rivals & competition", "எதிரிகள் & போட்டியை வெல்லுதல்",
+            setOf(6, 11), setOf(8, 12), 6,
+            listOf("rival", "competitor", "enemy", "opponent", "overcome enemies",
+                "எதிரி", "போட்டியாளர்", "எதிர்ப்பு")),
+        q("spiritual_pilgrimage", 7, "Spiritual growth & pilgrimage", "ஆன்மீக வளர்ச்சி & யாத்திரை",
+            setOf(5, 9, 12), setOf(6, 8), 9,
+            listOf("spiritual", "pilgrimage", "temple visit", "worship", "religious journey",
+                "ஆன்மீக", "ஆன்மிக", "யாத்திரை", "கோவில்")),
+        q("life_purpose", 7, "Core life purpose & strengths", "வாழ்க்கை நோக்கம் & பலம்",
+            setOf(1, 5, 9, 10), setOf(6, 8, 12), 1,
+            listOf("life purpose", "life path", "strengths", "my mission", "purpose of life",
+                "வாழ்க்கை நோக்கம்", "நோக்கம்", "பலம்"), timeless = true),
+        q("intuition_occult", 7, "Intuition, research & occult aptitude", "உள்ளுணர்வு, ஆராய்ச்சி & மறைஞானம்",
+            setOf(5, 8, 12), setOf(2, 11), 5,
+            listOf("intuition", "research", "occult", "psychic", "astrology study",
+                "உள்ளுணர்வு", "ஆராய்ச்சி", "மறைஞானம்", "ஜோதிட ஆய்வு"), timeless = true),
+        q("saturn_jupiter_transit", 8, "Saturn (Sade Sati / Ashtama) & Jupiter transit impact", "சனி (ஏழரை / அஷ்டமம்) & குரு பெயர்ச்சி தாக்கம்",
+            setOf(1, 10, 11), setOf(6, 8, 12), 1,
+            listOf("sade sati", "saturn transit", "ashtama", "jupiter transit", "guru peyarchi",
+                "ஏழரை", "அஷ்டம", "சனி பெயர்ச்சி", "குரு பெயர்ச்சி"), isRisk = true),
+        q("windfall", 9, "Sudden windfall / unexpected gain", "திடீர் லாபம் / எதிர்பாராத ஆதாயம்",
+            setOf(2, 5, 8, 11), setOf(6, 12), 11,
+            listOf("windfall", "sudden gain", "lottery", "unexpected gain", "sudden money",
+                "திடீர் லாபம்", "எதிர்பாராத", "லாட்டரி", "திடீர் பணம்")),
+        q("best_windows", 9, "Best upcoming windows for big decisions", "முக்கிய முடிவுகளுக்கான சிறந்த காலங்கள்",
+            setOf(1, 5, 9, 10, 11), setOf(6, 8, 12), 1,
+            listOf("best window", "best time for", "big decision", "good time to", "auspicious time",
+                "சிறந்த காலம்", "முக்கிய முடிவு", "நல்ல காலம்", "சிறந்த நேரம்")),
+        q("practical_guidance", 9, "Most supportive planets & practical guidance", "ஆதரவான கிரகங்கள் & நடைமுறை வழிகாட்டி",
+            setOf(1, 9, 10, 11), setOf(6, 8, 12), 1,
+            listOf("guidance", "practical advice", "what should i do", "supportive planet", "remedy",
+                "வழிகாட்டி", "ஆலோசனை", "பரிகாரம்", "என்ன செய்ய"))
     )
 
     private val FIELD_WORDS: Map<Graha, Pair<String, String>> = mapOf(
@@ -263,6 +351,20 @@ object KpBrainEngine {
 
     private fun ordinalEn(n: Int): String = when (n) {
         1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${n}th"
+    }
+
+    /**
+     * Quick search for the question list (owner 0.8.19): case-insensitive
+     * substring over the English and Tamil titles and keywords, optionally
+     * narrowed to one category (-1 = all). An empty query matches all.
+     */
+    fun searchQuestions(query: String, category: Int = -1): List<BrainQuestion> {
+        val q = query.trim().lowercase(Locale.ROOT)
+        return QUESTIONS.filter { question ->
+            (category == -1 || question.category == category) &&
+                (q.isEmpty() || (listOf(question.titleEn, question.titleTa) + question.keywords)
+                    .any { it.lowercase(Locale.ROOT).contains(q) })
+        }
     }
 
     /** Bilingual keyword intent matching: best-scoring question or null. */

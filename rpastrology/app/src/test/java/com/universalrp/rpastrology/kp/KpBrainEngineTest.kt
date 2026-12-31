@@ -84,10 +84,10 @@ class KpBrainEngineTest {
     private val today: LocalDate = LocalDate.of(2026, 12, 27)
 
     @Test
-    fun catalogHas35PlusQuestionsAcrossAllCategories() {
-        assertTrue("count=${KpBrainEngine.QUESTIONS.size}", KpBrainEngine.QUESTIONS.size in 35..40)
-        assertEquals(7, KpBrainEngine.CATEGORIES.size)
-        for (cat in 0..6) {
+    fun catalogHas50PlusQuestionsAcrossAllCategories() {
+        assertTrue("count=${KpBrainEngine.QUESTIONS.size}", KpBrainEngine.QUESTIONS.size >= 50)
+        assertEquals(10, KpBrainEngine.CATEGORIES.size)
+        for (cat in 0..9) {
             assertTrue("category $cat", KpBrainEngine.QUESTIONS.any { it.category == cat })
         }
         assertEquals(setOf(2, 7, 11), question("marriage_promise").favHouses)

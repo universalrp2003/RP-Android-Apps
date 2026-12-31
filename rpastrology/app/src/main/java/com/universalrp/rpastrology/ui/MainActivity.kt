@@ -53,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +74,8 @@ import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.SignificatorView
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.BirthInput
+import com.universalrp.rpastrology.engine.BtrSavedEvent
+import com.universalrp.rpastrology.engine.ChartKey
 import com.universalrp.rpastrology.engine.ChartEngine
 import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ChartResult
@@ -290,6 +293,12 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
             }
         )
     }
+    // State that must survive navigation (owner 0.8.19): the Sky View's
+    // manual date/time/place/camera and each chart's BTR session, keyed by
+    // chart identity so tab switches and returning never reset them.
+    val skyState = remember { SkyViewState(initialSkyPlace(baseContext)) }
+    val btrSessions = remember { mutableStateMapOf<String, BtrSession>() }
+    val appScope = rememberCoroutineScope()
     var homeScreen by remember { mutableStateOf<String?>(null) }
     // Wisdom disclaimer (owner 0.8.5): first launch + new DOB calc.
     var showDisclaimer by remember {
@@ -461,6 +470,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                     val current = result
                     if (current == null && showSky) {
                         LiveSkyScreen(
+                            state = skyState,
                             tamil = tamil,
                             dark = darkScheme,
                             onToggleDark = { darkScheme = !darkScheme },
@@ -468,7 +478,30 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                             onOpenHoroscope = { showSky = false; homeScreen = null },
                             onOpenPanchangam = { showSky = false; homeScreen = "panchangam" },
                             onOpenPorutham = { showSky = false; homeScreen = "porutham" },
-                            onOpenProfiles = { showSky = false; homeScreen = null }
+                            onOpenProfiles = { showSky = false; homeScreen = null },
+                            onOpenChart = { date, time, place ->
+                                // 1-tap bridge (owner 0.8.19): the chart for the
+                                // exact sky date, time and place, opened at once.
+                                appScope.launch {
+                                    val zone = runCatching { ZoneId.of(place.zoneId) }
+                                        .getOrDefault(ZoneId.of("Asia/Kolkata"))
+                                    val label = if (tamil) "வான் காட்சி" else "Sky View"
+                                    val chart = withContext(Dispatchers.Default) {
+                                        runCatching {
+                                            ChartEngine.calculate(
+                                                baseContext,
+                                                BirthInput(
+                                                    label, LocalDateTime.of(date, time), zone,
+                                                    place.lat, place.lon
+                                                ),
+                                                settings
+                                            )
+                                        }.getOrNull()
+                                    } ?: return@launch
+                                    result = chart
+                                    showSky = false
+                                }
+                            }
                         )
                     } else if (current == null) {
                         when (homeScreen) {
@@ -544,7 +577,15 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                             settings = settings,
                             onBack = { result = null },
                             autoToday = openToday,
-                            onTodayConsumed = { openToday = false }
+                            onTodayConsumed = { openToday = false },
+                            btrSession = btrSessions.getOrPut(
+                                ChartKey.of(
+                                    current.input.name,
+                                    current.input.localDateTime.toLocalDate().toString(),
+                                    current.input.latitudeDeg,
+                                    current.input.longitudeDeg
+                                )
+                            ) { BtrSession() }
                         )
                     }
                 }
@@ -1392,10 +1433,27 @@ private fun ChartResultScreen(
     onBack: () -> Unit,
     /** Open straight on KP Brain Today's Full Prediction (owner 0.8.8). */
     autoToday: Boolean = false,
-    onTodayConsumed: () -> Unit = {}
+    onTodayConsumed: () -> Unit = {},
+    /** BTR inputs/results for this chart, hoisted above the tabs (owner 0.8.19). */
+    btrSession: BtrSession
 ) {
     var result by remember(initialResult) { mutableStateOf(initialResult) }
     val context = LocalContext.current
+    val chartKey = ChartKey.of(
+        result.input.name,
+        result.input.localDateTime.toLocalDate().toString(),
+        result.input.latitudeDeg,
+        result.input.longitudeDeg
+    )
+    // Load this chart's saved BTR events once; afterwards the session owns them.
+    LaunchedEffect(chartKey) {
+        val saved = withContext(Dispatchers.IO) {
+            runCatching {
+                ProfileStore(context).load().firstOrNull { it.chartKey == chartKey }?.btrEvents
+            }.getOrNull().orEmpty()
+        }
+        btrSession.seed(saved)
+    }
     var tab by remember {
         mutableStateOf(
             if (autoToday) {
@@ -1735,7 +1793,22 @@ private fun ChartResultScreen(
                         result = result,
                         tamil = tamil,
                         settings = settings,
-                        onRecalculate = { newResult -> result = newResult }
+                        onRecalculate = { newResult -> result = newResult },
+                        session = btrSession,
+                        onEventsChanged = { events ->
+                            // Save on the matching profile, if this chart is saved.
+                            scope.launch(Dispatchers.IO) {
+                                val store = ProfileStore(context)
+                                val all = store.load()
+                                if (all.any { it.chartKey == chartKey }) {
+                                    store.saveAll(
+                                        all.map { p ->
+                                            if (p.chartKey == chartKey) p.copy(btrEvents = events) else p
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     )
                 }
                 15 -> {

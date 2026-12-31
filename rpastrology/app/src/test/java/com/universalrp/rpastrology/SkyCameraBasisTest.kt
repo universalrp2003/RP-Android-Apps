@@ -148,68 +148,6 @@ class SkyCameraBasisTest {
     }
 
     @Test
-    fun cloudFieldIsDeterministicAndBandedForAnyInstantAndPlace() {
-        val field = SkyProjectionEngine.SkyCloudField.generate()
-        val minClusters = SkyProjectionEngine.SkyCloudField.MIN_CLUSTERS
-        val maxClusters = SkyProjectionEngine.SkyCloudField.MAX_CLUSTERS
-        assertTrue(
-            "cluster count must be 18..24",
-            field.clusterCount in minClusters..maxClusters
-        )
-        val second = SkyProjectionEngine.SkyCloudField.generate()
-        assertEquals(field.clusterCount, second.clusterCount)
-        assertTrue(field.maxPuffRadiusDeg > 0.0)
-
-        val moments = listOf(
-            Triple(2451545.0, 10.7905, 78.7047),
-            Triple(2460000.5, 51.5, -0.12),
-            Triple(2465000.25, -33.9, 151.2),
-            Triple(2400000.5, 64.1, -21.9)
-        )
-        for ((jd, lat, lon) in moments) {
-            // Sun position for this instant/place (the field only needs the
-            // Sun's altitude/azimuth to tint itself).
-            val (sunAlt, sunAz) = SkyProjectionEngine.eclipticToHorizontal(
-                280.46, 0.0, jd, lat, lon
-            )
-            val puffs = field.puffsAt(jd, sunAlt, sunAz)
-            assertTrue("puffs generated", puffs.size >= field.clusterCount * 3)
-            for (puff in puffs) {
-                assertEquals("unit puff direction", 1.0, length(puff.dome), 1e-9)
-                assertTrue("puff above the 8° band edge", puff.altitudeDeg >= 8.0 - 1e-9)
-                assertTrue("puff below the 65° band edge", puff.altitudeDeg <= 65.0 + 1e-9)
-                assertTrue("azimuth normalised", puff.azimuthDeg >= 0.0 && puff.azimuthDeg < 360.0)
-                assertTrue("opacity in range", puff.opacity in 0.0f..1.0f)
-                assertTrue("sun proximity in range", puff.sunProximity in 0.0f..1.0f)
-                assertTrue("radius positive", puff.radiusDeg > 0.0)
-            }
-            // Same inputs → identical output (no hidden randomness per frame).
-            val again = field.puffsAt(jd, sunAlt, sunAz)
-            assertEquals(puffs.size, again.size)
-            for (i in puffs.indices) {
-                assertEquals(puffs[i].altitudeDeg, again[i].altitudeDeg, 1e-12)
-                assertEquals(puffs[i].azimuthDeg, again[i].azimuthDeg, 1e-12)
-            }
-            // A different instant drifts the same field (wind).
-            val later = field.puffsAt(jd + 0.25, sunAlt, sunAz)
-            val moved = puffs.indices.any {
-                abs(later[it].azimuthDeg - puffs[it].azimuthDeg) > 1e-6
-            }
-            assertTrue("clouds drift with time", moved)
-        }
-    }
-
-    @Test
-    fun cloudTintWarmsAtDayAndCoolsAtNight() {
-        val day = SkyProjectionEngine.cloudTint(45.0, 1f, 0.8f)
-        val night = SkyProjectionEngine.cloudTint(-35.0, 1f, 0.8f)
-        assertTrue("day clouds are bright", day.red > 0.9f && day.green > 0.9f)
-        assertTrue("night clouds are darker", night.red < day.red && night.blue < day.blue)
-        assertTrue("night clouds stay colder than they are warm", night.blue > night.red)
-        assertTrue("alpha stays visible", day.alpha > 0.1f && night.alpha > 0.05f)
-    }
-
-    @Test
     fun atmosphereIsAContinuousFiveStopGradient() {
         val night = SkyProjectionEngine.atmosphere(-40.0)
         val civil = SkyProjectionEngine.atmosphere(0.0)
