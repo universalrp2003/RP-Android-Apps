@@ -2,6 +2,12 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — RP Astrology 0.8.20 / code 47 (31 December 2026)
+
+- [RP Astrology 0.8.20](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.20): [RP-Astrology-v0.8.20.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.20/RP-Astrology-v0.8.20.apk): 12,304,062 bytes; SHA-256 `9b9377746c532286c62504de06263c122cd695aee11ef8e13418981e3de57097`; code 47. Notes: `releases/rp-astrology-v0.8.20.md`.
+- Moon readout polish (Tamil short prefix, 10.5sp line, ஒளி label); an offline procedural Sky Soundscape, off by default; gold conjunction arcs and eclipse-node proximity; a Panchangam Pulse with sunrise, sunset, hora lord and Rahu Kalam or Yamagandam warnings.
+- Zero new permissions, zero audio assets, still 100% offline. Tests added: `SkySoundAndConjunctionTest`.
+
 ## Published — RP Astrology 0.8.19 / code 46 (31 December 2026)
 
 - [RP Astrology 0.8.19](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.19): [RP-Astrology-v0.8.19.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.19/RP-Astrology-v0.8.19.apk): 12,287,674 bytes; SHA-256 `4b5dd11257694f716867be034485e9a6f449e7d72a0862a06195bb512f3bf788`; code 46. Notes: `releases/rp-astrology-v0.8.19.md`.
