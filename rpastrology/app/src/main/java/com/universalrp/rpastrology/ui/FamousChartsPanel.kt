@@ -142,3 +142,80 @@ fun FamousChartsPanel(
         }
     }
 }
+
+/**
+ * Header shown on a famous chart opened read-only (0.8.22): the Read-Only
+ * Reference badge, its source badge, and the Verify Real Milestones card for
+ * this one chart. No edit, save or delete control is rendered by the caller.
+ */
+@Composable
+fun FamousReadOnlyBanner(tamil: Boolean, chart: FamousCharts.FamousChart) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember(chart.id) { mutableStateOf(false) }
+    var checks by remember(chart.id) { mutableStateOf<List<FamousCharts.MilestoneCheck>?>(null) }
+    var error by remember(chart.id) { mutableStateOf<String?>(null) }
+    val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                if (tamil) "படிக்க மட்டும் · பிரபல ஜாதகம்" else "Read-Only Reference",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                if (tamil) "[${chart.sourceTa}] ${chart.nameTa}" else "[${chart.sourceEn}] ${chart.nameEn}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                if (tamil) "வரலாற்று சரிபார்ப்பு" else "Verify Real Milestones",
+                style = MaterialTheme.typography.titleSmall
+            )
+            Button(
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val settings = AstrologySettings.load(context.applicationContext)
+                            checks = withContext(Dispatchers.IO) {
+                                FamousCharts.verify(context.applicationContext, chart, settings)
+                            }
+                        } catch (e: UnsatisfiedLinkError) {
+                            error = if (tamil) "நேட்டிவ் நூலகம் ஏற்றப்படவில்லை" else "Native engine failed to load"
+                        } catch (e: Exception) {
+                            error = if (tamil) "சரிபார்ப்பு தோல்வியடைந்தது" else "Verification failed"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (tamil) "வரலாற்று சரிபார்ப்பு" else "Verify Real Milestones")
+            }
+            if (busy) CircularProgressIndicator()
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            checks?.forEach { chk ->
+                val lords = listOf(chk.mahadasha, chk.bhukti, chk.antara)
+                    .joinToString(" · ") { g -> g?.name(tamil) ?: "–" }
+                val houses = if (chk.houses.isEmpty()) {
+                    if (tamil) "பாவங்கள்: இல்லை" else "Houses: none"
+                } else {
+                    (if (tamil) "பாவங்கள்: " else "Houses: ") + chk.houses.joinToString(", ")
+                }
+                Text(
+                    "${chk.milestone.date.format(dateFmt)} — ${if (tamil) chk.milestone.ta else chk.milestone.en}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "✓ $lords · $houses",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}

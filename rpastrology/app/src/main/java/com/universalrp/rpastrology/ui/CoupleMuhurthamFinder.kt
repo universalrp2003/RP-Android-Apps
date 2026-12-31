@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -119,12 +120,13 @@ fun CoupleMuhurthamFinder(
 
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         if (tamil) "தமிழ் மாதங்கள் மட்டும் (ஆடி, புரட்டாசி, மார்கழி, பங்குனி தவிர்)"
                         else "Tamil months only (skip Aadi, Purattasi, Margazhi, Panguni)",
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.weight(1f)
                     )
                     Switch(checked = tamilOnly, onCheckedChange = { tamilOnly = it })
                 }

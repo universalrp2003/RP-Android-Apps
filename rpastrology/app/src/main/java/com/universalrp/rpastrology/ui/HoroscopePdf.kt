@@ -36,8 +36,13 @@ import java.util.Locale
 /** Bilingual label pick for PDF text (the PDF follows the in-app language). */
 private fun L(tamil: Boolean, en: String, ta: String): String = if (tamil) ta else en
 
-private fun safeFileComponent(raw: String): String =
-    raw.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").trim('_').take(40)
+/**
+ * File-name safe piece. Keeps letters, combining marks (\p{M}: Tamil vowel
+ * signs and pulli) and digits; everything else becomes '_' (0.8.22: the old
+ * class dropped \p{M} and garbled Tamil names into fragments).
+ */
+internal fun safeFileComponent(raw: String): String =
+    raw.replace(Regex("[^\\p{L}\\p{M}\\p{N}_-]+"), "_").trim('_').take(40)
         .ifBlank { "horoscope" }
 
 /**
@@ -892,7 +897,7 @@ private fun writePdfPage(
                 val wd = sr.atZone(zone).dayOfWeek
                 if (!birth.isBefore(sr)) {
                     w.row(L(tamil, "Sunrise / Sunset", "சூரிய உதயம்/மறைவு"),
-                        "${formatDateTime(sr, zone, tamil)} / ${formatDateTime(ss, zone, tamil)}")
+                        "${pdfInstantDateTime(sr, zone)} / ${pdfInstantDateTime(ss, zone)}")
                     w.row(L(tamil, "Hora lord", "ஹோரா அதிபதி"),
                         PanchangamEngine.horaLordAt(sr, ss, nsr, birth, wd).name(tamil))
                     val rk = PanchangamEngine.kalamWindow(
@@ -902,15 +907,15 @@ private fun writePdfPage(
                     val gl = PanchangamEngine.kalamWindow(
                         PanchangamEngine.KalamKind.GULIKAI, wd, sr, ss)
                     w.row(L(tamil, "Rahu Kalam", "ராகு காலம்"),
-                        "${formatDateTime(rk.first, zone, tamil)}–${formatDateTime(rk.second, zone, tamil)}")
+                        "${pdfInstantDateTime(rk.first, zone)}–${pdfInstantDateTime(rk.second, zone)}")
                     w.row(L(tamil, "Yamagandam", "எமகண்டம்"),
-                        "${formatDateTime(yg.first, zone, tamil)}–${formatDateTime(yg.second, zone, tamil)}")
+                        "${pdfInstantDateTime(yg.first, zone)}–${pdfInstantDateTime(yg.second, zone)}")
                     w.row(L(tamil, "Gulikai", "குளிகை"),
-                        "${formatDateTime(gl.first, zone, tamil)}–${formatDateTime(gl.second, zone, tamil)}")
+                        "${pdfInstantDateTime(gl.first, zone)}–${pdfInstantDateTime(gl.second, zone)}")
                     val bmStart = sr.minusSeconds(96 * 60)
                     val bmEnd = sr.minusSeconds(48 * 60)
                     w.row(L(tamil, "Brahma Muhurtham", "பிரம்ம முகூர்த்தம்"),
-                        "${formatDateTime(bmStart, zone, tamil)}–${formatDateTime(bmEnd, zone, tamil)}")
+                        "${pdfInstantDateTime(bmStart, zone)}–${pdfInstantDateTime(bmEnd, zone)}")
                     if (!birth.isAfter(ss)) {
                         val nazhigai = (birth.toEpochMilli() - sr.toEpochMilli()) / 1_440_000.0
                         w.row(L(tamil, "Udhayathi Nazhigai", "உதயாதி நாழிகை"),
@@ -1244,7 +1249,7 @@ private fun writePdfPage(
                         260f to rep2.houses.joinToString(", "),
                         380f to rep2.planets
                             .filter { it in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
-                            .joinToString(", ") { it.name(tamil) }
+                            .joinToString(", ") { it.short(tamil) }
                     ),
                     zebra = i % 2 == 1
                 )
@@ -1377,8 +1382,10 @@ private fun writePdfPage(
                     w.row(L(tamil, "Next aligned window ends", "அடுத்த சீரமைந்த காலம் முடிவு"),
                         pdfInstantDate(end, zone))
                 }
+                // The takeaway text already starts with its label; print the
+                // body only so the label is not shown twice (0.8.22).
                 w.row(L(tamil, "Practical takeaway", "நடைமுறை ஆலோசனை"),
-                    if (tamil) domain.takeawayTa else domain.takeawayEn)
+                    (if (tamil) domain.takeawayTa else domain.takeawayEn).substringAfter(": "))
                 w.note(if (tamil) domain.proofTa else domain.proofEn)
                 domain.points.forEach { point ->
                     w.note("\u2022 " + if (tamil) point.ta else point.en)
@@ -1417,7 +1424,7 @@ private fun writePdfPage(
                 w.row(L(tamil, "Date", "தேதி"),
                     today.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")))
                 w.row(L(tamil, "Sunrise / Sunset", "சூரிய உதயம்/மறைவு"),
-                    "${formatDateTime(sr, zone, tamil)} / ${formatDateTime(ss, zone, tamil)}")
+                    "${pdfInstantDateTime(sr, zone)} / ${pdfInstantDateTime(ss, zone)}")
                 w.section(L(tamil, "24 Horas", "24 ஹோராக்கள்"))
                 w.tableHeader(listOf(
                     48f to "#",
@@ -1723,7 +1730,7 @@ private fun appendDailyPanchangam(w: PdfWriter, context: Context, input: BirthIn
     val zone = PlaceAtlas.inferZoneId(input.latitudeDeg, input.longitudeDeg)
     val d = computePanchDay(context, LocalDate.now(zone), input.latitudeDeg, input.longitudeDeg)
     val ends = L(tamil, "ends", "முடிவு")
-    fun endsAt(at: java.time.Instant): String = "$ends ${formatDateTime(at, zone, tamil)}"
+    fun endsAt(at: java.time.Instant): String = "$ends ${pdfInstantDateTime(at, zone)}"
     val (sunyaA, sunyaB) = PanchangamEngine.thithiSunyaRasis(d.sunSignAtSunrise, d.tithi.number)
 
     w.section(L(tamil, "Daily Panchangam (today)", "தினசரி பஞ்சாங்கம் (இன்று)"))
@@ -1784,33 +1791,33 @@ private fun appendDailyPanchangam(w: PdfWriter, context: Context, input: BirthIn
     w.row(L(tamil, "Season", "பருவம்"), PanchangamEngine.seasonName(d.sunSignAtSunrise, tamil))
     w.row(L(tamil, "Hora lord", "ஹோரா அதிபதி"), d.horaLord.name(tamil))
     if (d.sunrise != null) {
-        w.row(L(tamil, "Sunrise", "சூரிய உதயம்"), formatDateTime(d.sunrise, zone, tamil))
+        w.row(L(tamil, "Sunrise", "சூரிய உதயம்"), pdfInstantDateTime(d.sunrise, zone))
     }
     if (d.sunset != null) {
-        w.row(L(tamil, "Sunset", "சூரிய அஸ்தமனம்"), formatDateTime(d.sunset, zone, tamil))
+        w.row(L(tamil, "Sunset", "சூரிய அஸ்தமனம்"), pdfInstantDateTime(d.sunset, zone))
     }
     if (d.rahu != null) {
         w.row(
             L(tamil, "Rahu Kalam", "ராகு காலம்"),
-            "${formatDateTime(d.rahu.first, zone, tamil)} – ${formatDateTime(d.rahu.second, zone, tamil)}"
+            "${pdfInstantDateTime(d.rahu.first, zone)} – ${pdfInstantDateTime(d.rahu.second, zone)}"
         )
     }
     if (d.yama != null) {
         w.row(
             L(tamil, "Yamagandam", "எமகண்டம்"),
-            "${formatDateTime(d.yama.first, zone, tamil)} – ${formatDateTime(d.yama.second, zone, tamil)}"
+            "${pdfInstantDateTime(d.yama.first, zone)} – ${pdfInstantDateTime(d.yama.second, zone)}"
         )
     }
     if (d.guligai != null) {
         w.row(
             L(tamil, "Kuligai", "குளிகை"),
-            "${formatDateTime(d.guligai.first, zone, tamil)} – ${formatDateTime(d.guligai.second, zone, tamil)}"
+            "${pdfInstantDateTime(d.guligai.first, zone)} – ${pdfInstantDateTime(d.guligai.second, zone)}"
         )
     }
     if (d.brahma != null) {
         w.row(
             L(tamil, "Brahma Muhurtham", "பிரம்ம முகூர்த்தம்"),
-            "${formatDateTime(d.brahma.first, zone, tamil)} – ${formatDateTime(d.brahma.second, zone, tamil)}"
+            "${pdfInstantDateTime(d.brahma.first, zone)} – ${pdfInstantDateTime(d.brahma.second, zone)}"
         )
     }
     w.row(L(tamil, "Ayanamsam", "அயனாம்சம்"), formatDegMinSec(d.ayanamsaDeg))
@@ -1862,6 +1869,10 @@ private fun pdfDate(date: java.time.LocalDate): String =
 
 private fun pdfInstantDate(instant: java.time.Instant, zone: java.time.ZoneId): String =
     pdfDate(instant.atZone(zone).toLocalDate())
+
+/** English-locale `dd-MMM-yyyy hh:mm:ss a` for PDF text (0.8.22: no Tamil month glyphs). */
+private fun pdfInstantDateTime(instant: java.time.Instant, zone: java.time.ZoneId): String =
+    pdfLocalDateTime(instant.atZone(zone).toLocalDateTime())
 
 private fun pdfLocalDateTime(local: java.time.LocalDateTime): String =
     pdfDate(local.toLocalDate()) + " " +

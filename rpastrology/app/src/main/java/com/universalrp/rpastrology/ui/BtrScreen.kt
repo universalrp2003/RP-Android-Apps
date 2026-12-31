@@ -126,7 +126,9 @@ internal fun BtrScreen(
     onRecalculate: (ChartResult) -> Unit,
     session: BtrSession,
     /** Saves the entered events on the matching profile (owner 0.8.19). */
-    onEventsChanged: (List<BtrSavedEvent>) -> Unit = {}
+    onEventsChanged: (List<BtrSavedEvent>) -> Unit = {},
+    /** Famous charts are read-only: no apply, no save-rectified (0.8.22). */
+    readOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -280,7 +282,8 @@ internal fun BtrScreen(
     @Composable
     fun MaterialDatePickerDialog(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(zone).toInstant().toEpochMilli()
+            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(zone).toInstant().toEpochMilli(),
+            yearRange = SlashDate.PICKER_YEARS
         )
         DatePickerDialog(
             onDismissRequest = { pickerRequest = null; pickerCallback = null },
@@ -608,11 +611,11 @@ internal fun BtrScreen(
                                 }
                             )
                         }
-                        Button(onClick = { confirmApply = cand.midpoint }) {
+                        if (!readOnly) Button(onClick = { confirmApply = cand.midpoint }) {
                             Text(stringResource(R.string.btr_apply))
                         }
                         // Top candidate can be written straight to the saved profile (0.8.22).
-                        if (idx == 0) {
+                        if (idx == 0 && !readOnly) {
                             OutlinedButton(onClick = { saveRectified(cand.midpoint) }) {
                                 Text(if (tamil) "சரிசெய்த நேரத்தை சேமி" else "Save Rectified Time")
                             }
@@ -661,7 +664,7 @@ internal fun BtrScreen(
                             ) { Text(label, fontSize = 11.sp, maxLines = 1) }
                         }
                 }
-                Button(
+                if (!readOnly) Button(
                     onClick = { confirmApply = inspectInstant },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.btr_apply)) }

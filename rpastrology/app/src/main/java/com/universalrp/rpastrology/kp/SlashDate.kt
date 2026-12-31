@@ -89,13 +89,16 @@ object SlashDate {
     }
 
     /**
-     * Material3 DatePicker accepts only years 1900..2100 and throws
-     * outside that range — clamp so an out-of-range typed or stored
-     * date can never crash the picker (0.8.10: year-1215 text from
-     * the anchor bug closed the app when 📅 was tapped).
+     * Year range every date picker is built with (0.8.22). Historical
+     * charts (Einstein 1879, Vivekananda 1863, Gandhi 1869) need years
+     * before 1900; the Material3 default 1900..2100 threw. Every picker
+     * passes this as yearRange, so the clamp below stays inside it.
      */
+    val PICKER_YEARS: IntRange = 1800..2150
+
+    /** Clamp so an out-of-range typed or stored date can never crash a picker. */
     fun pickerSafe(date: LocalDate): LocalDate = date.coerceIn(
-        LocalDate.of(1900, 1, 1),
-        LocalDate.of(2100, 12, 31)
+        LocalDate.of(PICKER_YEARS.first, 1, 1),
+        LocalDate.of(PICKER_YEARS.last, 12, 31)
     )
 }

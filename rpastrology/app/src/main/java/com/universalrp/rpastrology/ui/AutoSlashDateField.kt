@@ -112,7 +112,8 @@ private fun SlashDateFieldCore(
         // Bidirectional sync: a fully typed date pre-selects here.
         val initial = parsed ?: SlashDate.parse(text) ?: LocalDate.now()
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = SlashDate.PICKER_YEARS
         )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },

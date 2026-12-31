@@ -705,7 +705,9 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
     // Labels from the app-language flag (Dialog locale unreliable).
     if (showDatePicker) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = com.universalrp.rpastrology.kp.SlashDate.pickerSafe(date)
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = com.universalrp.rpastrology.kp.SlashDate.PICKER_YEARS
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -919,7 +921,9 @@ fun HoraScreen(tamil: Boolean, onBack: () -> Unit) {
     // Labels from the app-language flag (Dialog locale unreliable).
     if (showDatePicker) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = com.universalrp.rpastrology.kp.SlashDate.pickerSafe(date)
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = com.universalrp.rpastrology.kp.SlashDate.PICKER_YEARS
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },

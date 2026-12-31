@@ -93,8 +93,11 @@ class SlashDateTest {
 
     @Test
     fun pickerSafeClampsToMaterialRange() {
-        assertEquals(LocalDate.of(1900, 1, 1), SlashDate.pickerSafe(LocalDate.of(1215, 2, 20)))
-        assertEquals(LocalDate.of(2100, 12, 31), SlashDate.pickerSafe(LocalDate.of(2200, 1, 1)))
+        assertEquals(LocalDate.of(1800, 1, 1), SlashDate.pickerSafe(LocalDate.of(1215, 2, 20)))
+        assertEquals(LocalDate.of(2150, 12, 31), SlashDate.pickerSafe(LocalDate.of(2200, 1, 1)))
+        // Historical birth years used by Famous Charts must pass untouched.
+        assertEquals(LocalDate.of(1879, 3, 14), SlashDate.pickerSafe(LocalDate.of(1879, 3, 14)))
+        assertEquals(LocalDate.of(1863, 1, 12), SlashDate.pickerSafe(LocalDate.of(1863, 1, 12)))
         assertEquals(LocalDate.of(2002, 12, 15), SlashDate.pickerSafe(LocalDate.of(2002, 12, 15)))
     }
 }
