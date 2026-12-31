@@ -89,7 +89,7 @@ private fun SlashDateFieldCore(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         visualTransformation = DateSlashVisualTransformation(),
         isError = invalid,
-        colors = colors ?: appFieldColors(),
+        colors = colors ?: adaptiveFieldColors(),
         supportingText = {
             if (invalid) {
                 Text(

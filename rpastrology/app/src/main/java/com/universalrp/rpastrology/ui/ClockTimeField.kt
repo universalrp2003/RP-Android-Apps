@@ -73,7 +73,7 @@ fun ClockTimeField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         visualTransformation = ClockColonVisualTransformation(),
         isError = invalid,
-        colors = colors ?: appFieldColors(),
+        colors = colors ?: adaptiveFieldColors(),
         supportingText = {
             if (invalid) {
                 Text(

@@ -95,7 +95,7 @@ class SheetContrastTest(unittest.TestCase):
         for path in (CLOCK, DATE):
             body = code(path)
             self.assertIn("colors: TextFieldColors? = null", body)
-            self.assertIn("colors ?: appFieldColors()", body)
+            self.assertIn("colors ?: adaptiveFieldColors()", body)
             self.assertNotIn("MaterialTheme.colorScheme.error", body)
 
     def test_place_rows_have_explicit_light_text(self):

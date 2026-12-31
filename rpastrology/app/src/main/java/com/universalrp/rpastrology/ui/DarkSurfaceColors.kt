@@ -1,9 +1,9 @@
 package com.universalrp.rpastrology.ui
 
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.TextButtonColors
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -123,7 +123,7 @@ internal fun skyFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.color
  * already 6.5 : 1 for `error` on white.
  */
 @Composable
-internal fun appFieldColors(): TextFieldColors =
+internal fun adaptiveFieldColors(): TextFieldColors =
     if (isDarkSurface()) skyFieldColors() else OutlinedTextFieldDefaults.colors(
         errorSupportingTextColor = WARN_CORAL_ON_LIGHT,
         errorTextColor = WARN_CORAL_ON_LIGHT,
@@ -137,7 +137,7 @@ internal fun appFieldColors(): TextFieldColors =
  * `primary`, which is the light theme's bronze #9A6200 — 2.9 : 1 on #0B1633.
  */
 @Composable
-internal fun skyTextButtonColors(): TextButtonColors = ButtonDefaults.textButtonColors(
+internal fun skyTextButtonColors(): ButtonColors = ButtonDefaults.textButtonColors(
     contentColor = GOLD,
     disabledContentColor = ON_DARK_PLACEHOLDER
 )
