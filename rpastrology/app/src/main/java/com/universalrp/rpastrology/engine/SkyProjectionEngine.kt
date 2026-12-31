@@ -316,6 +316,59 @@ object SkyProjectionEngine {
     fun moonIllumination(phaseDeg: Double): Double =
         (1.0 - cos(Math.toRadians(phaseDeg))) / 2.0
 
+    /** Pairwise sidereal separation, wrap-safe (359° vs 1° is 2°). */
+    fun siderealSeparationDeg(a: SkyPlanet, b: SkyPlanet): Double =
+        abs(AstroMath.angularDiffDeg(a.siderealLonDeg, b.siderealLonDeg))
+
+    /**
+     * Graha pairs whose sidereal longitudes lie within [orbDeg] of each
+     * other (owner 0.8.20). Each unordered pair appears once; the Rahu–Ketu
+     * axis is always 180° apart and is excluded explicitly.
+     */
+    fun conjunctions(planets: List<SkyPlanet>, orbDeg: Double = 5.0): List<Triple<Graha, Graha, Double>> {
+        val out = ArrayList<Triple<Graha, Graha, Double>>()
+        for (i in planets.indices) {
+            for (j in i + 1 until planets.size) {
+                val a = planets[i]
+                val b = planets[j]
+                if (isNodePair(a.graha, b.graha)) continue
+                val sep = siderealSeparationDeg(a, b)
+                if (sep <= orbDeg) out.add(Triple(a.graha, b.graha, sep))
+            }
+        }
+        return out.sortedBy { it.third }
+    }
+
+    /**
+     * Nearest Sun or Moon within [orbDeg] of Rahu or Ketu, as
+     * (luminary, node, separation). Null when neither luminary is close to
+     * a node (owner 0.8.20).
+     */
+    fun eclipseHit(planets: List<SkyPlanet>, orbDeg: Double = 12.0): Triple<Graha, Graha, Double>? {
+        val nodes = planets.filter { it.graha == Graha.RAHU || it.graha == Graha.KETU }
+        val lights = planets.filter { it.graha == Graha.SUN || it.graha == Graha.MOON }
+        var best: Triple<Graha, Graha, Double>? = null
+        for (light in lights) {
+            for (node in nodes) {
+                val sep = siderealSeparationDeg(light, node)
+                if (sep <= orbDeg && (best == null || sep < best.third)) {
+                    best = Triple(light.graha, node.graha, sep)
+                }
+            }
+        }
+        return best
+    }
+
+    /** English summary such as "Sun–Rahu 3.2°", or null outside the orb. */
+    fun eclipseProximity(planets: List<SkyPlanet>, orbDeg: Double = 12.0): String? =
+        eclipseHit(planets, orbDeg)?.let { (light, node, sep) ->
+            String.format(java.util.Locale.US, "%s–%s %.1f°", light.name.lowercase().replaceFirstChar { it.uppercase() },
+                node.name.lowercase().replaceFirstChar { it.uppercase() }, sep)
+        }
+
+    private fun isNodePair(a: Graha, b: Graha): Boolean =
+        (a == Graha.RAHU && b == Graha.KETU) || (a == Graha.KETU && b == Graha.RAHU)
+
     /** Day/twilight band from the Sun's altitude (spec thresholds). */
     fun skyState(sunAltitudeDeg: Double): SkyState = when {
         sunAltitudeDeg > 6.0 -> SkyState.DAY
