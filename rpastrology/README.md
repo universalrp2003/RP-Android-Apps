@@ -411,13 +411,14 @@ the gate is not a free pass.
   near-opposite sample snaps instead of lerping through the origin, so no
   NaN can reach the renderer. Dragging pauses the sensor, and one tap on the
   🧭 chip ("Live") resumes it from where the touch view was left.
-* **Collapsible Date/Time/Place bar** — any past or future date and time
-  (`DatePickerDialog` / `TimePickerDialog`), quick chips Now (`இப்போது`),
-  Birth Chart (`பிறந்த ஜாதகம்`, when a profile exists), −1d / −1h /
-  Play-Pause / +1h / +1d scrubbing, and the place picker (offline atlas,
-  frequent and saved-profile places, plus custom latitude/longitude). Every
-  change recomputes `SkyLiveProvider.snapshot(...)` immediately instead of
-  waiting for the next 250 ms tick.
+* **Date/Time/Place editing** — 0.8.16 introduced a collapsible bar with any
+  past or future date and time, quick chips Now (`இப்போது`), Birth Chart
+  (`பிறந்த ஜாதகம்`, when a profile exists), −1d / −1h / Play-Pause / +1h /
+  +1d scrubbing, and the place picker. That bar moved into the single
+  Compose sheet described under Phase 11 in 0.8.17, because the platform
+  date and time dialogs it used could throw `WindowManager$BadTokenException`.
+  Every change still recomputes `SkyLiveProvider.snapshot(...)` immediately
+  instead of waiting for the next 250 ms tick.
 * **Atmosphere and clouds** — `SkyProjectionEngine.atmosphere(sunAltitude)`
   returns a continuous five-stop gradient (day → civil twilight with a warm
   band toward the Sun → nautical indigo → night) so time-lapse sweeps the
@@ -441,3 +442,57 @@ Two new JVM test classes pin the contracts:
 through the zenith, the nadir, full 360° yaw and roll, never emits NaN or a
 180° flip; `SkyCloudField` stays deterministic and inside its altitude band
 for any date/time/location).
+
+## Phase 11 (0.8.17): a crash-free Date/Time/Place sheet and a home screen built around the sky
+
+### The dialogs are gone, not guarded
+
+The Live 3D Sky built `android.app.DatePickerDialog` / `TimePickerDialog` from
+`LocalContext.current`. Inside this app's Compose host that context is a
+`ContextWrapper` with no Activity window token, so either dialog could fail
+with `WindowManager$BadTokenException` (and does on some MIUI / Android 16
+builds). Both classes are removed from the module — a repo contract test fails
+if either returns — and nothing else in `rpastrology` ever used a platform
+dialog: every other dialog is already Compose, which owns its own window.
+
+### One sheet, one place to edit date, time and place
+
+`SkyDateTimePlaceSheet` is a `ModalBottomSheet` holding
+
+* an editable `dd/MM/yyyy` field (`AutoSlashDateField`) and an editable
+  `hh:mm:ss` field (`ClockTimeField`, auto-colons through
+  `ClockColonVisualTransformation`), with an **AM / PM** segmented toggle;
+* `SlashClock`, the shared 12-hour parser/formatter: 12:00:00 AM is midnight
+  and 12:00:00 PM is noon, every minute of the day round-trips, and an
+  impossible date or time (29/02/2023, 13:00, 12:60) returns null so it can
+  only disable **Apply** — it can never reach the ephemeris or throw;
+* quick chips Now, Birth Chart, −1d / −1h / +1h / +1d and the 1h/s · 1d/s
+  play speeds;
+* the place selector: offline `PlaceAtlas` search, saved profile places,
+  frequent places and custom latitude/longitude — in the same sheet, so the
+  old separate place dialog and the old time bar are deleted.
+
+### The sky is the screen
+
+* **Two-line glass header** — title + compass (with live heading), clouds,
+  theme and language toggles; then a single pill with `dd/MM/yyyy
+  hh:mm:ss AM/PM` • `📍 Place ▾` that opens the sheet. Place and coordinates
+  are printed nowhere else.
+* **Dome centred in the free band** — the header and the bottom bars report
+  their measured heights, and `SkyProjectionEngine.skyViewport()` returns the
+  unobstructed window (`domeScalePx()` sizes the dome from it) instead of the
+  old `h * 0.48f`. Every altitude 0–90° at every azimuth stays inside the band
+  at the default zoom, so a zenith planet cannot hide behind the header; sign
+  labels, planet tags and compass letters clamp to the same band.
+* **One mini-bar, three pills** — camera view (one tap cycles Dome → Horizon
+  → Top → Orbit in full Tamil/English, never truncated), Play/Pause and Now
+  (lit only for a custom/past/future instant). The duplicated Live/Now, the
+  second Play/Pause, the 1h/s and 1d/s pills, the four separate camera rows
+  and the extra clouds row are gone; one translucent Lagna line floats above
+  them and the 4-button dock is unchanged.
+
+Three test sources pin this: `SlashClockTest` (12-hour round-trip, 12 AM/PM,
+leap years, rejected input), `SkyViewportTest` (band centre, clamping, and
+every altitude/azimuth inside the unobstructed band on five screen sizes) and
+`tools/tests/test_rp_astrology_sky_ui.py` (no platform date/time dialog, one
+sheet, the deleted duplicates stay deleted, no coordinates in the header).
