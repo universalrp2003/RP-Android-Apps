@@ -8,19 +8,22 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** 0.8.16 / code 43, published 31 December 2026 as a signed
-  release (`RP-Astrology-v0.8.16.apk`, 12,254,982 bytes, SHA-256
-  `daa5f1ed…71f13c0`). Phases 1–10 are
+- **Status:** 0.8.17 / code 44, published 31 December 2026 as a signed
+  release (`RP-Astrology-v0.8.17.apk`, 12,271,362 bytes, SHA-256
+  `c6634115…933116`). Phases 1–10 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, the bilingual prediction engine, the offline KP Brain, the
-  5-Gate Multi-System Convergence architecture, and the 0.8.16 work:
+  5-Gate Multi-System Convergence architecture, the 0.8.16 work —
   passed-event-first BTR ranking, the 5-Gate confidence fusion that caps and
   explains the answer percentage, and the rebuilt 3D Live Sky camera with the
-  dynamic atmosphere and procedural clouds). The published 0.8.16
-  bytes passed CI unit tests, release lint, the signed build, badging/signer
-  verification and the Android 15 emulator engine test; they were not
-  installed on a phone. The horary screen was
+  dynamic atmosphere and procedural clouds — and the 0.8.17 work: the single
+  Compose Date/Time/Place sheet that replaced the platform date and time
+  dialogs that crashed, and the home screen rebuilt around the sky with the
+  dome centred in the band the header and dock leave free). The published
+  0.8.17 bytes passed CI unit tests, release lint, the signed build,
+  badging/signer verification and the Android 15 emulator engine test; they
+  were not installed on a phone. The horary screen was
   dropped by the owner (its 1-249 engine stays in the codebase).
 
 ## How the accuracy is guaranteed

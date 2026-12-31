@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.16",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.16/RP-Astrology-v0.8.16.apk",
-      "size": 12254982,
-      "sha256": "daa5f1edf42fa5baa1af751b705192917321188e4e37b8b97a23cf28071f13c0",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.16",
+      "version": "0.8.17",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.17/RP-Astrology-v0.8.17.apk",
+      "size": 12271362,
+      "sha256": "c663411541a80ea979f5c62ec39e31f17fa864b3e01ed695b2002f28f6933116",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.17",
       "category": "tamil",
       "offlineOnly": false,
-      "whatsNewEn": "Live 3D Sky rebuilt: the sky no longer flips or clamps at the zenith, because the camera is held by a gyro-free 3D basis, with a dawn-to-night atmosphere and drifting clouds. Birth-time rectification now ranks candidate times by how many entered events each one really satisfies, and every KP Brain answer caps its percentage to the 5-Gate count and explains, in Tamil and English, why the figure was lowered.",
-      "whatsNewTa": "நேரலை 3D வானம் புதுப்பிக்கப்பட்டது: உச்சி நிலையிலும் திரை திடீரெனத் திரும்புவதோ வரம்பிடப்படுவதோ இல்லை; முழு வானமும் நிலையான 3D அடிப்படையால் தாங்கப்படுகிறது, விடியல் முதல் இரவு வரை மாறும் வான வண்ணமும் நகரும் மேகங்களும் உண்டு. பிறப்பு நேரத் திருத்தம், உள்ளிட்ட நிகழ்வுகளில் எத்தனை உண்மையில் நிறைவேறுகின்றன என்பதைக் கொண்டு நேரங்களைத் தரவரிசைப்படுத்துகிறது; ஒவ்வொரு கே.பி. பிரெயின் பதிலும் அதன் சதவீதத்தை ஐந்து நிலை எண்ணிக்கைக்கு வரம்பிட்டு, ஏன் குறைந்தது என்பதைத் தமிழிலும் ஆங்கிலத்திலும் விளக்குகிறது."
+      "whatsNewEn": "Live 3D Sky home screen rebuilt: a slim two-line header, one Lagna pill and a single three-pill mini-bar keep the whole dome in view, and date, time and place are edited in one sheet with dd/MM/yyyy and hh:mm:ss fields, an AM/PM toggle and Now / Birth Chart / ±1h ±1d chips. The platform date and time dialogs that could crash are gone.",
+      "whatsNewTa": "நேரலை 3D வானம் முகப்புத் திரை புதுப்பிக்கப்பட்டது: மெலிதான இரண்டு வரி தலைப்பு, ஒரே லக்னப் பட்டை, மூன்று பொத்தான்கள் கொண்ட ஒரே சிறு பட்டை — வானம் முழுவதும் தெரியும்; நாள், நேரம், இடம் அனைத்தும் dd/MM/yyyy மற்றும் hh:mm:ss புலங்கள், AM/PM தேர்வு, இப்போது / பிறந்த ஜாதகம் / ±1மணி ±1நாள் பொத்தான்களுடன் ஒரே தாளில் திருத்தப்படும். விழச்செய்த பழைய தேதி/நேரக் கட்டுப்பாடுகள் நீக்கப்பட்டன."
     }
   ]
 }
