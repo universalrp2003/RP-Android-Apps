@@ -374,8 +374,8 @@
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.19",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "Adds state that survives navigation: the Sky View keeps its time, place, speed, camera and play state until Now is tapped, and BTR events, scan range and candidates are kept per chart and saved per profile. The Sky View drops the cloud layer, shows the Moon's real lit limb with Paksha, Tithi and Illumination, a floating Lagna and Moon readout, a 10-body quick-jump strip and Open Chart for This Time. KP Brain grows to 57 questions in 10 categories with a search bar, and every Palan domain gains a practical takeaway. Still 100% offline.",
-      "whatsNewTa": "நிலை நீடிக்கிறது: வான் காட்சியின் நேரம், இடம், வேகம், கேமரா, இயக்கம் ‘இப்போது’ தட்டும் வரை மாறாது; BTR நிகழ்வுகள், ஸ்கேன் வரம்பு, முடிவுகள் ஒவ்வொரு ஜாதகத்துக்கும் சேமிக்கப்படும். மேகப் படலம் நீக்கப்பட்டது; சந்திரனின் உண்மையான ஒளிப் பகுதி, பட்சம், திதி, ஒளி சதவீதம்; லக்னம்/சந்திர விவரம்; 10 கோள் விரைவுப் பட்டை; இந்த நேர ஜாதகம் காட்டு. KP Brain-இல் 57 கேள்விகள், 10 வகைகள், தேடல் பெட்டி; ஒவ்வொரு பலன் பிரிவிலும் நடைமுறை ஆலோசனை. இன்னும் 100% இணையமின்றி."
+      "whatsNewEn": "Sky View, BTR and KP Brain state now survive tab switches; Sky View resets only on Now. BTR events are saved per profile. The cloud layer is gone; the Moon shows its real lit limb with Paksha, Tithi and Illumination. Floating Lagna and Moon readout, a 10-body quick-jump strip, Open Chart for This Time. KP Brain: 57 questions in 10 categories with search; Palan takeaways. Still 100% offline.",
+      "whatsNewTa": "வான் காட்சி, BTR, KP Brain நிலை தாவல் மாறினாலும் நீடிக்கும்; ‘இப்போது’ மட்டுமே மீட்டமைக்கும். BTR நிகழ்வுகள் ஒவ்வொரு சுயவிவரத்திலும் சேமிக்கப்படும். மேகம் நீக்கம்; சந்திரனின் ஒளிப் பகுதி, பட்சம், திதி. லக்னம்/சந்திர வரி, 10 கோள் விரைவுப் பட்டை, இந்த நேர ஜாதகம். KP Brain 57 கேள்விகள், தேடல்; நடைமுறை ஆலோசனை. இன்னும் 100% இணையமின்றி."
     }
   ]
 }
