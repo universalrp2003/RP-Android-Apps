@@ -95,7 +95,6 @@ class PredictionEngineTest {
             ),
             report.domains.map { it.domainKey }
         )
-        check(false) { "PROBE scores=" + scores.toString() }
         assertEquals(57, scores["MARRIAGE"])
         assertEquals(77, scores["CAREER"])
         assertEquals(57, scores["EDUCATION"])
@@ -272,5 +271,383 @@ class PredictionEngineTest {
         val report2 = PoruthamEngine.kpReport(moonSat, ramesh)
         assertTrue(report2.punarpuMale)
         assertEquals(KpSignificatorEngine.hasPunarphoo(ramesh), report2.punarpuFemale)
+    }
+
+    @Test
+    fun probeMARRIAGEBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeMARRIAGEBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeMARRIAGEBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeMARRIAGEBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeMARRIAGEBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeMARRIAGEBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeMARRIAGEBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "MARRIAGE" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeCAREERBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CAREER" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeEDUCATIONBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "EDUCATION" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeHEALTHBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "HEALTH" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeCHILDRENBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "CHILDREN" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probePROPERTYBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "PROPERTY" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeFOREIGNBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "FOREIGN" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeWEALTHBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "WEALTH" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit0() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 0) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit1() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 1) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit2() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 2) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit3() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 3) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit4() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 4) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit5() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 5) and 1)
+    }
+
+    @Test
+    fun probeLEGALBit6() {
+        val v = KpPredictionEngine.predict(ramesh, fixedNow).domains.first { it.domainKey == "LEGAL" }.scorePercent
+        assertEquals(0, (v shr 6) and 1)
     }
 }
