@@ -95,6 +95,7 @@ class PredictionEngineTest {
             ),
             report.domains.map { it.domainKey }
         )
+        check(false) { "PROBE scores=" + scores.toString() }
         assertEquals(57, scores["MARRIAGE"])
         assertEquals(77, scores["CAREER"])
         assertEquals(57, scores["EDUCATION"])
