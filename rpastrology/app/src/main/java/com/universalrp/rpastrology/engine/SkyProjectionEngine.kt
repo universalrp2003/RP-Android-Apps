@@ -390,6 +390,59 @@ object SkyProjectionEngine {
     }
 
     // ------------------------------------------------------------------
+    // Unobstructed sky window (owner 0.8.17)
+    // ------------------------------------------------------------------
+
+    /**
+     * Vertical band the dome is drawn in: everything between the slim top
+     * header and the bottom dock is "the sky". The dome centre is the middle
+     * of that band — not 48 % of the raw screen height — so a planet at the
+     * zenith (Mars/Moon at high altitude) is never hidden behind the header,
+     * and one at the horizon rim is never hidden behind the dock.
+     */
+    data class SkyViewport(
+        val topPx: Float,
+        val bottomPx: Float,
+        val centerYPx: Float,
+        val heightPx: Float
+    ) {
+        /** True when a screen y is inside the unobstructed band. */
+        fun contains(y: Float, margin: Float = 0f): Boolean =
+            y >= topPx - margin && y <= bottomPx + margin
+    }
+
+    /**
+     * Sky window for a canvas of [heightPx] with a header of [topInsetPx] and a
+     * bottom dock of [bottomInsetPx]. Insets are clamped to the canvas, and an
+     * impossible pair (huge insets, split-screen hairline) collapses to a
+     * single mid-screen line instead of producing a negative window.
+     */
+    fun skyViewport(heightPx: Float, topInsetPx: Float, bottomInsetPx: Float): SkyViewport {
+        val h = if (heightPx.isFinite() && heightPx > 0f) heightPx else 1f
+        val rawTop = if (topInsetPx.isFinite()) topInsetPx else 0f
+        val rawBottom = if (bottomInsetPx.isFinite()) bottomInsetPx else 0f
+        val top = rawTop.coerceIn(0f, h)
+        val bottom = (h - rawBottom).coerceIn(0f, h)
+        if (bottom <= top) {
+            val mid = ((top + bottom) / 2f).coerceIn(0f, h)
+            return SkyViewport(mid, mid, mid, 1f)
+        }
+        return SkyViewport(top, bottom, (top + bottom) / 2f, bottom - top)
+    }
+
+    /**
+     * Dome radius in px for a canvas [widthPx] wide inside [viewport]. 0.46
+     * leaves a margin inside half the band (0.5), so the zenith and the
+     * horizon rim both stay clear of the header and the dock at every zoom
+     * step — the invariant [SkyViewport] tests pin.
+     */
+    fun domeScalePx(widthPx: Float, viewport: SkyViewport, zoom: Float = 1f): Float {
+        val w = if (widthPx.isFinite() && widthPx > 0f) widthPx else 1f
+        val z = if (zoom.isFinite()) zoom.coerceIn(0.6f, 2.6f) else 1f
+        return minOf(w, viewport.heightPx) * 0.46f * z
+    }
+
+    // ------------------------------------------------------------------
     // 360° gimbal-lock-free camera basis (owner 0.8.16)
     // ------------------------------------------------------------------
 
