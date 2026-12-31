@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "apps": [
     {
       "id": "smsguard",
@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.15",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.15/RP-Astrology-v0.8.15.apk",
-      "size": 12238598,
-      "sha256": "1080307dc094a8311980bddd2c9c330ffc3abd3b26780bf1e766b2fe1c2e8a43",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.15",
+      "version": "0.8.16",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.16/RP-Astrology-v0.8.16.apk",
+      "size": 12254982,
+      "sha256": "daa5f1edf42fa5baa1af751b705192917321188e4e37b8b97a23cf28071f13c0",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.16",
       "category": "tamil",
       "offlineOnly": false,
-      "whatsNewEn": "5-Gate convergence badge on every KP Brain answer: KP 4-step, Moon Vimshottari dasha, transit Kakshya, Tajaka/Bhrigu Nandi Nadi/Western cross-check and the birth-time boundary check are scored as N/5 systems agreeing, with plain warnings when a cusp sub-lord sits minutes from its boundary.",
-      "whatsNewTa": "ஒவ்வொரு கே.பி. பிரெயின் பதிலிலும் ஐந்து நிலை ஒருமித்த கணிப்பு: கே.பி. 4-படி, சந்திர விம்சோத்தரி தசை, கோச்சார கட்சியா, தாஜக/பிருகு நந்தி நாடி/மேற்கத்திய சரிபார்ப்பு, பிறப்பு நேர எல்லை ஆகியவை 5-இல் எத்தனை ஒத்துப்போகின்றன என்று காட்டப்படும்; சப்-லார்டு எல்லைக்கு அருகில் இருந்தால் தெளிவான எச்சரிக்கையும் வரும்."
+      "whatsNewEn": "Live 3D Sky rebuilt: the sky no longer flips or clamps at the zenith, because the camera is held by a gyro-free 3D basis, with a dawn-to-night atmosphere and drifting clouds. Birth-time rectification now ranks candidate times by how many entered events each one really satisfies, and every KP Brain answer caps its percentage to the 5-Gate count and explains, in Tamil and English, why the figure was lowered.",
+      "whatsNewTa": "நேரலை 3D வானம் புதுப்பிக்கப்பட்டது: உச்சி நிலையிலும் திரை திடீரெனத் திரும்புவதோ வரம்பிடப்படுவதோ இல்லை; முழு வானமும் நிலையான 3D அடிப்படையால் தாங்கப்படுகிறது, விடியல் முதல் இரவு வரை மாறும் வான வண்ணமும் நகரும் மேகங்களும் உண்டு. பிறப்பு நேரத் திருத்தம், உள்ளிட்ட நிகழ்வுகளில் எத்தனை உண்மையில் நிறைவேறுகின்றன என்பதைக் கொண்டு நேரங்களைத் தரவரிசைப்படுத்துகிறது; ஒவ்வொரு கே.பி. பிரெயின் பதிலும் அதன் சதவீதத்தை ஐந்து நிலை எண்ணிக்கைக்கு வரம்பிட்டு, ஏன் குறைந்தது என்பதைத் தமிழிலும் ஆங்கிலத்திலும் விளக்குகிறது."
     }
   ]
 }

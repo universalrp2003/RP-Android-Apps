@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        # RP Astrology 0.8.15 (30 Dec 2026, 23:49 UTC) is the newest release, so its card leads.
+        # RP Astrology 0.8.16 (31 Dec 2026, 00:52 UTC) is the newest release, so its card leads.
         self.assertEqual(ids[:14], ['app-rpastrology', 'app-rp-vocal-remover-studio', 'app-voice-notes', 'app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio', 'app-tv-guard'])
 
         # Moving the oldest card to the front must be rejected.

@@ -1,3 +1,9 @@
+## RP Astrology 0.8.16
+
+- [RP-Astrology-v0.8.16.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.16/RP-Astrology-v0.8.16.apk): 12,254,982 bytes; SHA-256 `daa5f1edf42fa5baa1af751b705192917321188e4e37b8b97a23cf28071f13c0`; code 43. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.16) · notes: `releases/rp-astrology-v0.8.16.md`
+- Published 2026-12-31T00:52:36Z (release 504726804, asset 975066258) by [run 52873188337](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52873188337) (`rp-astrology-release.yml` dispatched from `main` with `publish=true` on source `dee9e4a`): the workflow ran the unit suite, release lint, the signed release build, `aapt` badging on `versionCode='43' versionName='0.8.16'`, the signer check and `tools/verify_release_signing_policy.py --fresh-install`, then published the APK it built. The public asset's size and SHA-256 were re-read from the release API after publication and match the values above. The pre-merge candidate ([run 52872088566](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52872088566)) also passed the unit suite (240 tests), the NDK Swiss Ephemeris build, the permission gate and the Android 15 emulator engine test.
+- **No physical-phone test of these bytes is recorded.** The rebuilt Live 3D Sky and the new confidence line under the KP Brain percentage were not looked at on a phone.
+
 ## RP Astrology 0.8.15
 
 - [RP-Astrology-v0.8.15.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.15/RP-Astrology-v0.8.15.apk): 12,238,598 bytes; SHA-256 `1080307dc094a8311980bddd2c9c330ffc3abd3b26780bf1e766b2fe1c2e8a43`; code 42. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.15) · notes: `releases/rp-astrology-v0.8.15.md`
