@@ -1,3 +1,8 @@
+## RP Astrology 0.8.19
+
+- [RP-Astrology-v0.8.19.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.19/RP-Astrology-v0.8.19.apk): 12,287,674 bytes; SHA-256 `4b5dd11257694f716867be034485e9a6f449e7d72a0862a06195bb512f3bf788`; code 46. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.19) · notes: `releases/rp-astrology-v0.8.19.md`
+- Published 2026-12-31T07:23:34Z (release 505043288, asset 976616356) by [run 52922414191](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52922414191) (`rp-astrology-release.yml` dispatched from `main` with `publish=true` on source `ff0a686`). The public asset's size and SHA-256 were read from the release API after publication and match the values above.
+
 ## RP Astrology 0.8.18
 
 - [RP-Astrology-v0.8.18.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.18/RP-Astrology-v0.8.18.apk): 12,271,290 bytes; SHA-256 `5a1d736796499e058fe57d96e7214157b1454d1bb7600e92762ecc3b2747b842`; code 45. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.18) · notes: `releases/rp-astrology-v0.8.18.md`
