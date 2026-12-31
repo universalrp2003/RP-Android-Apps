@@ -8,9 +8,15 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** 0.8.18 / code 45, published 31 December 2026 as a signed
-  release (`RP-Astrology-v0.8.18.apk`, 12,271,290 bytes, SHA-256
-  `5a1d7367…47b842`). Phases 1–12 are
+- **Status:** 0.8.19 / code 46, published 31 December 2026 as a signed
+  release (`RP-Astrology-v0.8.19.apk`, 12,287,674 bytes, SHA-256
+  `4b5dd112…f3bf788`). Phase 13 (0.8.19) is in: Sky View, BTR and KP
+  Brain state survive tab switches, BTR events are saved per profile,
+  the cloud layer is removed, the Moon disc draws its real lit limb with
+  Paksha, Tithi and Illumination, a floating Lagna and Moon readout and a
+  10-body quick-jump strip, Open Chart for This Time, 57 KP Brain
+  questions in 10 categories with a search bar, and a practical takeaway
+  in every Palan domain. Previous release: 0.8.18 / code 45. Phases 1–12 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, the bilingual prediction engine, the offline KP Brain, the
@@ -500,6 +506,18 @@ leap years, rejected input), `SkyViewportTest` (band centre, clamping, and
 every altitude/azimuth inside the unobstructed band on five screen sizes) and
 `tools/tests/test_rp_astrology_sky_ui.py` (no platform date/time dialog, one
 sheet, the deleted duplicates stay deleted, no coordinates in the header).
+
+## Phase 13 (0.8.19): state that survives navigation, Moon disc, quick-jump, 57 questions
+
+- Sky View manual state (time, place, speed, camera mode, play) is hoisted into `MainActivity` and resets only on Now / இப்போது.
+- BTR rows, scan range and latest candidates are held per chart and saved per profile in `ProfileStore` (`btr` array, written only when non-empty).
+- Live 3D Sky: procedural cloud layer and its toggle removed; Moon disc lit limb from `moonPhaseDeg`, oriented to the Sun's projected direction, with faint earthshine.
+- Floating readout (Lagna and Moon lines) above the dock; ten-button quick-jump strip (லக், சூ, சந், செ, பு, கு, சு, சனி, ரா, கே) with a pulsing gold ring and a detail card.
+- `Open Chart for This Time` button in the date/time/place sheet opens the full KP Horoscope and KP Brain for that moment.
+- KP Brain: 57 questions in 10 bilingual categories with `searchQuestions` (English and Tamil, case-insensitive) and a search bar.
+- Palan: each domain adds a practical takeaway and names the active Mahadasha and Antardasha lords; shown on screen and in the PDF.
+- Tests: `KpBrainCatalogTest`, `ProfileBtrRoundTripTest`, `SkyFocusAndMoonTest`.
+- Known limit: per-domain 5-Gate lines are not inside `KpPredictionEngine.predict`, because it has no transit or active-dasha inputs.
 
 ## Phase 12 (0.8.18): readable dark surfaces, one row per place, Tamil polish
 

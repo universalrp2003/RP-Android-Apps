@@ -2,6 +2,12 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — RP Astrology 0.8.19 / code 46 (31 December 2026)
+
+- [RP Astrology 0.8.19](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.19): [RP-Astrology-v0.8.19.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.19/RP-Astrology-v0.8.19.apk): 12,287,674 bytes; SHA-256 `4b5dd11257694f716867be034485e9a6f449e7d72a0862a06195bb512f3bf788`; code 46. Notes: `releases/rp-astrology-v0.8.19.md`.
+- Sky View, BTR and KP Brain state survive tab switches (Sky View resets only on Now / இப்போது); BTR events are saved per profile; the cloud layer is removed; the Moon disc shows its real lit limb with Paksha, Tithi and Illumination; a floating readout, a 10-body quick-jump strip and Open Chart for This Time were added.
+- KP Brain: 57 questions in 10 bilingual categories with a search bar; Palan adds a practical takeaway and active-dasha lords. Tests added for the catalogue, BTR round-trip and Moon/focus geometry. Still 100% offline.
+
 ## Published — RP Astrology 0.8.18 / code 45 (31 December 2026)
 
 - [RP Astrology 0.8.18](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.18): [RP-Astrology-v0.8.18.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.18/RP-Astrology-v0.8.18.apk), 12,271,290 bytes; SHA-256 `5a1d736796499e058fe57d96e7214157b1454d1bb7600e92762ecc3b2747b842`. Published 2026-12-31T05:34:48Z (release 504956257, asset 976182574) by [run 52908601629](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/52908601629) from source `6c1817f` on `main`.

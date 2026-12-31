@@ -189,14 +189,14 @@ object SisterApps {
             name = "RP Astrology",
             tamilName = "ஆர்.பி. ஜோதிடம்",
             tagPrefix = "rp-astrology",
-            // 0.8.18 was published as a signed CI release on 31 December 2026
-            // (RP-Astrology-v0.8.18.apk): a readability pass over every dark
-            // surface (the Date/Time/Place sheet no longer inherits the light
-            // theme's navy text), one row per place in the picker with search
-            // results under the search box, and Tamil polish (short BTR tab
-            // header, "கேது மற்றும்" spacing).
-            version = "0.8.18",
-            publishedVersion = "0.8.18",
+            // 0.8.19 was published as a signed CI release on 31 December 2026
+            // (RP-Astrology-v0.8.19.apk): Sky View, BTR and KP Brain state kept
+            // across tab switches, BTR events saved per profile, a Moon disc
+            // with its real lit limb, a floating Lagna/Moon readout, a 10-body
+            // quick-jump strip, Open Chart for This Time, 57 KP Brain questions
+            // and a practical takeaway in every Palan domain.
+            version = "0.8.19",
+            publishedVersion = "0.8.19",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
         ),

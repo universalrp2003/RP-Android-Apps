@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.18",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.18/RP-Astrology-v0.8.18.apk",
-      "size": 12271290,
-      "sha256": "5a1d736796499e058fe57d96e7214157b1454d1bb7600e92762ecc3b2747b842",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.18",
+      "version": "0.8.19",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.19/RP-Astrology-v0.8.19.apk",
+      "size": 12287674,
+      "sha256": "4b5dd11257694f716867be034485e9a6f449e7d72a0862a06195bb512f3bf788",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.19",
       "category": "tamil",
       "offlineOnly": false,
-      "whatsNewEn": "Readable everywhere: the dark Date · Time · Place sheet no longer inherits the light theme's navy text, and warnings on dark cards use light coral and warm amber (at least 4.5:1). The place picker shows one row per place, the search results sit directly under the search box, and typing finds the whole 18,000-city list in English or Tamil. Short BTR tab header and fixed Tamil spacing.",
-      "whatsNewTa": "எல்லா இடத்திலும் தெளிவாகப் படிக்கலாம்: இருண்ட நாள் · நேரம் · இடம் தாளில் வெளிர் தீம் நீல எழுத்து இனி வராது; இருண்ட அட்டைகளில் எச்சரிக்கை எழுத்துகள் வெளிர் கோரல்/அம்பர் நிறத்தில் (4.5:1க்கு மேல்). இடத் தேர்வியில் ஒரு இடம் ஒரே வரியில், தேடல் முடிவுகள் தேடல் பெட்டிக்கு நேரடியாகக் கீழே, 18,000 நகரங்களும் ஆங்கிலம்/தமிழில் தேடலாம். BTR தாவல் தலைப்பு சுருக்கம், தமிழ் இடைவெளி திருத்தம்."
+      "whatsNewEn": "Sky View, BTR and KP Brain state now survive tab switches; Sky View resets only on Now. BTR events are saved per profile. The cloud layer is gone; the Moon shows its real lit limb with Paksha, Tithi and Illumination. Floating Lagna and Moon readout, a 10-body quick-jump strip, Open Chart for This Time. KP Brain: 57 questions in 10 categories with search; Palan takeaways. Still 100% offline.",
+      "whatsNewTa": "வான் காட்சி, BTR, KP Brain நிலை தாவல் மாறினாலும் நீடிக்கும்; ‘இப்போது’ மட்டுமே மீட்டமைக்கும். BTR நிகழ்வுகள் ஒவ்வொரு சுயவிவரத்திலும் சேமிக்கப்படும். மேகம் நீக்கம்; சந்திரனின் ஒளிப் பகுதி, பட்சம், திதி. லக்னம்/சந்திர வரி, 10 கோள் விரைவுப் பட்டை, இந்த நேர ஜாதகம். KP Brain 57 கேள்விகள், தேடல்; நடைமுறை ஆலோசனை. இன்னும் 100% இணையமின்றி."
     }
   ]
 }
