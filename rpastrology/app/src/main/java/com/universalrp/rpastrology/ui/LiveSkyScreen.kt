@@ -37,6 +37,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -60,6 +63,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +79,8 @@ import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.engine.SkyLiveProvider
 import com.universalrp.rpastrology.engine.SkyProjectionEngine
+import com.universalrp.rpastrology.engine.SkySoundEngine
+import com.universalrp.rpastrology.engine.SwissEphBridge
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
@@ -194,6 +202,8 @@ internal class SkyViewState(initialPlace: Place) {
     val playing = mutableStateOf(false)
     val speedHoursPerSec = mutableStateOf(1.0)
     val cameraMode = mutableStateOf(SkyCameraMode.HORIZON)
+    /** Procedural soundscape (owner 0.8.20). Default OFF; never background audio. */
+    val soundOn = mutableStateOf(false)
 }
 
 /** The place the sky opens on: last picked, else frequent, else Trichy. */
@@ -622,6 +632,32 @@ internal fun LiveSkyScreen(
     val shownDate = shownZoned.toLocalDate()
     val shownTime = shownZoned.toLocalTime()
 
+    // Procedural soundscape (owner 0.8.20). OFF by default; it follows the
+    // sky's day/twilight/night band, plays a chime on quick-jump, and stops
+    // on ON_PAUSE / ON_STOP so it never plays in the background.
+    val soundEngine = remember { SkySoundEngine() }
+    val soundOn by state.soundOn
+    val skyBand by rememberUpdatedState(snap?.state ?: SkyProjectionEngine.SkyState.DAY)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    SideEffect { soundEngine.setMode(skyBand) }
+    DisposableEffect(soundOn) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> soundEngine.stop()
+                Lifecycle.Event.ON_RESUME -> if (state.soundOn.value) soundEngine.start(skyBand)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (soundOn && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            soundEngine.start(skyBand)
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            soundEngine.stop()
+        }
+    }
+
     BackHandler(enabled = selected != null || selectedLagna) {
         selected = null
         selectedLagna = false
@@ -751,6 +787,9 @@ internal fun LiveSkyScreen(
                         autoOrbit = false
                     }
                 }
+                SkyIconToggle(if (soundOn) "🔊" else "🔇", soundOn) {
+                    state.soundOn.value = !soundOn
+                }
                 SkyIconToggle(if (dark) "☀" else "☾", false) { onToggleDark() }
                 // Single compact language toggle: EN in Tamil mode, த in
                 // English (same as the main top bar, owner 0.8.5).
@@ -802,6 +841,7 @@ internal fun LiveSkyScreen(
             } else if (selGraha != null && selPlanet != null) {
                 PlanetInspector(
                     tamil = tamil, planet = selPlanet,
+                    allPlanets = snap?.planets ?: emptyList(),
                     phaseDeg = snap?.moonPhaseDeg ?: 0.0,
                     onClose = { selected = null }
                 )
@@ -813,7 +853,7 @@ internal fun LiveSkyScreen(
                     Column(
                         Modifier.clip(RoundedCornerShape(16.dp))
                             .background(CARD_BG.copy(alpha = 0.62f))
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .padding(horizontal = if (tamil) 8.dp else 12.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -823,7 +863,8 @@ internal fun LiveSkyScreen(
                         )
                         if (moonStrip.isNotBlank()) {
                             Text(
-                                moonStrip, color = Color(0xFFD9E4FF), fontSize = 11.sp,
+                                moonStrip, color = Color(0xFFD9E4FF),
+                                fontSize = if (tamil) 10.5.sp else 11.sp,
                                 fontWeight = FontWeight.Medium, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -837,7 +878,10 @@ internal fun LiveSkyScreen(
                 tamil = tamil,
                 activeGraha = selected,
                 lagnaActive = selectedLagna,
-                onJump = { jumpTo(it) }
+                onJump = {
+                    jumpTo(it)
+                    if (soundOn) soundEngine.playGrahaChime(it)
+                }
             )
             // ONE mini-bar, three short pills, never truncated.
             SkyMiniBar(
@@ -1027,6 +1071,9 @@ private fun SkyDateTimePlaceSheet(
                     color = SSKY, fontSize = 16.sp, fontWeight = FontWeight.Bold
                 )
             }
+            // Panchangam Pulse (owner 0.8.20): sunrise/sunset, the hora lord
+            // at the entered time, and a Rahu Kalam / Yamagandam badge.
+            PanchangamPulseCard(tamil = tamil, date = parsedDate, time = parsedTime, place = chosenPlace)
             // Quick chips: Now / Birth Chart, then ±1h ±1d, then play speed.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SkyChip(
@@ -1364,6 +1411,7 @@ private fun DockButton(
 private fun PlanetInspector(
     tamil: Boolean,
     planet: SkyProjectionEngine.SkyPlanet,
+    allPlanets: List<SkyProjectionEngine.SkyPlanet>,
     phaseDeg: Double,
     onClose: () -> Unit
 ) {
@@ -1434,6 +1482,27 @@ private fun PlanetInspector(
             if (tamil) "திசை" else "Direction",
             compassPoint(planet.azimuthDeg, tamil)
         )
+        // Conjunctions within 5° and eclipse-node proximity within 12° (owner 0.8.20).
+        val conjuncts = SkyProjectionEngine.conjunctions(allPlanets)
+            .filter { it.first == graha || it.second == graha }
+        if (conjuncts.isNotEmpty()) {
+            InfoRow(
+                if (tamil) "இணைவு" else "Conjunct",
+                conjuncts.joinToString(", ") { (a, b, sep) ->
+                    val other = if (a == graha) b else a
+                    String.format(Locale.US, "%s (%.1f°)", other.name(tamil), sep)
+                }
+            )
+        }
+        SkyProjectionEngine.eclipseHit(allPlanets)
+            ?.takeIf { it.first == graha || it.second == graha }
+            ?.let { (light, node, sep) ->
+                val other = if (light == graha) node else light
+                InfoRow(
+                    if (tamil) "கிரகணம்" else "Eclipse node",
+                    String.format(Locale.US, "%s (%.1f°)", other.name(tamil), sep)
+                )
+            }
         if (graha == Graha.MOON) {
             // Tithi index from the elongation: 12° per tithi, 0 = new Moon.
             val tithiIdx = kotlin.math.floor(phaseDeg / 12.0).toInt().coerceIn(0, 29)
@@ -1447,7 +1516,8 @@ private fun PlanetInspector(
             InfoRow(
                 if (tamil) "சந்திர கலை" else "Moon Phase",
                 String.format(Locale.US, "%.0f°", phaseDeg) + " • " +
-                    String.format(Locale.US, "Illumination %.0f%%", SkyProjectionEngine.moonIllumination(phaseDeg) * 100.0)
+                    (if (tamil) "ஒளி " else "Illumination ") +
+                        String.format(Locale.US, "%.0f%%", SkyProjectionEngine.moonIllumination(phaseDeg) * 100.0)
             )
         }
     }
@@ -1929,6 +1999,28 @@ private fun SkyCanvas(
         screenPos.clear()
         items.forEach { screenPos[it.planet.graha] = it.pos }
 
+        // Conjunction arcs (owner 0.8.20): a faint gold glow bowing between
+        // two grahas within 5°, drawn only when both are above the horizon.
+        for ((ga, gb, _) in SkyProjectionEngine.conjunctions(snapshot.planets)) {
+            val ia = items.firstOrNull { it.planet.graha == ga } ?: continue
+            val ib = items.firstOrNull { it.planet.graha == gb } ?: continue
+            if (!ia.planet.aboveHorizon || !ib.planet.aboveHorizon) continue
+            val pa = ia.pos
+            val pb = ib.pos
+            val dx = pb.x - pa.x
+            val dy = pb.y - pa.y
+            val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val bow = len * 0.18f
+            val ctrlX = (pa.x + pb.x) / 2f - dy / len * bow
+            val ctrlY = (pa.y + pb.y) / 2f + dx / len * bow
+            val arc = Path().apply {
+                moveTo(pa.x, pa.y)
+                quadraticBezierTo(ctrlX, ctrlY, pb.x, pb.y)
+            }
+            drawPath(arc, GOLD.copy(alpha = 0.16f), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(arc, GOLD.copy(alpha = 0.6f), style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round))
+        }
+
         // Dashed drop-lines for below-horizon grahas.
         val dash = PathEffect.dashPathEffect(floatArrayOf(7f, 6f))
         for (it in items) {
@@ -2168,7 +2260,7 @@ private fun moonReadoutLine(snap: SkyProjectionEngine.SkySnapshot, tamil: Boolea
     val lon = moon.siderealLonDeg
     val tithi = PanchangamEngine.tithi(sun.siderealLonDeg, lon)
     val illum = Math.round(SkyProjectionEngine.moonIllumination(snap.moonPhaseDeg) * 100.0)
-    return "☾ " + (if (tamil) "சந்திரன்: " else "Moon: ") +
+    return "☾ " + (if (tamil) "சந்: " else "Moon: ") +
         Names.sign(Nakshatra.signIndexOf(lon), tamil) + " " +
         AstroMath.formatShortInSign(lon) + " · " +
         Names.star(Nakshatra.starIndexOf(lon), tamil) + "-" + Nakshatra.padaOf(lon) + " · " +
@@ -2232,6 +2324,102 @@ private fun QuickJumpStrip(
             }
         }
     }
+}
+
+/** Sunrise/sunset for one civil day at one place, fetched once per date. */
+private data class PulseDay(val sunrise: Instant, val sunset: Instant, val nextSunrise: Instant)
+
+/**
+ * Panchangam Pulse card (owner 0.8.20). Offline: reuses the same Swiss
+ * Ephemeris sunrise/sunset, hora and Kalam functions as the Panchangam
+ * screen, so the numbers match everywhere in the app.
+ */
+@Composable
+private fun PanchangamPulseCard(tamil: Boolean, date: LocalDate?, time: LocalTime?, place: Place) {
+    val context = LocalContext.current
+    val zone = remember(place.zoneId) {
+        runCatching { ZoneId.of(place.zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
+    }
+    var day by remember { mutableStateOf<PulseDay?>(null) }
+    var dayLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(date, place.lat, place.lon, zone) {
+        dayLoaded = false
+        day = if (date == null) null else withContext(Dispatchers.IO) {
+            runCatching {
+                SwissEphBridge.ensureEphemerisFiles(context)
+                val t = PanchangamEngine.sunTimesForDay(date, zone, place.lat, place.lon)
+                val sr = t.sunrise
+                val ss = t.sunset
+                if (sr == null || ss == null) null
+                else PulseDay(sr, ss, t.nextSunrise ?: sr.plusSeconds(86_400))
+            }.getOrNull()
+        }
+        dayLoaded = true
+    }
+    val pulseDay = day
+    val at: Instant? = if (date != null && time != null) {
+        date.atTime(time).atZone(zone).toInstant()
+    } else null
+    val weekday = date?.dayOfWeek
+    val hora: Graha? = if (pulseDay != null && at != null && weekday != null) {
+        PanchangamEngine.horaLordAt(pulseDay.sunrise, pulseDay.sunset, pulseDay.nextSunrise, at, weekday)
+    } else null
+    val rahu = if (pulseDay != null && weekday != null) {
+        PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.RAHU_KALAM, weekday, pulseDay.sunrise, pulseDay.sunset)
+    } else null
+    val yama = if (pulseDay != null && weekday != null) {
+        PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.YAMAGANDAM, weekday, pulseDay.sunrise, pulseDay.sunset)
+    } else null
+    fun clock(i: Instant): String {
+        val lt = i.atZone(zone).toLocalTime()
+        return String.format(Locale.US, "%02d:%02d", lt.hour, lt.minute)
+    }
+    val inRahu = rahu != null && at != null && !at.isBefore(rahu.first) && at.isBefore(rahu.second)
+    val inYama = yama != null && at != null && !at.isBefore(yama.first) && at.isBefore(yama.second)
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF0F1B36)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            if (tamil) "பஞ்சாங்க துடிப்பு" else "Panchangam Pulse",
+            color = GOLD, fontSize = 13.sp, fontWeight = FontWeight.Bold
+        )
+        if (pulseDay != null) {
+            InfoRow(
+                if (tamil) "சூரிய உதயம் / அஸ்தமனம்" else "Sunrise / Sunset",
+                clock(pulseDay.sunrise) + " / " + clock(pulseDay.sunset)
+            )
+        } else {
+            InfoRow(
+                if (tamil) "சூரிய உதயம் / அஸ்தமனம்" else "Sunrise / Sunset",
+                if (dayLoaded) "—" else "…"
+            )
+        }
+        if (hora != null) {
+            InfoRow(
+                if (tamil) "தற்போதைய ஹோரை" else "Current hora",
+                hora.name(tamil)
+            )
+        }
+        if (inRahu) {
+            PulseBadge(if (tamil) "⚠ ராகு காலம்" else "⚠ Rahu Kalam", WARN_CORAL)
+        } else if (inYama) {
+            PulseBadge(if (tamil) "⚠ எமகண்டம்" else "⚠ Yamagandam", WARN_AMBER)
+        }
+    }
+}
+
+@Composable
+private fun PulseBadge(text: String, color: Color) {
+    Text(
+        text,
+        modifier = Modifier.clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.18f))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+        color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold
+    )
 }
 
 /** Lagna detail card: rasi + DMS, nakshatra, KP chain, sky position, direction. */
