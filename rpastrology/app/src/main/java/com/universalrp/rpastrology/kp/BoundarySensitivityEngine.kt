@@ -90,23 +90,23 @@ object BoundarySensitivityEngine {
 
         /** Anything at all was flagged (used by the UI badge). */
         val hasWarnings: Boolean get() = warningsEn.isNotEmpty()
-
-        /** "0.043° (2.6′)" for bilingual display. */
-        fun formatMargin(point: PointBoundary, thresholdDeg: Double): String =
-            displayMarginText(point.marginDeg, thresholdDeg)
-
-        /** Owner 0.8.21: a shown margin is clamped to [0, threshold]. */
-        fun clampMargin(marginDeg: Double, thresholdDeg: Double): Double =
-            marginDeg.coerceIn(0.0, thresholdDeg)
-
-        private fun displayMarginText(marginDeg: Double, thresholdDeg: Double): String {
-            val m = clampMargin(marginDeg, thresholdDeg)
-            return "%.3f° (%.1f′)".format(Locale.ENGLISH, m, m * 60.0)
-        }
     }
 
     /** Arc-minutes inside [marginDeg]. */
     fun arcMinutes(marginDeg: Double): Double = marginDeg * 60.0
+
+    /** "0.043° (2.6′)" for bilingual display. */
+    fun formatMargin(point: PointBoundary, thresholdDeg: Double): String =
+        displayMarginText(point.marginDeg, thresholdDeg)
+
+    /** Owner 0.8.21: a shown margin is clamped to [0, threshold]. */
+    fun clampMargin(marginDeg: Double, thresholdDeg: Double): Double =
+        marginDeg.coerceIn(0.0, thresholdDeg)
+
+    private fun displayMarginText(marginDeg: Double, thresholdDeg: Double): String {
+        val m = clampMargin(marginDeg, thresholdDeg)
+        return "%.3f° (%.1f′)".format(Locale.ENGLISH, m, m * 60.0)
+    }
 
     /**
      * Estimated seconds of birth-time error that would move the point
