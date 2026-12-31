@@ -88,12 +88,19 @@ class BtrRankingTest {
 
     @Test
     fun passedCountIsTheNumberOfSatisfiedEvents() {
-        val fiveOfSix = candidate(0, passes = 5, total = 6, failScore = 9.0)
+        // The failed event keeps 0 here, so the raw sum is exactly the five
+        // passing events at the strict 6.5 pass mark. (A failed event can
+        // carry partial points — that is the other test's point.)
+        val fiveOfSix = candidate(0, passes = 5, total = 6, failScore = 0.0)
         assertEquals(5, fiveOfSix.passedCount)
         assertEquals(6, fiveOfSix.eventCount)
         assertEquals(5.0 / 6.0, fiveOfSix.passRatio, 1e-12)
-        // Exactly the five passing events scored 6.5 each.
         assertEquals(5 * 6.5, fiveOfSix.totalScore, 1e-9)
+        // Same passes, but a partially-scored failure: the raw sum moves
+        // while passedCount does not — which is exactly why it is the key.
+        val partiallyScored = candidate(0, passes = 5, total = 6, failScore = 9.0)
+        assertEquals(5, partiallyScored.passedCount)
+        assertEquals(5 * 6.5 + 9.0, partiallyScored.totalScore, 1e-9)
     }
 
     @Test
