@@ -108,9 +108,10 @@ class SheetContrastTest(unittest.TestCase):
         # TextButton defaults to colorScheme.primary: #9A6200 in the light
         # theme, i.e. 2.9:1 on the sheet.
         sky = code(LIVE_SKY)
-        self.assertEqual(3, len(re.findall(r"TextButton\(", sky)), "use-coordinates, cancel, apply")
+        # 0.8.19 adds "Open Chart for This Time" to the sheet: 4 buttons.
+        self.assertEqual(4, len(re.findall(r"TextButton\(", sky)), "use-coordinates, cancel, apply, open-chart")
         self.assertEqual(
-            3,
+            4,
             sky.count("colors = skyTextButtonColors()"),
             "every sheet button must carry the sheet colours",
         )

@@ -20,8 +20,36 @@ data class ChartProfile(
     val lat: Double,
     val lon: Double,
     val placeLabel: String,
-    val zoneId: String
+    val zoneId: String,
+    /** Life events entered in the BTR screen for this chart (owner 0.8.19). */
+    val btrEvents: List<BtrSavedEvent> = emptyList()
+) {
+    /** Same-chart key used to find this profile from an open chart. */
+    val chartKey: String get() = ChartKey.of(name, dateIso, lat, lon)
+}
+
+/**
+ * One BTR life-event row as the user entered it (owner 0.8.19). [dateText]
+ * is the dd/MM/yyyy text the row shows, so a restored row looks exactly as
+ * it did; [negative] is the "did NOT happen" flag.
+ */
+data class BtrSavedEvent(
+    val kindKey: String,
+    val dateText: String,
+    val negative: Boolean = false
 )
+
+/**
+ * Stable identity of a chart for the BTR session and its saved events
+ * (owner 0.8.19). Time is deliberately left out: a rectified birth time
+ * is the same person, so the events survive a corrected time.
+ */
+object ChartKey {
+    fun of(name: String, dateIso: String, lat: Double, lon: Double): String =
+        name.trim().lowercase(java.util.Locale.ROOT) + "|" + dateIso + "|" +
+            String.format(java.util.Locale.US, "%.3f", lat) + "|" +
+            String.format(java.util.Locale.US, "%.3f", lon)
+}
 
 /**
  * JSON encode/decode for chart profiles. Hand-rolled (no JSON library
@@ -43,6 +71,17 @@ object ProfileJson {
                 append(",\"lon\":").append(CoordinateParser.format(p.lon))
                 append(",\"place\":").append(quote(p.placeLabel))
                 append(",\"zone\":").append(quote(p.zoneId))
+                if (p.btrEvents.isNotEmpty()) {
+                    append(",\"btr\":[")
+                    p.btrEvents.forEachIndexed { i, e ->
+                        if (i > 0) append(',')
+                        append("{\"kind\":").append(quote(e.kindKey))
+                        append(",\"date\":").append(quote(e.dateText))
+                        append(",\"neg\":").append(if (e.negative) "true" else "false")
+                        append('}')
+                    }
+                    append(']')
+                }
                 append('}')
             }
         }
@@ -75,11 +114,23 @@ object ProfileJson {
                     lat = lat,
                     lon = lon,
                     placeLabel = obj["place"] as? String ?: "",
-                    zoneId = obj["zone"] as? String ?: "Asia/Kolkata"
+                    zoneId = obj["zone"] as? String ?: "Asia/Kolkata",
+                    btrEvents = decodeBtr(obj["btr"])
                 )
             )
         }
         return out
+    }
+
+    /** Tolerant BTR list decode: a malformed row is skipped, never fatal. */
+    private fun decodeBtr(raw: Any?): List<BtrSavedEvent> {
+        val rows = raw as? List<*> ?: return emptyList()
+        return rows.mapNotNull { row ->
+            val obj = row as? Map<*, *> ?: return@mapNotNull null
+            val kind = obj["kind"] as? String ?: return@mapNotNull null
+            val date = obj["date"] as? String ?: return@mapNotNull null
+            BtrSavedEvent(kind, date, obj["neg"] as? Boolean ?: false)
+        }
     }
 
     /**

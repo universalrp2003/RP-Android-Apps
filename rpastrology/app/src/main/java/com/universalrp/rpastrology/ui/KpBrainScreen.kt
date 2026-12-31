@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -290,6 +291,8 @@ fun KpBrainScreen(
     val today = remember(zone) { LocalDate.now(zone) }
 
     var category by remember { mutableStateOf(-1) }
+    // Quick keyword search over the 57 questions, English and Tamil (owner 0.8.19).
+    var query by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf<BrainAnswer?>(null) }
     var computing by remember { mutableStateOf(false) }
     var proofExpanded by remember { mutableStateOf(false) }
@@ -366,7 +369,22 @@ fun KpBrainScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // Category chips: All + 7 = 8
+        // Quick search bar (owner 0.8.19): filters the question list below.
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = {
+                Text(
+                    if (tamil) "கேள்வி தேடுக (English / தமிழ்)"
+                    else "Search questions (English / தமிழ்)",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        )
+
+        // Category chips: All + 10 = 11
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -700,7 +718,14 @@ fun KpBrainScreen(
         }
 
         // ---------- Structured questions (below the answer) ----------
-        val visible = KpBrainEngine.QUESTIONS.filter { category == -1 || it.category == category }
+        val visible = KpBrainEngine.searchQuestions(query, category)
+        if (visible.isEmpty()) {
+            Text(
+                if (tamil) "பொருந்தும் கேள்வி இல்லை." else "No matching question.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         visible.forEach { question ->
             OutlinedButton(
                 onClick = { ask(question) },

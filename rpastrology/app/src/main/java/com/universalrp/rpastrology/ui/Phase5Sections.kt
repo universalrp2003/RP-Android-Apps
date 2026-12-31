@@ -312,6 +312,13 @@ private fun DomainCard(domain: DomainPrediction, tamil: Boolean) {
                 if (tamil) domain.timingTa else domain.timingEn,
                 style = MaterialTheme.typography.bodySmall
             )
+            // Practical takeaway (owner 0.8.19), bilingual, high-contrast onSurface.
+            Text(
+                if (tamil) domain.takeawayTa else domain.takeawayEn,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             SectionLabel(
                 stringResource(R.string.pred_proof),
                 MaterialTheme.colorScheme.onSurfaceVariant

@@ -339,11 +339,11 @@ object KpBrainNarrator {
                 "திறன், நிலைத்தன்மை மற்றும் சரியான நேரம் மூன்றும் சேர்ந்து தொழில் வளர்ச்சியை உருவாக்கும்.")
             2 -> ("Save first, spend later — a simple budget habit beats speculation." to
                 "முதலில் சேமியுங்கள், பின் செலவிடுங்கள் — எளிய வரவு-செலவுத் திட்டம் ஊகத்தை விடச் சிறந்தது.")
-            3 -> ("Prepare documents and skills early; foreign opportunities favour the ready." to
+            4 -> ("Prepare documents and skills early; foreign opportunities favour the ready." to
                 "ஆவணங்களையும் திறன்களையும் முன்கூட்டியே தயார் செய்யுங்கள்; வெளிநாட்டு வாய்ப்புகள் தயாரானவர்களுக்கே சாதகம்.")
-            4 -> ("Steady daily effort and good guidance bring results in learning and family life." to
+            3 -> ("Steady daily effort and good guidance bring results in learning and family life." to
                 "தினசரி நிலையான முயற்சியும் நல்ல வழிகாட்டுதலும் கல்வியிலும் குடும்பத்திலும் பலன் தரும்.")
-            5 -> ("Act early, keep records, and take professional advice for health and legal matters." to
+            5, 6 -> ("Act early, keep records, and take professional advice for health and legal matters." to
                 "முன்கூட்டியே நடவடிக்கை எடுங்கள், பதிவுகளை வையுங்கள், உடல்நலம் மற்றும் சட்ட விஷயங்களில் நிபுணர் ஆலோசனை பெறுங்கள்.")
             else -> ("Align your plans with the running period instead of fighting it." to
                 "ஓடும் காலத்திற்கு ஏற்ப உங்கள் திட்டங்களை அமைத்துக் கொள்ளுங்கள்.")

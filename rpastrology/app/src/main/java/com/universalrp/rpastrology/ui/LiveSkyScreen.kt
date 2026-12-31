@@ -99,6 +99,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.universalrp.rpastrology.kp.PanchangamEngine
+import kotlinx.coroutines.launch
 
 /**
  * Live 3D sky opening screen (0.5.0): the observer stands at the centre
@@ -160,7 +170,7 @@ private val SIGN_SHORT_TA = listOf(
  * used to eat a third of the sky. Labels are short enough to never ellipsize
  * in either language.
  */
-private enum class SkyCameraMode(val labelEn: String, val labelTa: String) {
+internal enum class SkyCameraMode(val labelEn: String, val labelTa: String) {
     DOME("Dome", "குவிமாடம்"),
     HORIZON("Horizon", "அடிவானம்"),
     TOP("Top", "மேல்"),
@@ -172,6 +182,33 @@ private enum class SkyCameraMode(val labelEn: String, val labelTa: String) {
 }
 
 /** Perspective projector: dome unit vector → screen (x, y, depth toward viewer). */
+/**
+ * Sky View manual state (owner 0.8.19), owned by `MainActivity` so that
+ * opening Horoscope, Panchangam, Porutham and back never resets the user's
+ * date, time, place, speed or camera. Only the explicit **Now** action
+ * returns to the live clock.
+ */
+internal class SkyViewState(initialPlace: Place) {
+    val place = mutableStateOf(initialPlace)
+    val virtualEpochSec = mutableStateOf<Double?>(null)
+    val playing = mutableStateOf(false)
+    val speedHoursPerSec = mutableStateOf(1.0)
+    val cameraMode = mutableStateOf(SkyCameraMode.HORIZON)
+}
+
+/** The place the sky opens on: last picked, else frequent, else Trichy. */
+internal fun initialSkyPlace(context: Context): Place {
+    var initialPlace = loadLastSkyPlace(context)
+    if (initialPlace == null &&
+        context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+            .contains("frequent_places")) {
+        initialPlace = AppPrefs.frequentPlaces(context).firstOrNull()
+    }
+    return initialPlace
+        ?: PlaceAtlas.byNameEn("Tiruchirappalli")
+        ?: Place("Tiruchirappalli", "திருச்சிராப்பள்ளி", 10.7905, 78.7047, "Asia/Kolkata")
+}
+
 /** Last place chosen in the sky picker, persisted so the sky always
  *  opens where the user last looked (owner 0.7.1: frequent/last-used
  *  place as the default instead of always Trichy). */
@@ -240,7 +277,8 @@ private fun dirEq(raDeg: Double, decDeg: Double): Triple<Double, Double, Double>
 }
 
 @Composable
-fun LiveSkyScreen(
+internal fun LiveSkyScreen(
+    state: SkyViewState,
     tamil: Boolean,
     dark: Boolean,
     onToggleDark: () -> Unit,
@@ -248,33 +286,27 @@ fun LiveSkyScreen(
     onOpenHoroscope: () -> Unit,
     onOpenPanchangam: () -> Unit,
     onOpenPorutham: () -> Unit,
-    onOpenProfiles: () -> Unit
+    onOpenProfiles: () -> Unit,
+    /** Opens the full chart for the sheet's date, time and place (owner 0.8.19). */
+    onOpenChart: (LocalDate, LocalTime, Place) -> Unit
 ) {
     val context = LocalContext.current
-    var place by remember {
-        var initialPlace = loadLastSkyPlace(context)
-        if (initialPlace == null &&
-            context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
-                .contains("frequent_places")) {
-            initialPlace = AppPrefs.frequentPlaces(context).firstOrNull()
-        }
-        mutableStateOf(
-            initialPlace
-                ?: PlaceAtlas.byNameEn("Tiruchirappalli")
-                ?: Place("Tiruchirappalli", "திருச்சிராப்பள்ளி", 10.7905, 78.7047, "Asia/Kolkata")
-        )
-    }
+    // Manual state lives in [state] (hoisted in MainActivity), not here.
+    var place by state.place
     val zone = remember(place) {
         runCatching { ZoneId.of(place.zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
     }
     var snapshot by remember { mutableStateOf<SkyProjectionEngine.SkySnapshot?>(null) }
     var displayInstant by remember { mutableStateOf(Instant.now()) }
     // null = following the real clock; otherwise a frozen/playing virtual instant.
-    var virtualEpochSec by remember { mutableStateOf<Double?>(null) }
-    var playing by remember { mutableStateOf(false) }
-    var speedHoursPerSec by remember { mutableStateOf(1.0) }
+    var virtualEpochSec by state.virtualEpochSec
+    var playing by state.playing
+    var speedHoursPerSec by state.speedHoursPerSec
     // Detail card stays hidden until a planet orb is tapped (full-sky view).
     var selected by remember { mutableStateOf<Graha?>(null) }
+    // Lagna is selectable too (owner 0.8.19): the 1-tap strip aims the camera
+    // at the ascendant and opens its own detail card.
+    var selectedLagna by remember { mutableStateOf(false) }
     // ONE Compose sheet for Date + Time + Place (owner 0.8.17): the legacy
     // platform DatePickerDialog/TimePickerDialog pair crashed with
     // WindowManager$BadTokenException when LocalContext was a ContextWrapper
@@ -284,7 +316,7 @@ fun LiveSkyScreen(
     // the instant the sky is actually showing.
     var sheetSeed by remember { mutableIntStateOf(0) }
     // Active camera preset behind the single cycling mini-bar pill.
-    var cameraMode by remember { mutableStateOf(SkyCameraMode.HORIZON) }
+    var cameraMode by state.cameraMode
     // Measured heights of the slim header and the bottom dock/floating bars:
     // the dome is centred in the band they leave free, never in the raw
     // screen height (owner 0.8.17).
@@ -303,10 +335,16 @@ fun LiveSkyScreen(
     var pitch by remember { mutableFloatStateOf(-0.05f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var autoOrbit by remember { mutableStateOf(false) }
-    // Procedural cloud layer (owner 0.8.16): generated once, drifted by the
-    // same instant the ephemeris uses, toggled with one tap.
-    var cloudsOn by remember { mutableStateOf(true) }
-    val cloudField = remember { SkyProjectionEngine.SkyCloudField.generate() }
+    // Clouds were removed (owner 0.8.19): the dome is clean and crisp.
+    // Target-ring pulse for the 1-tap locator (owner 0.8.19).
+    val pulseTransition = rememberInfiniteTransition(label = "skyTargetPulse")
+    val pulse by pulseTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+        label = "skyTargetPulseValue"
+    )
+    val scope = rememberCoroutineScope()
     // Compass mode (owner 0.8.16): the rotation-vector sensor (UI rate)
     // drives a full 3D camera basis — screen right/up/forward resolved in
     // East-North-Up world coordinates via getRotationMatrixFromVector +
@@ -584,15 +622,60 @@ fun LiveSkyScreen(
     val shownDate = shownZoned.toLocalDate()
     val shownTime = shownZoned.toLocalTime()
 
-    BackHandler(enabled = selected != null) { selected = null }
+    BackHandler(enabled = selected != null || selectedLagna) {
+        selected = null
+        selectedLagna = false
+    }
 
-    val lagnaStrip = if (snap != null) {
-        val ascDeg = snap.ascendantSiderealDeg
-        "★ " + (if (tamil) "லக்னம்: " else "Lagna: ") +
-            Names.sign(Nakshatra.signIndexOf(ascDeg), tamil) + " " +
-            AstroMath.formatShortInSign(ascDeg) + " • " +
-            Names.star(Nakshatra.starIndexOf(ascDeg), tamil) + "-" + Nakshatra.padaOf(ascDeg)
-    } else ""
+    // Two-line readout above the dock (owner 0.8.19): Lagna, then Moon with
+    // its Paksha, Tithi and live illumination.
+    val lagnaStrip = if (snap != null) lagnaReadoutLine(snap, tamil) else ""
+    val moonStrip = if (snap != null) moonReadoutLine(snap, tamil) else ""
+
+    /**
+     * Aims the touch camera at a direction (owner 0.8.19): a short smooth
+     * ease from the current yaw/pitch, leaving compass and orbit first. A
+     * body below the horizon gets a negative pitch, so it is reachable too.
+     */
+    fun focusOn(dome: SkyProjectionEngine.Vec3) {
+        if (compassOn) {
+            syncFromSensor()
+            compassOn = false
+        }
+        autoOrbit = false
+        val fromYaw = yaw.toDouble()
+        val fromPitch = pitch.toDouble()
+        val toYaw = atan2(-dome.x, dome.z)
+        val toPitch = asin(dome.y.coerceIn(-1.0, 1.0)).coerceIn(-1.45, 1.45)
+        val deltaYaw = Math.toRadians(
+            SkyProjectionEngine.shortestDeltaDeg(Math.toDegrees(toYaw), Math.toDegrees(fromYaw))
+        )
+        scope.launch {
+            for (i in 1..24) {
+                val t = i / 24.0
+                val e = t * t * (3.0 - 2.0 * t)
+                yaw = (fromYaw + deltaYaw * e).toFloat()
+                pitch = (fromPitch + (toPitch - fromPitch) * e).toFloat()
+                delay(16L)
+            }
+            yaw = (fromYaw + deltaYaw).toFloat()
+            pitch = toPitch.toFloat()
+        }
+    }
+
+    /** One 1-tap locator target: null = Lagna, otherwise a Graha. */
+    fun jumpTo(target: Graha?) {
+        val frame = snap ?: return
+        if (target == null) {
+            focusOn(SkyProjectionEngine.domeUnit(frame.ascendantAltitudeDeg, frame.ascendantAzimuthDeg))
+            selected = null
+            selectedLagna = true
+        } else {
+            frame.planets.firstOrNull { it.graha == target }?.let { focusOn(it.dome) }
+            selected = target
+            selectedLagna = false
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF040814))) {
         // Base layer: the canvas owns the whole screen. The dome is centred in
@@ -604,13 +687,19 @@ fun LiveSkyScreen(
             basis = camBasis,
             zoom = zoom,
             selected = selected,
-            cloudsOn = cloudsOn,
-            cloudField = cloudField,
+            selectedLagna = selectedLagna,
+            pulse = pulse,
             screenPos = screenPos,
             topInsetPx = headerHeightPx.toFloat(),
             bottomInsetPx = footerHeightPx.toFloat(),
-            onTapPlanet = { selected = it },
-            onTapEmpty = { selected = null },
+            onTapPlanet = {
+                selected = it
+                selectedLagna = false
+            },
+            onTapEmpty = {
+                selected = null
+                selectedLagna = false
+            },
             onTransform = { panX, panY, zoomChange ->
                 // Any drag pauses the sensor and continues from the exact
                 // sensor pose (no jump); the compass pill is the one-tap
@@ -662,7 +751,6 @@ fun LiveSkyScreen(
                         autoOrbit = false
                     }
                 }
-                SkyIconToggle("☁", cloudsOn) { cloudsOn = !cloudsOn }
                 SkyIconToggle(if (dark) "☀" else "☾", false) { onToggleDark() }
                 // Single compact language toggle: EN in Tamil mode, த in
                 // English (same as the main top bar, owner 0.8.5).
@@ -706,7 +794,12 @@ fun LiveSkyScreen(
             val selPlanet = if (selGraha != null) {
                 snap?.planets?.firstOrNull { it.graha == selGraha }
             } else null
-            if (selGraha != null && selPlanet != null) {
+            if (selectedLagna && snap != null) {
+                LagnaInspector(
+                    tamil = tamil, snap = snap,
+                    onClose = { selectedLagna = false }
+                )
+            } else if (selGraha != null && selPlanet != null) {
                 PlanetInspector(
                     tamil = tamil, planet = selPlanet,
                     phaseDeg = snap?.moonPhaseDeg ?: 0.0,
@@ -714,22 +807,38 @@ fun LiveSkyScreen(
                 )
             }
             if (lagnaStrip.isNotBlank()) {
-                // Subtle translucent floating pill just above the controls:
-                // sign, exact degree and nakshatra-pada on one line.
+                // Translucent floating pill just above the controls: Lagna
+                // on line 1, Moon (with Paksha, Tithi, illumination) on line 2.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50))
+                    Column(
+                        Modifier.clip(RoundedCornerShape(16.dp))
                             .background(CARD_BG.copy(alpha = 0.62f))
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             lagnaStrip, color = Color(0xFFEAF2FF), fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (moonStrip.isNotBlank()) {
+                            Text(
+                                moonStrip, color = Color(0xFFD9E4FF), fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
+            // 1-tap graha quick-jump strip (owner 0.8.19): one scrollable row,
+            // Lagna + the nine grahas, directly above the mini-bar.
+            QuickJumpStrip(
+                tamil = tamil,
+                activeGraha = selected,
+                lagnaActive = selectedLagna,
+                onJump = { jumpTo(it) }
+            )
             // ONE mini-bar, three short pills, never truncated.
             SkyMiniBar(
                 tamil = tamil,
@@ -805,7 +914,8 @@ fun LiveSkyScreen(
                 scrubBy(seconds)
                 sheetSeed += 1
             },
-            onSpeed = { hoursPerSecond -> speedHoursPerSec = hoursPerSecond }
+            onSpeed = { hoursPerSecond -> speedHoursPerSec = hoursPerSecond },
+            onOpenChart = { date, time, place -> onOpenChart(date, time, place) }
         )
     }
 }
@@ -844,7 +954,8 @@ private fun SkyDateTimePlaceSheet(
     onNow: () -> Unit,
     onBirthChart: (ChartProfile) -> Unit,
     onScrub: (Double) -> Unit,
-    onSpeed: (Double) -> Unit
+    onSpeed: (Double) -> Unit,
+    onOpenChart: (LocalDate, LocalTime, Place) -> Unit
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1086,6 +1197,25 @@ private fun SkyDateTimePlaceSheet(
                     }
                 }
             }
+            // 1-tap bridge (owner 0.8.19): the full KP chart for exactly the
+            // date, time and place shown in this sheet.
+            TextButton(
+                onClick = {
+                    val date = parsedDate
+                    val time = parsedTime
+                    if (date != null && time != null) {
+                        onOpenChart(date, time, pickedPlace ?: currentPlace)
+                    }
+                },
+                enabled = valid,
+                modifier = Modifier.fillMaxWidth(),
+                colors = skyTextButtonColors()
+            ) {
+                Text(
+                    if (tamil) "இந்த நேர ஜாதகம் காட்டு" else "Open Chart for This Time",
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = onDismiss,
@@ -1181,7 +1311,7 @@ private fun SkyMiniBar(
     }
 }
 
-/** Compact icon-only header toggle (compass, clouds, theme, language). */
+/** Compact icon-only header toggle (compass, theme, language). */
 @Composable
 private fun SkyIconToggle(
     text: String,
@@ -1300,11 +1430,24 @@ private fun PlanetInspector(
                     if (tamil) "அடிவானத்திற்கு கீழ்" else "Below horizon"
                 }
         )
+        InfoRow(
+            if (tamil) "திசை" else "Direction",
+            compassPoint(planet.azimuthDeg, tamil)
+        )
         if (graha == Graha.MOON) {
+            // Tithi index from the elongation: 12° per tithi, 0 = new Moon.
+            val tithiIdx = kotlin.math.floor(phaseDeg / 12.0).toInt().coerceIn(0, 29)
+            val tithi = PanchangamEngine.Tithi(
+                index = tithiIdx, waxing = tithiIdx < 15, number = tithiIdx % 15 + 1
+            )
+            InfoRow(
+                if (tamil) "பட்சம் & திதி" else "Paksha & Tithi",
+                pakshaLabel(tithi.waxing, tamil) + " • " + PanchangamEngine.tithiName(tithi, tamil)
+            )
             InfoRow(
                 if (tamil) "சந்திர கலை" else "Moon Phase",
                 String.format(Locale.US, "%.0f°", phaseDeg) + " • " +
-                    String.format(Locale.US, "%.0f%%", SkyProjectionEngine.moonIllumination(phaseDeg) * 100.0)
+                    String.format(Locale.US, "Illumination %.0f%%", SkyProjectionEngine.moonIllumination(phaseDeg) * 100.0)
             )
         }
     }
@@ -1400,8 +1543,9 @@ private fun SkyCanvas(
     basis: Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>,
     zoom: Float,
     selected: Graha?,
-    cloudsOn: Boolean,
-    cloudField: SkyProjectionEngine.SkyCloudField,
+    selectedLagna: Boolean,
+    /** 0..1 pulse of the gold target ring (owner 0.8.19). */
+    pulse: Float,
     screenPos: MutableMap<Graha, Offset>,
     // Measured heights of the slim header and the bottom bars: the dome is
     // centred in the band they leave free (owner 0.8.17), never at 48 % of
@@ -1576,45 +1720,6 @@ private fun SkyCanvas(
                 drawCircle(
                     Color(0xFFFFFFFF).copy(alpha = a.coerceIn(0f, 1f)),
                     radius = (0.8f + s.size * 1.3f).dp.toPx(), center = Offset(x, y)
-                )
-            }
-        }
-
-        // Procedural cloud field (owner 0.8.16): 18–24 multi-puff clusters in
-        // the 8°–65° band, drifting with the wind and tinted by the Sun's
-        // altitude and angular distance, projected through the same camera
-        // basis so the clouds turn with the sky.
-        if (cloudsOn) {
-            val puffs = cloudField.puffsAt(
-                snapshot.jdUt, snapshot.sunAltitudeDeg, snapshot.sunAzimuthDeg
-            )
-            val projected = puffs.mapNotNull { puff ->
-                val (x, y, depth) = proj.project(puff.dome)
-                if (depth <= -1.0f) null else Triple(puff, Offset(x, y), depth)
-            }.sortedBy { it.third }
-            for ((puff, pos, depth) in projected) {
-                if (pos.x < -180f || pos.x > w + 180f || pos.y < -180f || pos.y > h + 180f) continue
-                val tint = SkyProjectionEngine.cloudTint(
-                    snapshot.sunAltitudeDeg, puff.sunProximity, puff.opacity
-                )
-                val radius = (Math.toRadians(puff.radiusDeg) * scale)
-                    .toFloat()
-                    .coerceIn(6.dp.toPx(), minOf(w, h) * 0.45f)
-                val fade = ((depth + 2.6f) / 3.6f).coerceIn(0.18f, 1f)
-                val core = Color(
-                    tint.red.coerceIn(0f, 1f),
-                    tint.green.coerceIn(0f, 1f),
-                    tint.blue.coerceIn(0f, 1f),
-                    (tint.alpha * fade).coerceIn(0f, 1f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(core, core.copy(alpha = core.alpha * 0.6f), Color.Transparent),
-                        center = pos,
-                        radius = radius
-                    ),
-                    radius = radius,
-                    center = pos
                 )
             }
         }
@@ -1841,10 +1946,16 @@ private fun SkyCanvas(
         // Phase-accurate Moon (owner 0.8.16): a lit limb arc plus an
         // elliptical terminator whose semi-axis is |1 − 2·illumination|,
         // so new → crescent → half → gibbous → full all read correctly.
-        fun drawMoonDisc(pos: Offset, r: Float, alpha: Float, phaseDeg: Double) {
+        // The Sun's projected screen position: the Moon's lit limb faces it.
+        val sunScreen = items.firstOrNull { it.planet.graha == Graha.SUN }?.pos
+
+        fun drawMoonDisc(pos: Offset, r: Float, alpha: Float, phaseDeg: Double, sunPos: Offset?) {
             val illum = SkyProjectionEngine.moonIllumination(phaseDeg).toFloat().coerceIn(0f, 1f)
             val moonColor = Color(0xFFE8EDF7)
+            // Dark limb with faint earthshine, so a New Moon stays visible
+            // (owner 0.8.19).
             drawCircle(Color(0xFF2B3550).copy(alpha = alpha), radius = r, center = pos)
+            drawCircle(Color(0xFF7F97C8).copy(alpha = 0.16f * alpha), radius = r, center = pos)
             if (illum >= 0.985f) {
                 drawCircle(moonColor.copy(alpha = alpha), radius = r, center = pos)
                 return
@@ -1854,6 +1965,16 @@ private fun SkyCanvas(
             val side = if (waxing) 1f else -1f
             // > 0 = crescent, < 0 = gibbous.
             val k = 1f - 2f * illum
+            // The lit half is drawn facing +X (waxing) or -X (waning), then
+            // turned so it faces the Sun's projected screen position.
+            val baseAngle = if (waxing) 0f else 180f
+            val sunAngle = if (sunPos != null) {
+                Math.toDegrees(
+                    atan2((sunPos.y - pos.y).toDouble(), (sunPos.x - pos.x).toDouble())
+                ).toFloat()
+            } else {
+                baseAngle
+            }
             val lit = androidx.compose.ui.graphics.Path().apply {
                 moveTo(pos.x, pos.y - r)
                 arcTo(
@@ -1871,7 +1992,9 @@ private fun SkyCanvas(
                 )
                 close()
             }
-            drawPath(lit, moonColor.copy(alpha = alpha))
+            rotate(degrees = sunAngle - baseAngle, pivot = pos) {
+                drawPath(lit, moonColor.copy(alpha = alpha))
+            }
             drawCircle(
                 Color(0xFFB9CCF5).copy(alpha = 0.22f * alpha),
                 radius = r, center = pos, style = Stroke(1.dp.toPx())
@@ -1921,13 +2044,13 @@ private fun SkyCanvas(
                 }
             }
             if (p.graha == Graha.MOON) {
-                drawMoonDisc(pos, r, alpha, snapshot.moonPhaseDeg)
+                drawMoonDisc(pos, r, alpha, snapshot.moonPhaseDeg, sunScreen)
             } else {
                 drawCircle(col.copy(alpha = alpha), radius = r, center = pos)
             }
             if (p.graha == selected) {
                 drawCircle(
-                    GOLD, radius = r + 5.dp.toPx(), center = pos,
+                    GOLD, radius = r + (5f + 4f * pulse).dp.toPx(), center = pos,
                     style = Stroke(2.dp.toPx())
                 )
                 drawCircle(
@@ -2006,6 +2129,12 @@ private fun SkyCanvas(
                 close()
             }
             drawPath(starPath, GOLD)
+            if (selectedLagna) {
+                drawCircle(
+                    GOLD, radius = sr + (6f + 5f * pulse).dp.toPx(), center = Offset(ax, ay),
+                    style = Stroke(2.dp.toPx())
+                )
+            }
             val ascText = "★ " + if (tamil) "லக்னம்" else "Lagna"
             labelPaint.color = Color(0xFF040814).copy(alpha = 0.7f).toArgb()
             drawContext.canvas.nativeCanvas.drawText(
@@ -2017,3 +2146,151 @@ private fun SkyCanvas(
     }
 }
 
+
+
+// ----------------------------------------------------------------------------
+// 1-tap locator, dual readout and Lagna detail (owner 0.8.19)
+// ----------------------------------------------------------------------------
+
+/** Lagna readout line: ★ லக்னம்: Rasi deg' · Nakshatra-Pada. */
+private fun lagnaReadoutLine(snap: SkyProjectionEngine.SkySnapshot, tamil: Boolean): String {
+    val asc = snap.ascendantSiderealDeg
+    return "★ " + (if (tamil) "லக்னம்: " else "Lagna: ") +
+        Names.sign(Nakshatra.signIndexOf(asc), tamil) + " " +
+        AstroMath.formatShortInSign(asc) + " · " +
+        Names.star(Nakshatra.starIndexOf(asc), tamil) + "-" + Nakshatra.padaOf(asc)
+}
+
+/** Moon readout line with Paksha, Tithi and live illumination. */
+private fun moonReadoutLine(snap: SkyProjectionEngine.SkySnapshot, tamil: Boolean): String {
+    val moon = snap.planets.firstOrNull { it.graha == Graha.MOON } ?: return ""
+    val sun = snap.planets.firstOrNull { it.graha == Graha.SUN } ?: return ""
+    val lon = moon.siderealLonDeg
+    val tithi = PanchangamEngine.tithi(sun.siderealLonDeg, lon)
+    val illum = Math.round(SkyProjectionEngine.moonIllumination(snap.moonPhaseDeg) * 100.0)
+    return "☾ " + (if (tamil) "சந்திரன்: " else "Moon: ") +
+        Names.sign(Nakshatra.signIndexOf(lon), tamil) + " " +
+        AstroMath.formatShortInSign(lon) + " · " +
+        Names.star(Nakshatra.starIndexOf(lon), tamil) + "-" + Nakshatra.padaOf(lon) + " · " +
+        pakshaLabel(tithi.waxing, tamil) + " " + PanchangamEngine.tithiName(tithi, tamil) +
+        " (" + illum + "%)"
+}
+
+private fun pakshaLabel(waxing: Boolean, tamil: Boolean): String = if (tamil) {
+    if (waxing) "வளர்பிறை" else "தேய்பிறை"
+} else {
+    if (waxing) "Waxing" else "Waning"
+}
+
+/** Eight-point compass name for an azimuth measured clockwise from North. */
+private fun compassPoint(azimuthDeg: Double, tamil: Boolean): String {
+    val names = if (tamil) {
+        listOf("வடக்கு", "வடகிழக்கு", "கிழக்கு", "தென்கிழக்கு", "தெற்கு", "தென்மேற்கு", "மேற்கு", "வடமேற்கு")
+    } else {
+        listOf("North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West")
+    }
+    val norm = ((azimuthDeg % 360.0) + 360.0) % 360.0
+    return names[((norm / 45.0) + 0.5).toInt() % 8]
+}
+
+/** Quick-jump targets in strip order; null = Lagna. */
+private val QUICK_JUMP_TARGETS: List<Graha?> = listOf(
+    null, Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY,
+    Graha.JUPITER, Graha.VENUS, Graha.SATURN, Graha.RAHU, Graha.KETU
+)
+private val QUICK_JUMP_TAGS_TA = listOf("லக்", "சூ", "சந்", "செ", "பு", "கு", "சு", "சனி", "ரா", "கே")
+private val QUICK_JUMP_TAGS_EN = listOf("Lag", "Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke")
+
+/** One scrollable row: Lagna + the nine grahas, tap = aim the camera. */
+@Composable
+private fun QuickJumpStrip(
+    tamil: Boolean,
+    activeGraha: Graha?,
+    lagnaActive: Boolean,
+    onJump: (Graha?) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        QUICK_JUMP_TARGETS.forEachIndexed { i, target ->
+            val active = if (target == null) lagnaActive else activeGraha == target
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (active) GOLD.copy(alpha = 0.92f) else CARD_BG.copy(alpha = 0.72f))
+                    .clickable { onJump(target) }
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (tamil) QUICK_JUMP_TAGS_TA[i] else QUICK_JUMP_TAGS_EN[i],
+                    color = if (active) Color(0xFF1B2A4A) else Color(0xFFF4F7FF),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/** Lagna detail card: rasi + DMS, nakshatra, KP chain, sky position, direction. */
+@Composable
+private fun LagnaInspector(
+    tamil: Boolean,
+    snap: SkyProjectionEngine.SkySnapshot,
+    onClose: () -> Unit
+) {
+    val lon = snap.ascendantSiderealDeg
+    val signIdx = Nakshatra.signIndexOf(lon)
+    val starIdx = Nakshatra.starIndexOf(lon)
+    val starLord = Nakshatra.lordOfStar(starIdx)
+    val subLord = SubLordTable.subLordOf(lon).lord
+    val subSubLord = SubLordTable.subSubLordOf(lon).lord
+    val above = snap.ascendantAltitudeDeg >= 0.0
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(CARD_BG.copy(alpha = 0.88f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (tamil) "லக்னம் (Lagna)" else "Lagna (லக்னம்)",
+                Modifier.weight(1f), color = GOLD,
+                fontSize = 16.sp, fontWeight = FontWeight.Bold
+            )
+            Text(
+                " ✕", color = SSKY, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onClose() }.padding(horizontal = 6.dp)
+            )
+        }
+        InfoRow(
+            if (tamil) "ராசி" else "Rasi",
+            Names.sign(signIdx, tamil) + " (" + Names.sign(signIdx, !tamil) + ") " +
+                AstroMath.formatInSign(lon)
+        )
+        InfoRow(
+            if (tamil) "நட்சத்திரம் & பாதம்" else "Nakshatra & Pada",
+            Names.star(starIdx, tamil) + " (" + Names.star(starIdx, !tamil) + ") • " +
+                (if (tamil) "பாதம் " else "Pada ") + Nakshatra.padaOf(lon)
+        )
+        InfoRow(
+            if (tamil) "கே.பி (நட்/உப/உப-உப)" else "KP (StL/SbL/SSL)",
+            "StL " + starLord.short(tamil) + " • SbL " + subLord.short(tamil) +
+                " • SSL " + subSubLord.short(tamil)
+        )
+        InfoRow(
+            if (tamil) "வான் நிலை" else "Sky Position",
+            String.format(Locale.US, "Alt %.1f° • Az %.1f°", snap.ascendantAltitudeDeg, snap.ascendantAzimuthDeg) +
+                " • " + if (above) {
+                    if (tamil) "அடிவானத்திற்கு மேல்" else "Above horizon"
+                } else {
+                    if (tamil) "அடிவானத்திற்கு கீழ்" else "Below horizon"
+                }
+        )
+        InfoRow(
+            if (tamil) "திசை" else "Direction",
+            compassPoint(snap.ascendantAzimuthDeg, tamil)
+        )
+    }
+}

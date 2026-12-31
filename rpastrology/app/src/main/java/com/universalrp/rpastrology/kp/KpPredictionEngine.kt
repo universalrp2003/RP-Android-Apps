@@ -43,7 +43,10 @@ data class DomainPrediction(
     val timingTa: String = "",
     /** Compact KP proof line (CSL / SSL / StL + signified houses + score). */
     val proofEn: String = "",
-    val proofTa: String = ""
+    val proofTa: String = "",
+    /** Practical takeaway line (owner 0.8.19): what to do with this promise. */
+    val takeawayEn: String = "",
+    val takeawayTa: String = ""
 )
 
 /** Lagna, personality & life-path reading (1st cusp chain). */
@@ -670,6 +673,26 @@ object KpPredictionEngine {
             else -> "இப்போது எந்த தசா நிலையும் ஆதரிக்கவில்லை; சிறந்த காலம் தேவை."
         }
 
+        // Richer timing line (owner 0.8.19): name the running Mahadasha/Antardasha lords.
+        val timingDetailEn = if (timing != null) {
+            " Active dasha: ${timing.mdLord.name(false)}–${timing.adLord.name(false)} (Antara), " +
+                "Star-Lord ${lords.star.name(false)} sets the trigger."
+        } else ""
+        val timingDetailTa = if (timing != null) {
+            " தற்போதைய தசா: ${timing.mdLord.name(true)}–${timing.adLord.name(true)} (அந்தரம்); " +
+                "நட்சத்திர அதிபதி ${lords.star.name(true)} தூண்டுதலைத் தீர்மானிக்கிறார்."
+        } else ""
+        val takeawayEn = when {
+            score >= 75 -> "Practical takeaway: act on this with confidence — prepare early and move when the dasha window opens."
+            score >= 50 -> "Practical takeaway: progress is realistic — plan steadily, document decisions, and expect some delay."
+            else -> "Practical takeaway: keep expectations modest and build the groundwork now; wait for a stronger window before major commitments."
+        }
+        val takeawayTa = when {
+            score >= 75 -> "நடைமுறை ஆலோசனை: நம்பிக்கையுடன் செயல்படுங்கள் — முன்கூட்டியே தயாராகி, தசா காலம் திறக்கும்போது நகருங்கள்."
+            score >= 50 -> "நடைமுறை ஆலோசனை: முன்னேற்றம் சாத்தியம் — நிலையாகத் திட்டமிட்டு, முடிவுகளைப் பதிவு செய்து, சிறு தாமதத்தை எதிர்பாருங்கள்."
+            else -> "நடைமுறை ஆலோசனை: எதிர்பார்ப்புகளை அடக்கமாக வைத்து, இப்போதே அடித்தளம் அமையுங்கள்; பெரிய முடிவுகளுக்கு வலுவான காலத்திற்குக் காத்திருங்கள்."
+        }
+
         val proofEn = "CSL ${lords.sub.name(false)} • SSL ${lords.subSub.name(false)} • " +
             "StL ${lords.star.name(false)} • Sub signifies ${housesText(subHouses)} • ${score}%"
         val proofTa = "உபநாதன் ${lords.sub.name(true)} • உபஉபநாதன் ${lords.subSub.name(true)} • " +
@@ -688,10 +711,12 @@ object KpPredictionEngine {
             summaryTa = summaryTa,
             strengths = strengths.distinctBy { it.en },
             cautions = cautions.distinctBy { it.en },
-            timingEn = timingEn,
-            timingTa = timingTa,
+            timingEn = timingEn + timingDetailEn,
+            timingTa = timingTa + timingDetailTa,
             proofEn = proofEn,
-            proofTa = proofTa
+            proofTa = proofTa,
+            takeawayEn = takeawayEn,
+            takeawayTa = takeawayTa
         )
     }
 

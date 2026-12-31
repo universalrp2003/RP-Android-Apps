@@ -95,13 +95,18 @@ object BnnEngine {
         for ((keyword, graha) in byKeyword) {
             if (id.contains(keyword)) return graha
         }
+        // 10-category layout (owner 0.8.19): 0 family, 1 career, 2 wealth,
+        // 3 children & education, 4 travel & foreign, 5 health, 6 legal,
+        // 7 spirituality, 8 current period, 9 timing & guidance.
         return when (category) {
             0 -> Graha.VENUS
             1 -> Graha.SATURN
             2 -> Graha.VENUS
-            3 -> Graha.RAHU
-            4 -> Graha.JUPITER
+            3 -> Graha.JUPITER
+            4 -> Graha.RAHU
             5 -> Graha.SUN
+            6 -> Graha.SATURN
+            7 -> Graha.KETU
             else -> Graha.JUPITER
         }
     }
