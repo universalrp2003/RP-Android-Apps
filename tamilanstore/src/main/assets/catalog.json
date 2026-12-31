@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.14",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.14/RP-Astrology-v0.8.14.apk",
-      "size": 12189442,
-      "sha256": "df54fb2a5ce84091f8d49fd135d5f611460ea9520e74ba5975293c6faab6b72e",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.14",
+      "version": "0.8.15",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.15/RP-Astrology-v0.8.15.apk",
+      "size": 12238598,
+      "sha256": "1080307dc094a8311980bddd2c9c330ffc3abd3b26780bf1e766b2fe1c2e8a43",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.15",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "BTR matching windows no longer appear twice; your first profile is auto-selected as the default person.",
-      "whatsNewTa": "BTR பொருத்தச் சாளரங்கள் இனி இரட்டையாகத் தோன்றாது; முதல் சுயவிவரம் தானாக இயல்புநிலை நபராகத் தேர்ந்தெடுக்கப்படும்."
+      "whatsNewEn": "5-Gate convergence badge on every KP Brain answer: KP 4-step, Moon Vimshottari dasha, transit Kakshya, Tajaka/Bhrigu Nandi Nadi/Western cross-check and the birth-time boundary check are scored as N/5 systems agreeing, with plain warnings when a cusp sub-lord sits minutes from its boundary.",
+      "whatsNewTa": "ஒவ்வொரு கே.பி. பிரெயின் பதிலிலும் ஐந்து நிலை ஒருமித்த கணிப்பு: கே.பி. 4-படி, சந்திர விம்சோத்தரி தசை, கோச்சார கட்சியா, தாஜக/பிருகு நந்தி நாடி/மேற்கத்திய சரிபார்ப்பு, பிறப்பு நேர எல்லை ஆகியவை 5-இல் எத்தனை ஒத்துப்போகின்றன என்று காட்டப்படும்; சப்-லார்டு எல்லைக்கு அருகில் இருந்தால் தெளிவான எச்சரிக்கையும் வரும்."
     }
   ]
 }
