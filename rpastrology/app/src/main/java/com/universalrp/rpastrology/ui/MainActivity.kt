@@ -738,6 +738,11 @@ private fun BirthInputScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
+    // Saved list tab (owner 0.8.22): My Profiles or read-only Famous Charts.
+    var famousTab by remember { mutableStateOf(false) }
+    // Set while a read-only famous chart is loaded; hides Save profile.
+    var loadedFamous by remember { mutableStateOf<String?>(null) }
+
     // Edit mode (owner 0.8.22): prefill the whole birth form from the profile.
     LaunchedEffect(editing) {
         editing?.let { e ->
@@ -749,6 +754,7 @@ private fun BirthInputScreen(
             zoneIdText = e.zoneId
             placeLabel = e.placeLabel
             selectedPlace = PlaceAtlas.byNameEn(e.placeLabel)
+            loadedFamous = null
             error = null
             message = null
         }
@@ -1234,7 +1240,7 @@ private fun BirthInputScreen(
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(
+            if (loadedFamous == null) FilledTonalButton(
                 onClick = {
                     val la = latText.toDoubleOrNull()
                     val lo = lonText.toDoubleOrNull()
@@ -1365,7 +1371,36 @@ private fun BirthInputScreen(
         }
 
         SectionHeader(stringResource(R.string.saved_profiles))
-        if (profiles.isEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = !famousTab,
+                onClick = { famousTab = false },
+                label = { Text(if (tamil) "என் ஜாதகங்கள்" else "My Profiles") }
+            )
+            FilterChip(
+                selected = famousTab,
+                onClick = { famousTab = true },
+                label = { Text(if (tamil) "பிரபல ஜாதகங்கள்" else "Famous Charts") }
+            )
+        }
+        if (famousTab) {
+            FamousChartsPanel(
+                tamil = tamil,
+                onLoad = { c ->
+                    name = c.nameEn
+                    runCatching { date = c.birth.toLocalDate() }
+                    runCatching { time = c.birth.toLocalTime() }
+                    latText = CoordinateParser.format(c.lat)
+                    lonText = CoordinateParser.format(c.lon)
+                    zoneIdText = c.zoneId
+                    placeLabel = if (tamil) c.placeTa else c.placeEn
+                    selectedPlace = null
+                    loadedFamous = c.id
+                    error = null
+                    message = if (tamil) "படிக்க மட்டும்: ${c.nameTa}" else "Read-Only: ${c.nameEn}"
+                }
+            )
+        } else if (profiles.isEmpty()) {
             Text(
                 stringResource(R.string.no_profiles),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1406,6 +1441,7 @@ private fun BirthInputScreen(
                                 )
                             }
                             FilledTonalButton(onClick = {
+                                loadedFamous = null
                                 name = p.name
                                 runCatching { date = LocalDate.parse(p.dateIso) }
                                 runCatching { time = LocalTime.parse(p.timeHms) }
