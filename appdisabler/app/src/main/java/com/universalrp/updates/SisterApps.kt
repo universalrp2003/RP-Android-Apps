@@ -189,14 +189,13 @@ object SisterApps {
             name = "RP Astrology",
             tamilName = "ஆர்.பி. ஜோதிடம்",
             tagPrefix = "rp-astrology",
-            // 0.8.20 was published as a signed CI release on 31 December 2026
-            // (RP-Astrology-v0.8.20.apk): a Moon readout polish with the
-            // Tamil short prefix and ஒளி label, an offline procedural Sky
-            // Soundscape (off by default), gold conjunction arcs and eclipse-
-            // node proximity, and a Panchangam Pulse with hora lord and Kalam
-            // warnings in the Date, Time and Place sheet.
-            version = "0.8.20",
-            publishedVersion = "0.8.20",
+            // 0.8.22 was published as a signed CI release on 31 December 2026
+            // (RP-Astrology-v0.8.22.apk): Famous Charts with read-only
+            // milestones, Find Best Wedding Dates on Porutham matches, in-place
+            // profile edit, Save Rectified Time, pre-1900 date pickers, Tamil
+            // PDF file-name and layout fixes, and the Sky View sound removed.
+            version = "0.8.22",
+            publishedVersion = "0.8.22",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
         ),
