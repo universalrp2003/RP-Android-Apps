@@ -1,14 +1,17 @@
 package com.universalrp.rpastrology.ui
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Paint
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.view.Surface
+import android.view.WindowManager
 import android.widget.Toast
 import android.graphics.Typeface
-import android.graphics.Path as AndroidPath
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
@@ -80,7 +83,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -101,6 +106,13 @@ import kotlin.random.Random
  * Compose Canvas with a small yaw/pitch/zoom perspective camera; no
  * Earth globe, no outer planets, fully offline.
  */
+
+/** Camera basis: screen-right, screen-up and forward in dome coordinates. */
+private typealias SkyBasis = Triple<
+    SkyProjectionEngine.Vec3,
+    SkyProjectionEngine.Vec3,
+    SkyProjectionEngine.Vec3
+    >
 
 private val CARD_BG = Color(0xFF0B1633)
 private val GOLD = Color(0xFFF5C542)
@@ -242,20 +254,35 @@ fun LiveSkyScreen(
     // Detail card stays hidden until a planet orb is tapped (full-sky view).
     var selected by remember { mutableStateOf<Graha?>(null) }
     var showPlacePicker by remember { mutableStateOf(false) }
+    // Collapsible floating Date/Time/Place bar (owner 0.8.16).
+    var timeBarExpanded by remember { mutableStateOf(true) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var profiles by remember { mutableStateOf<List<ChartProfile>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        profiles = withContext(Dispatchers.IO) {
+            runCatching { ProfileStore(context).load() }.getOrDefault(emptyList())
+        }
+    }
     var yaw by remember { mutableFloatStateOf(0f) }
     // Slightly negative: puts the North rim label above centre in the
     // first (Horizon/Orbit) view instead of below it (owner 0.7.1).
     var pitch by remember { mutableFloatStateOf(-0.05f) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var autoOrbit by remember { mutableStateOf(false) }
-    // Compass mode (owner 0.7.9): the rotation-vector sensor (UI
-    // rate) drives ONLY camera yaw through a circular deadband
-    // filter (zero shaking when still); pitch stays locked to the
-    // view preset / vertical drag. The azimuth source switches
-    // with hysteresis: forward when upright, top-edge when flat.
-    // Horizontal drag returns yaw to touch control.
+    // Procedural cloud layer (owner 0.8.16): generated once, drifted by the
+    // same instant the ephemeris uses, toggled with one tap.
+    var cloudsOn by remember { mutableStateOf(true) }
+    val cloudField = remember { SkyProjectionEngine.SkyCloudField.generate() }
+    // Compass mode (owner 0.8.16): the rotation-vector sensor (UI rate)
+    // drives a full 3D camera basis — screen right/up/forward resolved in
+    // East-North-Up world coordinates via getRotationMatrixFromVector +
+    // remapCoordinateSystem (display rotation) — then low-passed and
+    // re-orthonormalised by SkyProjectionEngine.BasisSmoother. No Euler
+    // yaw/pitch is filtered anywhere, so the zenith, the nadir, a full
+    // 360° turn and any roll stay smooth: no gimbal lock, no 180° flip,
+    // no jitter. Dragging pauses the sensor; the 🧭 chip resumes it.
     var compassOn by remember { mutableStateOf(true) }
-    var compassAzimuthDeg by remember { mutableStateOf<Double?>(null) }
+    var sensorBasis by remember { mutableStateOf<SkyBasis?>(null) }
     var displayedHeadingDeg by remember { mutableIntStateOf(-1) }
     DisposableEffect(compassOn) {
         if (!compassOn) {
@@ -265,8 +292,7 @@ fun LiveSkyScreen(
             val rotSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             val mag = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
-            val filter = SkyProjectionEngine.CompassAzimuthFilter()
-            var flatMode = false
+            val smoother = SkyProjectionEngine.BasisSmoother(0.28)
             val accelV = FloatArray(3)
             val magV = FloatArray(3)
             var hasAccel = false
@@ -280,9 +306,12 @@ fun LiveSkyScreen(
                 val aLen = sqrt(accelV[0] * accelV[0] + accelV[1] * accelV[1] + accelV[2] * accelV[2])
                 if (aLen < 0.1f) return null
                 val upD = SkyProjectionEngine.Vec3(
-                    (accelV[0] / aLen).toDouble(), (accelV[1] / aLen).toDouble(), (accelV[2] / aLen).toDouble()
+                    (accelV[0] / aLen).toDouble(),
+                    (accelV[1] / aLen).toDouble(),
+                    (accelV[2] / aLen).toDouble()
                 )
-                val dotMU = magV[0] * upD.x.toFloat() + magV[1] * upD.y.toFloat() + magV[2] * upD.z.toFloat()
+                val dotMU = magV[0] * upD.x.toFloat() + magV[1] * upD.y.toFloat() +
+                    magV[2] * upD.z.toFloat()
                 val northD = norm3(
                     (magV[0] - dotMU * upD.x.toFloat()).toDouble(),
                     (magV[1] - dotMU * upD.y.toFloat()).toDouble(),
@@ -290,73 +319,88 @@ fun LiveSkyScreen(
                 ) ?: return null
                 return upD to northD
             }
+            @Suppress("DEPRECATION")
+            fun displayRotation(): Int {
+                val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                return wm?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+            }
+            fun publish(basis: SkyBasis) {
+                sensorBasis = basis
+                // HUD heading: forward while looking near the horizon, the
+                // screen-up axis when pointing (nearly) at the zenith.
+                val f = basis.third
+                val headingVec = if (abs(f.y) < 0.97) f else basis.second
+                val deg = ((Math.toDegrees(atan2(headingVec.x, headingVec.z))) % 360.0 + 360.0) % 360.0
+                if (displayedHeadingDeg < 0 ||
+                    abs(
+                        SkyProjectionEngine.shortestDeltaDeg(
+                            deg, displayedHeadingDeg.toDouble()
+                        )
+                    ) >= 1.5
+                ) {
+                    displayedHeadingDeg = ((Math.round(deg).toInt() % 360) + 360) % 360
+                }
+            }
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    // Primary path (owner 0.8.5): rotation-vector
-                    // azimuth with clean flat/upright branches and
-                    // no gimbal lock. Flat (|R[8]| > 0.707 ~ 45 deg):
-                    // azimuth straight from the rotation matrix.
-                    // Upright: remap X/Z first so the device-top axis
-                    // becomes the reference, then read azimuth.
-                    // Full 360 deg turns track continuously; the
-                    // adaptive filter holds still only within 1.2 deg.
                     if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                        if (event.values.size < 3) return
                         val r = FloatArray(9)
                         SensorManager.getRotationMatrixFromVector(r, event.values)
-                        val orient = FloatArray(3)
-                        val azimuthRad = if (abs(r[8]) > 0.707f) {
-                            SensorManager.getOrientation(r, orient)
-                            orient[0]
-                        } else {
-                            val remapped = FloatArray(9)
-                            SensorManager.remapCoordinateSystem(
-                                r, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped
+                        // Remap to the current display orientation so the
+                        // screen's right/up axes (not the raw device axes)
+                        // define the camera frame in landscape too.
+                        val remapped = FloatArray(9)
+                        when (displayRotation()) {
+                            Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(
+                                r, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, remapped
                             )
-                            SensorManager.getOrientation(remapped, orient)
-                            orient[0]
+                            Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(
+                                r, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, remapped
+                            )
+                            Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(
+                                r, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, remapped
+                            )
+                            else -> System.arraycopy(r, 0, remapped, 0, 9)
                         }
-                        val rawDeg =
-                            ((Math.toDegrees(azimuthRad.toDouble()).toFloat() % 360f) + 360f) % 360f
-                        val filtered = filter.update(rawDeg).toDouble()
-                        compassAzimuthDeg = filtered
-                        // HUD pill updates only on >= 1.5 deg change.
-                        if (displayedHeadingDeg < 0 ||
-                            abs(SkyProjectionEngine.shortestDeltaDeg(filtered, displayedHeadingDeg.toDouble())) >= 1.5
-                        ) {
-                            displayedHeadingDeg = ((Math.round(filtered).toInt() % 360) + 360) % 360
-                        }
+                        // Android world axes are X = East, Y = North, Z = Up;
+                        // this app's dome axes are x = East, y = Zenith,
+                        // z = North. Columns of the rotation matrix are the
+                        // world directions of the remapped axes.
+                        val screenRight = SkyProjectionEngine.Vec3(
+                            remapped[0].toDouble(), remapped[6].toDouble(), remapped[3].toDouble()
+                        )
+                        val screenUp = SkyProjectionEngine.Vec3(
+                            remapped[1].toDouble(), remapped[7].toDouble(), remapped[4].toDouble()
+                        )
+                        val outOfScreen = SkyProjectionEngine.Vec3(
+                            remapped[2].toDouble(), remapped[8].toDouble(), remapped[5].toDouble()
+                        )
+                        publish(
+                            smoother.updateFromDeviceAxes(screenRight, screenUp, outOfScreen)
+                        )
                         return
                     }
                     // Fallback for devices without a rotation vector:
-                    // device-frame up + horizontal magnetic north from
-                    // accelerometer + magnetometer, flat/upright
-                    // hysteresis picks the azimuth source vector.
-                    val pair: Pair<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>? = when (event.sensor.type) {
-                        Sensor.TYPE_ACCELEROMETER -> {
-                            System.arraycopy(event.values, 0, accelV, 0, 3); hasAccel = true
-                            if (hasMag) upNorthFromSensors() else null
+                    // device-frame up + magnetic north from accelerometer +
+                    // magnetometer, resolved into the same 3D basis.
+                    val pair: Pair<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>? =
+                        when (event.sensor.type) {
+                            Sensor.TYPE_ACCELEROMETER -> {
+                                System.arraycopy(event.values, 0, accelV, 0, 3); hasAccel = true
+                                if (hasMag) upNorthFromSensors() else null
+                            }
+                            Sensor.TYPE_MAGNETIC_FIELD -> {
+                                System.arraycopy(event.values, 0, magV, 0, 3); hasMag = true
+                                if (hasAccel) upNorthFromSensors() else null
+                            }
+                            else -> null
                         }
-                        Sensor.TYPE_MAGNETIC_FIELD -> {
-                            System.arraycopy(event.values, 0, magV, 0, 3); hasMag = true
-                            if (hasAccel) upNorthFromSensors() else null
-                        }
-                        else -> null
-                    }
                     val (upD, northD) = pair ?: return
-                    val b = SkyProjectionEngine.basisFromDeviceVectors(upD, northD)
-                    val fwd = b.third
-                    val tiltDeg = Math.toDegrees(Math.acos((-fwd.y).coerceIn(-1.0, 1.0)))
-                    flatMode = SkyProjectionEngine.isFlatForAzimuth(tiltDeg, flatMode)
-                    val azVec = if (flatMode) b.second else fwd
-                    val filtered = filter.update(Math.toDegrees(atan2(azVec.x, azVec.z)).toFloat()).toDouble()
-                    compassAzimuthDeg = filtered
-                    // HUD pill updates only on >= 1.5 deg change.
-                    if (displayedHeadingDeg < 0 ||
-                        abs(SkyProjectionEngine.shortestDeltaDeg(filtered, displayedHeadingDeg.toDouble())) >= 1.5
-                    ) {
-                        displayedHeadingDeg = ((Math.round(filtered).toInt() % 360) + 360) % 360
-                    }
+                    val raw = SkyProjectionEngine.basisFromDeviceVectors(upD, northD)
+                    publish(smoother.update(raw.first, raw.second, raw.third))
                 }
+
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
             var registered = false
@@ -378,23 +422,93 @@ fun LiveSkyScreen(
             onDispose { if (registered) sm?.unregisterListener(listener) }
         }
     }
-    // Effective camera basis: compass mode drives ONLY yaw from
-    // the filtered azimuth (pitch stays locked to the preset /
-    // vertical drag, owner 0.7.9); otherwise manual yaw/pitch.
-    val compassAz = compassAzimuthDeg
-    val camBasis: Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3> =
-        if (compassOn && compassAz != null) {
-            SkyProjectionEngine.yawPitchBasis(-Math.toRadians(compassAz), pitch.toDouble())
-        } else {
-            SkyProjectionEngine.yawPitchBasis(yaw.toDouble(), pitch.toDouble())
-        }
+    // Effective camera basis: the live sensor basis in compass mode,
+    // otherwise the touch yaw/pitch preset camera.
+    val liveBasis = sensorBasis
+    val camBasis: SkyBasis = if (compassOn && liveBasis != null) liveBasis
+    else SkyProjectionEngine.yawPitchBasis(yaw.toDouble(), pitch.toDouble())
 
-    fun syncYawFromCompass() {
-        val az = compassAzimuthDeg ?: return
-        yaw = (-Math.toRadians(az)).toFloat()
+    /** Hands the current sensor pose to the touch camera with no jump. */
+    fun syncFromSensor() {
+        val b = sensorBasis ?: return
+        val f = b.third
+        pitch = Math.asin(f.y.coerceIn(-1.0, 1.0)).toFloat().coerceIn(-1.45f, 1.45f)
+        yaw = atan2(-f.x, f.z).toFloat()
+    }
+
+    // ---- Date / time / place actions (owner 0.8.16) -------------------
+
+    /** Freezes the sky on [instant] and repaints at once. */
+    fun applyInstant(instant: Instant) {
+        virtualEpochSec = instant.epochSecond.toDouble()
+        playing = false
+        refreshTick += 1
+    }
+
+    /** ±1h / ±1d scrub: starts from the live clock when still on Now. */
+    fun scrubBy(seconds: Double) {
+        val base = virtualEpochSec ?: Instant.now().epochSecond.toDouble()
+        val target = (base + seconds).toLong().coerceAtLeast(0L)
+        applyInstant(Instant.ofEpochSecond(target))
+    }
+
+    /** Any past/future date, keeping the current time of day. */
+    fun pickSkyDate() {
+        val zoned = displayInstant.atZone(zone)
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val local = LocalDateTime.of(
+                    LocalDate.of(year, month + 1, day), zoned.toLocalTime()
+                )
+                applyInstant(local.atZone(zone).toInstant())
+            },
+            zoned.year,
+            zoned.monthValue - 1,
+            zoned.dayOfMonth
+        ).show()
+    }
+
+    /** Any time of day for the currently shown date. */
+    fun pickSkyTime() {
+        val zoned = displayInstant.atZone(zone)
+        TimePickerDialog(
+            context,
+            { _, hour, minute ->
+                val local = LocalDateTime.of(
+                    zoned.toLocalDate(), LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+                )
+                applyInstant(local.atZone(zone).toInstant())
+            },
+            zoned.hour,
+            zoned.minute,
+            false
+        ).show()
+    }
+
+    /** Birth Chart chip: jumps to the saved profile's own birth moment. */
+    fun applyBirthChart(profile: ChartProfile) {
+        val pz = runCatching { ZoneId.of(profile.zoneId) }.getOrDefault(zone)
+        val date = runCatching { LocalDate.parse(profile.dateIso) }.getOrNull() ?: return
+        val time = runCatching { LocalTime.parse(profile.timeHms) }.getOrNull() ?: LocalTime.NOON
+        val label = profile.placeLabel.ifBlank { profile.name }
+        place = Place(label, label, profile.lat, profile.lon, pz.id)
+        applyInstant(LocalDateTime.of(date, time).atZone(pz).toInstant())
     }
 
     val screenPos = remember { mutableMapOf<Graha, Offset>() }
+
+    /** One ephemeris frame for [display] at the current place. */
+    suspend fun computeSnapshot(display: Instant): SkyProjectionEngine.SkySnapshot? {
+        val jd = AstroMath.juldayUt(LocalDateTime.ofInstant(display, zone), zone)
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                SkyLiveProvider.snapshot(
+                    context.applicationContext, jd, place.lat, place.lon
+                )
+            }.getOrNull()
+        }
+    }
 
     LaunchedEffect(place) {
         while (true) {
@@ -408,17 +522,20 @@ fun LiveSkyScreen(
             val display = virtualEpochSec?.let { Instant.ofEpochSecond(it.toLong()) }
                 ?: Instant.now()
             displayInstant = display
-            val jd = AstroMath.juldayUt(LocalDateTime.ofInstant(display, zone), zone)
-            val snap = withContext(Dispatchers.IO) {
-                runCatching {
-                    SkyLiveProvider.snapshot(
-                        context.applicationContext, jd, place.lat, place.lon
-                    )
-                }.getOrNull()
-            }
-            if (snap != null) snapshot = snap
+            computeSnapshot(display)?.let { snapshot = it }
             val elapsed = System.currentTimeMillis() - tickStart
             delay((250L - elapsed).coerceAtLeast(16L))
+        }
+    }
+
+    // A date/time/location change repaints immediately — never waits for
+    // the 250 ms tick (owner 0.8.16).
+    LaunchedEffect(refreshTick, place) {
+        if (refreshTick > 0) {
+            val display = virtualEpochSec?.let { Instant.ofEpochSecond(it.toLong()) }
+                ?: Instant.now()
+            displayInstant = display
+            computeSnapshot(display)?.let { snapshot = it }
         }
     }
 
@@ -464,19 +581,20 @@ fun LiveSkyScreen(
             basis = camBasis,
             zoom = zoom,
             selected = selected,
+            cloudsOn = cloudsOn,
+            cloudField = cloudField,
             screenPos = screenPos,
             onTapPlanet = { selected = it },
             onTapEmpty = { selected = null },
             onTransform = { panX, panY, zoomChange ->
-                // Horizontal drag hands yaw back to touch (owner 0.7.5),
-                // continuing from the compass view with no jump.
-                // Vertical-only drag adjusts pitch, compass yaw kept.
-                if (compassOn && panX != 0f) {
-                    syncYawFromCompass()
+                // Any drag pauses the sensor and continues from the exact
+                // sensor pose (no jump); the 🧭 chip is the one-tap
+                // "Live Compass" resume (owner 0.8.16).
+                if (compassOn) {
+                    syncFromSensor()
                     compassOn = false
-                    compassAzimuthDeg = null
                 }
-                if (!compassOn) yaw += panX * 0.005f
+                yaw += panX * 0.005f
                 pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
                 zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
             },
@@ -487,8 +605,9 @@ fun LiveSkyScreen(
         // the toggle lives in the top HUD; Row 2 keeps 4 pills).
         val headingVec = if (Math.abs(camBasis.third.y) < 0.9) camBasis.third else camBasis.second
         val headingDeg = ((Math.toDegrees(atan2(headingVec.x, headingVec.z))) % 360.0 + 360.0) % 360.0
+        // Off = one-tap "Live Compass" resume (owner 0.8.16).
         val compassChipLabel = if (compassOn) "🧭 ${if (displayedHeadingDeg >= 0) displayedHeadingDeg else headingDeg.toInt()}°"
-            else if (tamil) "🧭 திசை" else "🧭 Compass"
+            else if (tamil) "🧭 நேரலை" else "🧭 Live"
 
         // ---- Compact translucent floating top HUD (2 single-line rows) ----
         Column(
@@ -529,21 +648,44 @@ fun LiveSkyScreen(
                 }
                 SkyChip(compassChipLabel, compassOn, compact = true) {
                     if (compassOn) {
-                        syncYawFromCompass()
+                        syncFromSensor()
                         compassOn = false
-                        compassAzimuthDeg = null
                     } else {
                         compassOn = true
                         autoOrbit = false
                     }
                 }
             }
-            Text(
-                "📍 " + place.name(tamil) + " • " +
-                    dateFmt.format(displayInstant.atZone(zone)) + " " + zoneLabel,
-                color = SSKY, fontSize = 11.5.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { showPlacePicker = true }
+            // Collapsible Date/Time/Place bar (owner 0.8.16): any past or
+            // future instant, Now / Birth Chart / +-1h / +-1d scrub and the
+            // place picker, all one tap away and never blocking the sky.
+            SkyTimePlaceBar(
+                tamil = tamil,
+                expanded = timeBarExpanded,
+                dateLabel = dateFmt.format(displayInstant.atZone(zone)) + " " + zoneLabel,
+                placeLabel = place.name(tamil),
+                coordinates = String.format(Locale.US, "%.4f, %.4f", place.lat, place.lon),
+                isLive = isLive,
+                playing = playing,
+                hasBirthChart = profiles.isNotEmpty(),
+                onToggleExpanded = { timeBarExpanded = !timeBarExpanded },
+                onNow = {
+                    virtualEpochSec = null
+                    playing = false
+                    refreshTick += 1
+                },
+                onBirthChart = { profiles.firstOrNull()?.let { applyBirthChart(it) } },
+                onPickDate = { pickSkyDate() },
+                onPickTime = { pickSkyTime() },
+                onOpenPlaces = { showPlacePicker = true },
+                onScrub = { seconds -> scrubBy(seconds) },
+                onTogglePlay = {
+                    if (virtualEpochSec == null) {
+                        virtualEpochSec = Instant.now().epochSecond.toDouble()
+                        refreshTick += 1
+                    }
+                    playing = !playing
+                }
             )
             if (lagnaStrip.isNotBlank()) {
                 // Own line so sign, exact degree and nakshatra-pada are
@@ -553,12 +695,6 @@ fun LiveSkyScreen(
                     color = Color(0xFFF4F7FF), fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (!isLive) {
-                Text(
-                    if (tamil) "⏩ நேர-தாமதம் காட்சி (Time-lapse)" else "⏩ Time-lapse view",
-                    color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
                 )
             }
         }
@@ -588,13 +724,13 @@ fun LiveSkyScreen(
                 val topLabel = if (tamil) "மேல்" else "Top"
                 val orbitLabel = if (tamil) "சுழற்சி" else "Orbit"
                 SkyChip(horizonLabel, pitch in -0.2f..0.05f && !autoOrbit && !compassOn, Modifier.weight(1f), compact = true) {
-                    yaw = 0f; pitch = -0.05f; zoom = 1f; autoOrbit = false; compassOn = false; compassAzimuthDeg = null
+                    yaw = 0f; pitch = -0.05f; zoom = 1f; autoOrbit = false; compassOn = false
                 }
                 SkyChip(domeLabel, pitch < -0.6f && pitch > -1.1f, Modifier.weight(1f), compact = true) {
-                    pitch = -0.85f; zoom = 1f; autoOrbit = false; compassOn = false; compassAzimuthDeg = null
+                    pitch = -0.85f; zoom = 1f; autoOrbit = false; compassOn = false
                 }
                 SkyChip(topLabel, pitch <= -1.1f, Modifier.weight(1f), compact = true) {
-                    pitch = -1.35f; zoom = 0.9f; autoOrbit = false; compassOn = false; compassAzimuthDeg = null
+                    pitch = -1.35f; zoom = 0.9f; autoOrbit = false; compassOn = false
                 }
                 SkyChip("⟳ $orbitLabel", autoOrbit, Modifier.weight(1f), compact = true) {
                     autoOrbit = !autoOrbit
@@ -628,6 +764,13 @@ fun LiveSkyScreen(
                 SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0, Modifier.weight(1f), compact = true) {
                     speedHoursPerSec = 24.0
                 }
+                // One-tap procedural clouds (owner 0.8.16).
+                SkyChip(
+                    (if (cloudsOn) "☁ " else "☁ ✕ ") + (if (tamil) "மேகம்" else "Clouds"),
+                    cloudsOn, Modifier.weight(1f), compact = true
+                ) {
+                    cloudsOn = !cloudsOn
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DockButton("☉", if (tamil) "ஜாதகம்" else "Horoscope", Modifier.weight(1f)) {
@@ -649,6 +792,7 @@ fun LiveSkyScreen(
     if (showPlacePicker) {
         SkyPlacePicker(
             tamil = tamil,
+            current = place,
             onDismiss = { showPlacePicker = false },
             onPick = { picked ->
                 place = picked
@@ -658,6 +802,94 @@ fun LiveSkyScreen(
                 showPlacePicker = false
             }
         )
+    }
+}
+
+/**
+ * Collapsible Date/Time/Place bar (owner 0.8.16).
+ *
+ * Collapsed it is a single line; expanded it offers Now, Birth Chart, a
+ * free past/future date picker, a time picker, ±1 hour / ±1 day scrubbing
+ * with Play/Pause, and the place picker (offline atlas + custom lat/lon).
+ * Every action lands in the caller as a callback so the sky repaints
+ * immediately; nothing here blocks the canvas.
+ */
+@Composable
+private fun SkyTimePlaceBar(
+    tamil: Boolean,
+    expanded: Boolean,
+    dateLabel: String,
+    placeLabel: String,
+    coordinates: String,
+    isLive: Boolean,
+    playing: Boolean,
+    hasBirthChart: Boolean,
+    onToggleExpanded: () -> Unit,
+    onNow: () -> Unit,
+    onBirthChart: () -> Unit,
+    onPickDate: () -> Unit,
+    onPickTime: () -> Unit,
+    onOpenPlaces: () -> Unit,
+    onScrub: (Double) -> Unit,
+    onTogglePlay: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "🕒 " + dateLabel,
+                Modifier.weight(1f).clickable { onPickDate() },
+                color = SSKY, fontSize = 11.5.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "📍 " + placeLabel,
+                Modifier.weight(1f).clickable { onOpenPlaces() },
+                color = SSKY, fontSize = 11.5.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End
+            )
+            Text(
+                if (expanded) " ▾" else " ▸",
+                Modifier.clickable { onToggleExpanded() }.padding(start = 4.dp),
+                color = GOLD, fontSize = 13.sp, fontWeight = FontWeight.Bold
+            )
+        }
+        if (expanded) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            SkyChip(if (tamil) "இப்போது" else "Now", isLive, Modifier.weight(1f), compact = true) {
+                onNow()
+            }
+            if (hasBirthChart) {
+                SkyChip(
+                    if (tamil) "பிறந்த ஜாதகம்" else "Birth Chart",
+                    !isLive && !playing, Modifier.weight(1f), compact = true
+                ) { onBirthChart() }
+            }
+            SkyChip("📅 " + (if (tamil) "நாள்" else "Date"), false, Modifier.weight(1f), compact = true) {
+                onPickDate()
+            }
+            SkyChip("🕒 " + (if (tamil) "நேரம்" else "Time"), false, Modifier.weight(1f), compact = true) {
+                onPickTime()
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            SkyChip("−1d", false, Modifier.weight(1f), compact = true) { onScrub(-86400.0) }
+            SkyChip("−1h", false, Modifier.weight(1f), compact = true) { onScrub(-3600.0) }
+            SkyChip(
+                if (playing) "❚❚ " + (if (tamil) "நிறுத்து" else "Pause")
+                else "▶ " + (if (tamil) "இயக்கு" else "Play"),
+                playing, Modifier.weight(1f), compact = true
+            ) { onTogglePlay() }
+            SkyChip("+1h", false, Modifier.weight(1f), compact = true) { onScrub(3600.0) }
+            SkyChip("+1d", false, Modifier.weight(1f), compact = true) { onScrub(86400.0) }
+        }
+        Text(
+            coordinates + "  ›  " + (if (tamil) "இடம் மாற்று" else "Change place"),
+            Modifier.fillMaxWidth().clickable { onOpenPlaces() },
+            color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        }
     }
 }
 
@@ -800,9 +1032,31 @@ private fun InfoRow(label: String, value: String) {
 }
 
 @Composable
-private fun SkyPlacePicker(tamil: Boolean, onDismiss: () -> Unit, onPick: (Place) -> Unit) {
+private fun SkyPlacePicker(
+    tamil: Boolean,
+    current: Place,
+    onDismiss: () -> Unit,
+    onPick: (Place) -> Unit
+) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    // Custom coordinates (owner 0.8.16): any lat/lon the offline atlas does
+    // not contain. Prefilled with the place the sky is currently showing.
+    var latText by remember {
+        mutableStateOf(String.format(Locale.US, "%.4f", current.lat))
+    }
+    var lonText by remember {
+        mutableStateOf(String.format(Locale.US, "%.4f", current.lon))
+    }
+    fun customPick(): Place? {
+        val la = latText.trim().toDoubleOrNull() ?: return null
+        val lo = lonText.trim().toDoubleOrNull() ?: return null
+        if (la !in -90.0..90.0 || lo !in -180.0..180.0) return null
+        val zoneId = runCatching { ZoneId.systemDefault().id }.getOrDefault("Asia/Kolkata")
+        return Place(
+            "Custom point", "தனிப்புள்ளி", la, lo, zoneId
+        )
+    }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
     var profiles by remember { mutableStateOf<List<ChartProfile>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -835,11 +1089,42 @@ private fun SkyPlacePicker(tamil: Boolean, onDismiss: () -> Unit, onPick: (Place
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextField(
+                        value = latText,
+                        onValueChange = { latText = it },
+                        label = { Text(if (tamil) "அட்சரேகை" else "Latitude") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    TextField(
+                        value = lonText,
+                        onValueChange = { lonText = it },
+                        label = { Text(if (tamil) "தீர்க்கரேகை" else "Longitude") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
+                val custom = customPick()
+                TextButton(
+                    onClick = { custom?.let { onPick(it) } },
+                    enabled = custom != null
+                ) {
+                    Text(
+                        if (tamil) "இந்த ஆயத்தொலைகளைப் பயன்படுத்து"
+                        else "Use these coordinates"
+                    )
+                }
                 Column(
                     Modifier.fillMaxWidth().height(300.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (query.isBlank()) {
+                        PickerRow(
+                            (if (tamil) "தற்போதைய இடம்" else "Current place") +
+                                " • " + current.name(tamil),
+                            current
+                        ) { onPick(it) }
                         PickerRow(if (tamil) "திருச்சி (இயல்புநிலை)" else "Trichy (default)", trichy) { onPick(it) }
                         Text(if (tamil) "அடிக்கடி பயன்படுத்தியவை" else "Frequent places",
                             color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -914,6 +1199,8 @@ private fun SkyCanvas(
     basis: Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3>,
     zoom: Float,
     selected: Graha?,
+    cloudsOn: Boolean,
+    cloudField: SkyProjectionEngine.SkyCloudField,
     screenPos: MutableMap<Graha, Offset>,
     onTapPlanet: (Graha) -> Unit,
     onTapEmpty: () -> Unit,
@@ -964,7 +1251,6 @@ private fun SkyCanvas(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
-    val shadowPaint = remember { Paint().apply { isAntiAlias = true } }
 
     Canvas(
         modifier
@@ -997,21 +1283,17 @@ private fun SkyCanvas(
         val proj = SkyProjector(cx, cy, scale, basis)
 
         val state = snap?.state ?: SkyProjectionEngine.SkyState.NIGHT
-        val palette = when (state) {
-            SkyProjectionEngine.SkyState.DAY -> listOf(
-                Color(0xFF1B4F9C), Color(0xFF5FA8E8), Color(0xFFCDEBF7)
-            )
-            SkyProjectionEngine.SkyState.CIVIL_TWILIGHT -> listOf(
-                Color(0xFF141B4D), Color(0xFF5B3A72), Color(0xFFE88A5A)
-            )
-            SkyProjectionEngine.SkyState.NAUTICAL_TWILIGHT -> listOf(
-                Color(0xFF0A1230), Color(0xFF1D2A5C), Color(0xFF3E4A7A)
-            )
-            SkyProjectionEngine.SkyState.NIGHT -> listOf(
-                Color(0xFF040814), Color(0xFF0B1633), Color(0xFF12224A)
-            )
+        // Dynamic multi-stop atmosphere (owner 0.8.16): the palette is a
+        // continuous function of the Sun's altitude, so time-lapse sweeps
+        // day → civil → nautical → night instead of switching bands.
+        val atmosphere = SkyProjectionEngine.atmosphere(snap?.sunAltitudeDeg ?: -40.0)
+        val stops = atmosphere.stops.map { stop ->
+            stop.fraction to Color(stop.red, stop.green, stop.blue)
         }
-        drawRect(Brush.verticalGradient(palette), size = size)
+        drawRect(
+            Brush.verticalGradient(*stops.toTypedArray()),
+            size = size
+        )
 
         val snapshot = snap
         if (snapshot == null) return@Canvas
@@ -1020,22 +1302,39 @@ private fun SkyCanvas(
         val lon = snapshot.longitudeDeg
         val ayan = snapshot.ayanamsaDeg
 
-        // Sun glow (day / twilight).
+        // Sun glow + warm twilight band toward the Sun (owner 0.8.16).
         val sunPlanet = snapshot.planets.firstOrNull { it.graha == Graha.SUN }
-        if (sunPlanet != null && state != SkyProjectionEngine.SkyState.NIGHT) {
+        if (sunPlanet != null) {
             val (sx, sy, _) = proj.project(sunPlanet.dome)
-            val glowColor = when (state) {
-                SkyProjectionEngine.SkyState.DAY -> Color(0xFFFFF3C4)
-                else -> Color(0xFFFF9E57)
+            // Atmospheric warm band: strongest with the Sun on the horizon.
+            if (atmosphere.sunWarmth > 0.01f) {
+                val warmRadius = minOf(w, h) * (0.62f + 0.30f * atmosphere.sunWarmth)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(
+                            Color(0xFFFF9A4D).copy(alpha = 0.50f * atmosphere.sunWarmth),
+                            Color(0xFFFF6E4A).copy(alpha = 0.22f * atmosphere.sunWarmth),
+                            Color.Transparent
+                        ),
+                        center = Offset(sx, sy), radius = warmRadius
+                    ),
+                    radius = warmRadius, center = Offset(sx, sy)
+                )
             }
-            val gr = minOf(w, h) * 0.55f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(glowColor.copy(alpha = 0.5f), Color.Transparent),
-                    center = Offset(sx, sy), radius = gr
-                ),
-                radius = gr, center = Offset(sx, sy)
-            )
+            if (state != SkyProjectionEngine.SkyState.NIGHT) {
+                val glowColor = when (state) {
+                    SkyProjectionEngine.SkyState.DAY -> Color(0xFFFFF3C4)
+                    else -> Color(0xFFFF9E57)
+                }
+                val gr = minOf(w, h) * 0.55f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(glowColor.copy(alpha = 0.5f), Color.Transparent),
+                        center = Offset(sx, sy), radius = gr
+                    ),
+                    radius = gr, center = Offset(sx, sy)
+                )
+            }
         }
 
         // Stars + Milky Way (twilight / night), fixed in RA/Dec so they
@@ -1070,6 +1369,45 @@ private fun SkyCanvas(
                 drawCircle(
                     Color(0xFFFFFFFF).copy(alpha = a.coerceIn(0f, 1f)),
                     radius = (0.8f + s.size * 1.3f).dp.toPx(), center = Offset(x, y)
+                )
+            }
+        }
+
+        // Procedural cloud field (owner 0.8.16): 18–24 multi-puff clusters in
+        // the 8°–65° band, drifting with the wind and tinted by the Sun's
+        // altitude and angular distance, projected through the same camera
+        // basis so the clouds turn with the sky.
+        if (cloudsOn) {
+            val puffs = cloudField.puffsAt(
+                snapshot.jdUt, snapshot.sunAltitudeDeg, snapshot.sunAzimuthDeg
+            )
+            val projected = puffs.mapNotNull { puff ->
+                val (x, y, depth) = proj.project(puff.dome)
+                if (depth <= -1.0f) null else Triple(puff, Offset(x, y), depth)
+            }.sortedBy { it.third }
+            for ((puff, pos, depth) in projected) {
+                if (pos.x < -180f || pos.x > w + 180f || pos.y < -180f || pos.y > h + 180f) continue
+                val tint = SkyProjectionEngine.cloudTint(
+                    snapshot.sunAltitudeDeg, puff.sunProximity, puff.opacity
+                )
+                val radius = (Math.toRadians(puff.radiusDeg) * scale)
+                    .toFloat()
+                    .coerceIn(6.dp.toPx(), minOf(w, h) * 0.45f)
+                val fade = ((depth + 2.6f) / 3.6f).coerceIn(0.18f, 1f)
+                val core = Color(
+                    tint.red.coerceIn(0f, 1f),
+                    tint.green.coerceIn(0f, 1f),
+                    tint.blue.coerceIn(0f, 1f),
+                    (tint.alpha * fade).coerceIn(0f, 1f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(core, core.copy(alpha = core.alpha * 0.6f), Color.Transparent),
+                        center = pos,
+                        radius = radius
+                    ),
+                    radius = radius,
+                    center = pos
                 )
             }
         }
@@ -1181,18 +1519,27 @@ private fun SkyCanvas(
             val altForShadow = altitudeDeg.coerceIn(6.0, 82.0)
             val sunDir = SkyProjectionEngine.domeUnit(altForShadow, azimuthDeg)
             if (sunDir.y <= 0.01) return
+            // Shadow geometry from the engine (owner 0.7.5 / 0.8.16): the
+            // ground shadow points exactly opposite the Sun and its length is
+            // shadowLengthScale(altitude) — long at dawn, short at noon.
+            val lengthScale = SkyProjectionEngine.shadowLengthScale(altitudeDeg)
+            val shadowDir = SkyProjectionEngine.domeUnit(
+                0.0, SkyProjectionEngine.shadowAzimuthDeg(azimuthDeg)
+            )
             val sideVec = SkyProjectionEngine.domeUnit(
                 0.0, SkyProjectionEngine.shadowAzimuthDeg(azimuthDeg) + 90.0
             )
             val heightU = 0.074 // figure height in dome units (x1.35 readable)
             val shadowColor = Color(0xFF0E1626) // dark navy-charcoal
             fun shadowPoint(side: Double, height: Double): Offset {
-                val px = sideVec.x * side * heightU
-                val py = height * heightU
-                val pz = sideVec.z * side * heightU
-                val k = py / sunDir.y
+                val sideOffset = side * heightU
+                val groundReach = height * heightU * lengthScale
                 val (gx, gy, _) = proj.project(
-                    SkyProjectionEngine.Vec3(px - sunDir.x * k, 0.0, pz - sunDir.z * k)
+                    SkyProjectionEngine.Vec3(
+                        sideVec.x * sideOffset + shadowDir.x * groundReach,
+                        0.0,
+                        sideVec.z * sideOffset + shadowDir.z * groundReach
+                    )
                 )
                 return Offset(gx, gy)
             }
@@ -1230,9 +1577,13 @@ private fun SkyCanvas(
             drawPath(headPath, shadowColor.copy(alpha = alpha))
         }
         if (sunPlanet != null && sunPlanet.altitudeDeg > 0.5) {
+            // Fades out with the Sun through twilight (owner 0.8.16).
+            val twilightFade = ((sunPlanet.altitudeDeg + 1.0) / 11.0)
+                .coerceIn(0.0, 1.0).toFloat()
             drawHumanShadow(
                 sunPlanet.azimuthDeg, sunPlanet.altitudeDeg,
-                SkyProjectionEngine.shadowAlpha(sunPlanet.altitudeDeg)
+                SkyProjectionEngine.shadowAlpha(sunPlanet.altitudeDeg) *
+                    (0.25f + 0.75f * twilightFade)
             )
         } else {
             val moonBody = snapshot.planets.firstOrNull { it.graha == Graha.MOON }
@@ -1280,6 +1631,46 @@ private fun SkyCanvas(
             }
         }
 
+        // Phase-accurate Moon (owner 0.8.16): a lit limb arc plus an
+        // elliptical terminator whose semi-axis is |1 − 2·illumination|,
+        // so new → crescent → half → gibbous → full all read correctly.
+        fun drawMoonDisc(pos: Offset, r: Float, alpha: Float, phaseDeg: Double) {
+            val illum = SkyProjectionEngine.moonIllumination(phaseDeg).toFloat().coerceIn(0f, 1f)
+            val moonColor = Color(0xFFE8EDF7)
+            drawCircle(Color(0xFF2B3550).copy(alpha = alpha), radius = r, center = pos)
+            if (illum >= 0.985f) {
+                drawCircle(moonColor.copy(alpha = alpha), radius = r, center = pos)
+                return
+            }
+            if (illum <= 0.015f) return
+            val waxing = phaseDeg < 180.0
+            val side = if (waxing) 1f else -1f
+            // > 0 = crescent, < 0 = gibbous.
+            val k = 1f - 2f * illum
+            val lit = androidx.compose.ui.graphics.Path().apply {
+                moveTo(pos.x, pos.y - r)
+                arcTo(
+                    androidx.compose.ui.geometry.Rect(
+                        pos.x - r, pos.y - r, pos.x + r, pos.y + r
+                    ),
+                    -90f, 180f * side, false
+                )
+                val ex = (r * abs(k)).coerceAtLeast(0.35f)
+                arcTo(
+                    androidx.compose.ui.geometry.Rect(
+                        pos.x - ex, pos.y - r, pos.x + ex, pos.y + r
+                    ),
+                    90f, if (k > 0f) -180f * side else 180f * side, false
+                )
+                close()
+            }
+            drawPath(lit, moonColor.copy(alpha = alpha))
+            drawCircle(
+                Color(0xFFB9CCF5).copy(alpha = 0.22f * alpha),
+                radius = r, center = pos, style = Stroke(1.dp.toPx())
+            )
+        }
+
         // Depth-sorted orbs (far → near).
         val twT = (jd * 86400.0 % 628.0).toFloat()
         for (it in items.sortedBy { item -> item.depth }) {
@@ -1308,21 +1699,24 @@ private fun SkyCanvas(
                     )
                 }
             }
-            drawCircle(col.copy(alpha = alpha), radius = r, center = pos)
-            if (p.graha == Graha.MOON) {
-                val illum = SkyProjectionEngine.moonIllumination(snapshot.moonPhaseDeg).toFloat()
-                if (illum < 0.985f) {
-                    val shadowDx = r * (1f - 2f * illum)
-                    shadowPaint.color = Color(0xFF33415E).copy(alpha = 0.85f * alpha).toArgb()
-                    val clip = AndroidPath().apply {
-                        addCircle(pos.x, pos.y, r, AndroidPath.Direction.CW)
-                    }
-                    val nc = drawContext.canvas.nativeCanvas
-                    nc.save()
-                    nc.clipPath(clip)
-                    nc.drawCircle(pos.x + shadowDx, pos.y, r, shadowPaint)
-                    nc.restore()
+            // Polished Sun halo (owner 0.8.16): soft disc + concentric rings.
+            if (p.graha == Graha.SUN && state != SkyProjectionEngine.SkyState.NIGHT) {
+                drawCircle(
+                    Color(0xFFFFF3C4).copy(alpha = 0.16f * alpha),
+                    radius = r * 5.2f, center = pos
+                )
+                for (ring in 1..2) {
+                    drawCircle(
+                        Color(0xFFFFE7A3).copy(alpha = (0.24f / ring) * alpha),
+                        radius = r * (2.4f + ring * 1.6f), center = pos,
+                        style = Stroke(1.1.dp.toPx())
+                    )
                 }
+            }
+            if (p.graha == Graha.MOON) {
+                drawMoonDisc(pos, r, alpha, snapshot.moonPhaseDeg)
+            } else {
+                drawCircle(col.copy(alpha = alpha), radius = r, center = pos)
             }
             if (p.graha == selected) {
                 drawCircle(

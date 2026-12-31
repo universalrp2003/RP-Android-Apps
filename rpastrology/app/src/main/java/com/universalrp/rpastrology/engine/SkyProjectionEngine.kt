@@ -387,4 +387,437 @@ object SkyProjectionEngine {
             state = skyState(sun?.altitudeDeg ?: 0.0)
         )
     }
+
+    // ------------------------------------------------------------------
+    // 360° gimbal-lock-free camera basis (owner 0.8.16)
+    // ------------------------------------------------------------------
+
+    /** Level reference basis: right = East, up = Zenith, forward = North. */
+    fun levelBasis(): Triple<Vec3, Vec3, Vec3> = yawPitchBasis(0.0, 0.0)
+
+    /**
+     * Orthonormal (right, up, forward) triple in dome coordinates from a
+     * right hint and a forward hint. The convention matches
+     * [yawPitchBasis]/[basisFromDeviceVectors] (forward = right × up), so
+     * every camera source can be mixed without flipping the sky.
+     */
+    fun orthonormalBasis(rHint: Vec3, fHint: Vec3): Triple<Vec3, Vec3, Vec3> {
+        val f = unitVec(fHint) ?: return levelBasis()
+        val rOrtho = unitVec(minusVec(rHint, scaleVec(f, dotVec(rHint, f)))) ?: return levelBasis()
+        // Same handedness as yawPitchBasis: forward = right x up, so
+        // up = forward x right and right = up x forward.
+        val u = cross(f, rOrtho)
+        val rFinal = unitVec(cross(u, f)) ?: rOrtho
+        return Triple(rFinal, u, f)
+    }
+
+    /**
+     * Rotationally smooth camera basis (owner 0.8.16).
+     *
+     * The sensor path (rotation vector → world right/up/forward) is fed
+     * here sample by sample. Instead of filtering Euler yaw/pitch — which
+     * gimbal-locks at the zenith and flips through 180° — the three basis
+     * vectors are low-passed as vectors and then re-orthonormalised with
+     * Gram-Schmidt, so:
+     *
+     *  * the basis is orthonormal after every update (no drift, no skew),
+     *  * pointing straight up (zenith), straight down (nadir), full 360°
+     *    yaw turns and any roll stay continuous — there is no angle to
+     *    wrap, and no singular pose,
+     *  * a near-opposite sample snaps to the new pose instead of lerping
+     *    through a zero-length vector, so no NaN can ever reach the renderer.
+     *
+     * [alpha] is the per-sample blend (1 = no smoothing, 0.25 ≈ ~4-sample
+     * time constant at the 60 Hz sensor rate).
+     */
+    class BasisSmoother(private val alpha: Double = 0.25) {
+
+        private var current: Triple<Vec3, Vec3, Vec3>? = null
+
+        /** Last accepted basis (null until the first valid sample). */
+        val basis: Triple<Vec3, Vec3, Vec3>? get() = current
+
+        fun reset() {
+            current = null
+        }
+
+        /**
+         * Folds one raw sensor basis (world right/up/forward, already in
+         * dome coordinates) into the smoothed basis and returns it.
+         */
+        fun update(
+            rawRight: Vec3,
+            rawUp: Vec3,
+            rawForward: Vec3
+        ): Triple<Vec3, Vec3, Vec3> {
+            val f = unitVec(rawForward)
+            val r = unitVec(rawRight)
+            val u = unitVec(rawUp)
+            if (f == null || r == null || u == null) {
+                return current ?: SkyProjectionEngine.levelBasis()
+            }
+            val previous = current
+            if (previous == null) {
+                val first = SkyProjectionEngine.orthonormalBasis(r, f)
+                current = first
+                return first
+            }
+            val smoothedForward = smoothUnitVector(previous.third, f, alpha)
+            val smoothedRightHint = smoothUnitVector(previous.first, r, alpha)
+            val next = SkyProjectionEngine.orthonormalBasis(smoothedRightHint, smoothedForward)
+            current = next
+            return next
+        }
+
+        /**
+         * Basis straight from Android's three device axes expressed in dome
+         * coordinates (screen right, screen up, out-of-screen normal). The
+         * camera looks along −(out of screen), i.e. out of the phone's back.
+         */
+        fun updateFromDeviceAxes(
+            screenRight: Vec3,
+            screenUp: Vec3,
+            outOfScreen: Vec3
+        ): Triple<Vec3, Vec3, Vec3> =
+            update(screenRight, screenUp, scaleVec(outOfScreen, -1.0))
+    }
+
+    // ------------------------------------------------------------------
+    // Dynamic atmosphere (owner 0.8.16)
+    // ------------------------------------------------------------------
+
+    /** One vertical gradient stop, zenith (0) → horizon (1), linear RGB. */
+    data class AtmosphereStop(val fraction: Float, val red: Float, val green: Float, val blue: Float)
+
+    /** Multi-stop sky gradient plus the warm band strength toward the Sun. */
+    data class Atmosphere(
+        val stops: List<AtmosphereStop>,
+        /** 0..1 strength of the warmer band around the Sun (twilight). */
+        val sunWarmth: Float
+    )
+
+    /** Anchor palettes: 5 stops each, from the zenith down to the horizon. */
+    private val ATMOSPHERE_DAY = listOf(
+        AtmosphereStop(0.00f, 0.055f, 0.220f, 0.470f),
+        AtmosphereStop(0.28f, 0.130f, 0.370f, 0.680f),
+        AtmosphereStop(0.52f, 0.270f, 0.560f, 0.840f),
+        AtmosphereStop(0.76f, 0.560f, 0.780f, 0.930f),
+        AtmosphereStop(1.00f, 0.840f, 0.930f, 0.980f)
+    )
+
+    private val ATMOSPHERE_CIVIL = listOf(
+        AtmosphereStop(0.00f, 0.045f, 0.065f, 0.215f),
+        AtmosphereStop(0.28f, 0.160f, 0.135f, 0.340f),
+        AtmosphereStop(0.52f, 0.380f, 0.220f, 0.410f),
+        AtmosphereStop(0.76f, 0.760f, 0.380f, 0.360f),
+        AtmosphereStop(1.00f, 0.960f, 0.590f, 0.300f)
+    )
+
+    private val ATMOSPHERE_NAUTICAL = listOf(
+        AtmosphereStop(0.00f, 0.018f, 0.030f, 0.095f),
+        AtmosphereStop(0.28f, 0.050f, 0.075f, 0.205f),
+        AtmosphereStop(0.52f, 0.105f, 0.145f, 0.340f),
+        AtmosphereStop(0.76f, 0.190f, 0.225f, 0.440f),
+        AtmosphereStop(1.00f, 0.300f, 0.320f, 0.530f)
+    )
+
+    private val ATMOSPHERE_NIGHT = listOf(
+        AtmosphereStop(0.00f, 0.008f, 0.016f, 0.055f),
+        AtmosphereStop(0.28f, 0.022f, 0.040f, 0.110f),
+        AtmosphereStop(0.52f, 0.040f, 0.070f, 0.175f),
+        AtmosphereStop(0.76f, 0.062f, 0.100f, 0.235f),
+        AtmosphereStop(1.00f, 0.095f, 0.135f, 0.290f)
+    )
+
+    /** Smooth 0..1 ramp used between the atmosphere anchors. */
+    private fun smoothStep(t: Double): Double {
+        val x = t.coerceIn(0.0, 1.0)
+        return x * x * (3.0 - 2.0 * x)
+    }
+
+    private fun blendPalettes(
+        from: List<AtmosphereStop>,
+        to: List<AtmosphereStop>,
+        t: Double
+    ): List<AtmosphereStop> {
+        val f = smoothStep(t).toFloat()
+        return from.indices.map { i ->
+            val a = from[i]
+            val b = to[i]
+            AtmosphereStop(
+                fraction = a.fraction + (b.fraction - a.fraction) * f,
+                red = a.red + (b.red - a.red) * f,
+                green = a.green + (b.green - a.green) * f,
+                blue = a.blue + (b.blue - a.blue) * f
+            )
+        }
+    }
+
+    /**
+     * Five-stop sky gradient keyed on the Sun's altitude: DAY blends into
+     * CIVIL twilight (whose lowest stop is the warm orange band) between
+     * +6° and 0°, CIVIL into NAUTICAL indigo down to −18°, and NAUTICAL
+     * into NIGHT below that. Every value is a pure function of the
+     * altitude, so the sky never jumps between states and time-lapse
+     * scrubbing sweeps the whole palette continuously.
+     */
+    fun atmosphere(sunAltitudeDeg: Double): Atmosphere {
+        val alt = sunAltitudeDeg
+        val stops = when {
+            alt >= 6.0 -> ATMOSPHERE_DAY
+            alt >= 0.0 -> blendPalettes(ATMOSPHERE_CIVIL, ATMOSPHERE_DAY, alt / 6.0)
+            alt >= -6.0 -> blendPalettes(ATMOSPHERE_NAUTICAL, ATMOSPHERE_CIVIL, (alt + 6.0) / 6.0)
+            alt >= -18.0 -> blendPalettes(ATMOSPHERE_NIGHT, ATMOSPHERE_NAUTICAL, (alt + 18.0) / 12.0)
+            else -> ATMOSPHERE_NIGHT
+        }
+        // Warm band toward the Sun: strongest with the Sun at the horizon,
+        // gone by ~12° above or below it (daylight / deep night).
+        val warmth = ((12.0 - abs(alt)) / 12.0).coerceIn(0.0, 1.0)
+        return Atmosphere(stops = stops, sunWarmth = smoothStep(warmth * 1.15).toFloat())
+    }
+
+    // ------------------------------------------------------------------
+    // Procedural cloud field (owner 0.8.16)
+    // ------------------------------------------------------------------
+
+    /** One puff of a cloud cluster, placed on the observer's sky dome. */
+    data class CloudPuff(
+        /** Index of the cluster this puff belongs to. */
+        val clusterIndex: Int,
+        /** Cluster centre (local horizon coordinates, degrees). */
+        val clusterAltitudeDeg: Double,
+        val clusterAzimuthDeg: Double,
+        /** Puff centre (local horizon coordinates, degrees). */
+        val altitudeDeg: Double,
+        val azimuthDeg: Double,
+        /** Angular radius of the puff, degrees. */
+        val radiusDeg: Double,
+        /** Base opacity 0..1 from the generator. */
+        val opacity: Float,
+        /** Unit dome direction of the puff centre. */
+        val dome: Vec3,
+        /** 1 when the puff sits next to the Sun, 0 when far from it. */
+        val sunProximity: Float
+    )
+
+    /** Linear-RGB cloud tint (the UI converts it to its own Color type). */
+    data class CloudTint(val red: Float, val green: Float, val blue: Float, val alpha: Float)
+
+    /**
+     * Deterministic multi-puff cloud field (owner 0.8.16).
+     *
+     * 18–24 clusters, each built from 3–6 overlapping puffs, live in the
+     * 8°–65° altitude band. Nothing is random at draw time: the clusters
+     * are generated once from a fixed seed with an explicit xorshift64
+     * (identical on every JVM/device), and each frame only applies the
+     * wind drift to the cluster azimuth, so scrubbing the time bar moves
+     * the same clouds across the same sky forever.
+     */
+    class SkyCloudField private constructor(
+        val seed: Long,
+        private val clusters: List<Cluster>
+    ) {
+
+        private data class PuffSpec(
+            val offsetAltDeg: Double,
+            val offsetAzDeg: Double,
+            val radiusDeg: Double,
+            val opacity: Float
+        )
+
+        private data class Cluster(
+            val centreAltitudeDeg: Double,
+            val centreAzimuthDeg: Double,
+            val driftDegPerHour: Double,
+            val puffs: List<PuffSpec>
+        )
+
+        /** Number of clusters (always inside [MIN_CLUSTERS], [MAX_CLUSTERS]). */
+        val clusterCount: Int get() = clusters.size
+
+        /** Largest puff radius in the field, degrees (UI sizing hint). */
+        val maxPuffRadiusDeg: Double
+            get() = clusters.maxOfOrNull { c -> c.puffs.maxOfOrNull { it.radiusDeg } ?: 0.0 } ?: 0.0
+
+        /**
+         * Puffs for instant [jdUt], tinted inputs for the Sun. Every puff
+         * keeps a unit [CloudPuff.dome] direction; altitudes stay inside
+         * [MIN_ALTITUDE_DEG]..[MAX_ALTITUDE_DEG] after the wind drift.
+         */
+        fun puffsAt(
+            jdUt: Double,
+            sunAltitudeDeg: Double,
+            sunAzimuthDeg: Double
+        ): List<CloudPuff> {
+            val hours = ((jdUt - 2451545.0) * 24.0).let { if (it.isFinite()) it % 48.0 else 0.0 }
+            val sunDome = SkyProjectionEngine.domeUnit(sunAltitudeDeg, sunAzimuthDeg)
+            val out = ArrayList<CloudPuff>(clusters.size * 4)
+            clusters.forEachIndexed { index, cluster ->
+                val az = AstroMath.normalize360(
+                    cluster.centreAzimuthDeg + cluster.driftDegPerHour * hours
+                )
+                val centre = SkyProjectionEngine.domeUnit(cluster.centreAltitudeDeg, az)
+                // Local tangent plane at the cluster centre.
+                val altRad = Math.toRadians(cluster.centreAltitudeDeg)
+                val azRad = Math.toRadians(az)
+                val eastT = Vec3(cos(azRad), 0.0, -sin(azRad))
+                val upT = Vec3(-sin(altRad) * sin(azRad), cos(altRad), -sin(altRad) * cos(azRad))
+                for (puff in cluster.puffs) {
+                    val dAz = Math.toRadians(puff.offsetAzDeg)
+                    val dAlt = Math.toRadians(puff.offsetAltDeg)
+                    val dir = unitVec(
+                        Vec3(
+                            centre.x + eastT.x * dAz + upT.x * dAlt,
+                            centre.y + eastT.y * dAz + upT.y * dAlt,
+                            centre.z + eastT.z * dAz + upT.z * dAlt
+                        )
+                    ) ?: centre
+                    val alt = Math.toDegrees(Math.asin(dir.y.coerceIn(-1.0, 1.0)))
+                        .coerceIn(MIN_ALTITUDE_DEG, MAX_ALTITUDE_DEG)
+                    val puffAz = AstroMath.normalize360(Math.toDegrees(atan2(dir.x, dir.z)))
+                    val dome = SkyProjectionEngine.domeUnit(alt, puffAz)
+                    val separation = Math.toDegrees(
+                        kotlin.math.acos(dotVec(dome, sunDome).coerceIn(-1.0, 1.0))
+                    )
+                    out += CloudPuff(
+                        clusterIndex = index,
+                        clusterAltitudeDeg = cluster.centreAltitudeDeg,
+                        clusterAzimuthDeg = az,
+                        altitudeDeg = alt,
+                        azimuthDeg = puffAz,
+                        radiusDeg = puff.radiusDeg,
+                        opacity = puff.opacity,
+                        dome = dome,
+                        sunProximity = (1.0 - separation / 100.0).coerceIn(0.0, 1.0).toFloat()
+                    )
+                }
+            }
+            return out
+        }
+
+        companion object {
+            const val MIN_ALTITUDE_DEG: Double = 8.0
+            const val MAX_ALTITUDE_DEG: Double = 65.0
+            const val MIN_CLUSTERS: Int = 18
+            const val MAX_CLUSTERS: Int = 24
+            const val DEFAULT_SEED: Long = 20261230L
+
+            /** Builds the field once from [seed] (18–24 clusters). */
+            fun generate(
+                seed: Long = DEFAULT_SEED,
+                clusterCount: Int = 21
+            ): SkyCloudField {
+                val rnd = SkyRandom(seed)
+                val count = clusterCount.coerceIn(MIN_CLUSTERS, MAX_CLUSTERS)
+                val clusters = ArrayList<Cluster>(count)
+                repeat(count) {
+                    // Centres sit at least one puff-width inside the band so
+                    // the puffs themselves never leave 8°–65°.
+                    val alt = rnd.nextDouble(MIN_ALTITUDE_DEG + 7.0, MAX_ALTITUDE_DEG - 7.0)
+                    val az = rnd.nextDouble(0.0, 360.0)
+                    // Coherent prevailing wind with a little per-cluster shear.
+                    val drift = 0.55 + rnd.nextDouble(0.0, 0.9)
+                    val puffCount = 3 + rnd.nextInt(4) // 3..6
+                    val puffs = ArrayList<PuffSpec>(puffCount)
+                    repeat(puffCount) {
+                        puffs += PuffSpec(
+                            offsetAltDeg = rnd.nextDouble(-5.5, 5.5),
+                            offsetAzDeg = rnd.nextDouble(-7.0, 7.0),
+                            radiusDeg = rnd.nextDouble(1.6, 4.4),
+                            opacity = rnd.nextDouble(0.30, 0.85).toFloat()
+                        )
+                    }
+                    clusters += Cluster(alt, az, drift, puffs)
+                }
+                return SkyCloudField(seed, clusters)
+            }
+        }
+    }
+
+    /**
+     * Cloud colour for one puff: warm sunlit cream by day (warmer the
+     * closer the puff sits to the Sun), rose-grey at twilight, and a cool
+     * slate at night so clouds read as darker than the star field.
+     */
+    fun cloudTint(
+        sunAltitudeDeg: Double,
+        sunProximity: Float,
+        opacity: Float
+    ): CloudTint {
+        val proximity = sunProximity.coerceIn(0f, 1f)
+        val day = ((sunAltitudeDeg - 2.0) / 18.0).coerceIn(0.0, 1.0).toFloat()
+        val night = ((-sunAltitudeDeg - 4.0) / 12.0).coerceIn(0.0, 1.0).toFloat()
+        val dim = (1.0f - 0.35f * night).coerceIn(0.4f, 1f)
+        val litR = (0.97f + 0.03f * proximity)
+        val litG = (0.95f + 0.02f * proximity)
+        val litB = (0.93f - 0.06f * proximity)
+        val nightR = 0.34f * dim
+        val nightG = 0.38f * dim
+        val nightB = 0.46f * dim
+        val red = (nightR + (litR - nightR) * day).coerceIn(0f, 1f)
+        val green = (nightG + (litG - nightG) * day).coerceIn(0f, 1f)
+        val blue = (nightB + (litB - nightB) * day).coerceIn(0f, 1f)
+        val alpha = (opacity.coerceIn(0f, 1f) * (0.85f - 0.35f * night)).coerceIn(0.05f, 0.9f)
+        return CloudTint(red, green, blue, alpha)
+    }
+}
+
+/** Small explicit xorshift64 PRNG: identical output on every platform. */
+private class SkyRandom(seed: Long) {
+    private var state: Long = if (seed == 0L) 0x2545F4914F6CDD1DL else seed
+
+    fun nextLong(): Long {
+        var x = state
+        x = x xor (x shl 13)
+        x = x xor (x ushr 7)
+        x = x xor (x shl 17)
+        state = x
+        return x
+    }
+
+    fun nextDouble(): Double =
+        (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
+
+    fun nextDouble(min: Double, max: Double): Double = min + nextDouble() * (max - min)
+
+    fun nextInt(bound: Int): Int = (nextDouble() * bound).toInt().coerceIn(0, bound - 1)
+}
+
+// ---------------------------------------------------------------------
+// File-private vector helpers shared by the camera basis and the cloud
+// field (top-level so nested classes can use them directly).
+// ---------------------------------------------------------------------
+
+/** Unit vector, or null when the input is degenerate (zero/NaN). */
+private fun unitVec(v: SkyProjectionEngine.Vec3): SkyProjectionEngine.Vec3? {
+    val len = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+    if (!len.isFinite() || len < 1e-9) return null
+    return SkyProjectionEngine.Vec3(v.x / len, v.y / len, v.z / len)
+}
+
+private fun dotVec(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): Double =
+    a.x * b.x + a.y * b.y + a.z * b.z
+
+private fun scaleVec(a: SkyProjectionEngine.Vec3, k: Double): SkyProjectionEngine.Vec3 =
+    SkyProjectionEngine.Vec3(a.x * k, a.y * k, a.z * k)
+
+private fun minusVec(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): SkyProjectionEngine.Vec3 =
+    SkyProjectionEngine.Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** Exponential low-pass of two unit vectors; never collapses to zero. */
+private fun smoothUnitVector(
+    previous: SkyProjectionEngine.Vec3,
+    next: SkyProjectionEngine.Vec3,
+    alpha: Double
+): SkyProjectionEngine.Vec3 {
+    val t = alpha.coerceIn(0.01, 1.0)
+    // A near-opposite sample (a genuine 180° jump) would lerp through the
+    // origin; snapping to the fresh sample keeps the basis orthonormal.
+    if (dotVec(previous, next) < -0.9) return next
+    val blended = SkyProjectionEngine.Vec3(
+        previous.x + (next.x - previous.x) * t,
+        previous.y + (next.y - previous.y) * t,
+        previous.z + (next.z - previous.z) * t
+    )
+    return unitVec(blended) ?: next
 }

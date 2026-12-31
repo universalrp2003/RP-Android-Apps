@@ -284,9 +284,10 @@ class BtrEngineTest {
         }
         // 361 samples at 5 s steps group into far fewer windows.
         assertTrue("windows=${candidates.size}", candidates.size in 1..250)
-        // Ranking (owner 0.8.12): positive matches desc, positive
-        // score desc, capped total desc, then closest. (All events
-        // here are positive, so positive score == total score.)
+        // Ranking (owner 0.8.16): passed events desc, total score desc,
+        // then closest. (All events here are positive, so passed events
+        // == positive matches and total score == positive score, which is
+        // why this 0.8.12 assertion still holds verbatim.)
         fun posMatches(c: BtrEngine.EventCandidate) =
             c.perEvent.count { !it.event.negative && it.matches }
         fun posScore(c: BtrEngine.EventCandidate) =
@@ -723,17 +724,19 @@ class BtrEngineTest {
             assertTrue(c.totalScore <= posScore(c) + minOf(negScore, 2.5) + 1e-9)
             assertTrue(c.totalScore >= posScore(c) - 1e-9)
         }
-        // Ranking: >= 1 positive match always outranks 0; then positive
-        // score, then capped total (lexicographic, non-increasing).
+        // Ranking (owner 0.8.16): events passed desc (a held negative
+        // anchor is a pass), then capped total desc, then closeness to the
+        // entered birth time — the raw score can never promote a window
+        // that satisfies fewer events.
         for (i in 0 until candidates.size - 1) {
             val a = candidates[i]
             val b = candidates[i + 1]
-            assertTrue(
-                posMatches(a) > posMatches(b) ||
-                    (posMatches(a) == posMatches(b) && posScore(a) > posScore(b)) ||
-                    (posMatches(a) == posMatches(b) && posScore(a) == posScore(b) &&
-                        a.totalScore >= b.totalScore)
-            )
+            assertTrue(candidates.toString(), a.passedCount >= b.passedCount)
+            if (a.passedCount == b.passedCount) {
+                assertTrue(candidates.toString(), a.totalScore >= b.totalScore - 1e-9)
+            }
+            // The capped-total invariant itself is unchanged.
+            assertTrue(posMatches(a) >= 0 && posScore(a) >= 0.0)
         }
     }
 

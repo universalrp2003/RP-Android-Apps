@@ -8,14 +8,16 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** 0.8.15 / code 42, published 30 December 2026 as a signed
-  release (`RP-Astrology-v0.8.15.apk`, 12,238,598 bytes, SHA-256
-  `1080307d…2e8a43`). Phases 1–9 are
+- **Status:** 0.8.16 / code 43 (source), shipping on top of 0.8.15 /
+  code 42, published 30 December 2026 as a signed release
+  (`RP-Astrology-v0.8.15.apk`, 12,238,598 bytes, SHA-256
+  `1080307d…2e8a43`). Phases 1–10 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
-  cuspal links, the bilingual prediction engine, the offline KP Brain and
-  the 5-Gate Multi-System Convergence architecture). The published bytes
-  passed CI unit tests, release lint, the signed build, badging/signer
+  cuspal links, the bilingual prediction engine, the offline KP Brain, the
+  5-Gate Multi-System Convergence architecture and the 0.8.16 BTR/KP-Brain
+  corrections with the rebuilt 3D Live Sky camera). The published 0.8.15
+  bytes passed CI unit tests, release lint, the signed build, badging/signer
   verification and the Android 15 emulator engine test; they were not
   installed on a phone. The horary screen was
   dropped by the owner (its 1-249 engine stays in the codebase).
@@ -355,3 +357,83 @@ every other app here. CI: `.github/workflows/rp-astrology-candidate.yml`
 (installs NDK 27 + CMake, runs JVM tests, builds the debug APK, verifies
 package/permissions/signer, runs the native smoke test on an emulator,
 and uploads the candidate artifact).
+
+## Phase 10 (0.8.16): ranking truth, honest confidence, rebuilt 3D sky
+
+### Birth-time rectification ranks by events passed, not by score
+
+`kp/BtrEngine.kt` now orders every event candidate with one shared
+comparator, `candidateRanking(recorded)`: **events passed first**, total
+numeric score second, closeness to the entered birth time third. A window
+that satisfies 5 of 6 life events therefore always outranks a window that
+satisfies 3 of 6, even when the 3/6 window's raw sum is higher — the old
+score-first order could put a visibly weaker birth time on top. Both
+`scanModeB` and the two-stage solver (including its stage-1 cluster
+selection) use the same order, and each candidate now exposes
+`passedCount`, `eventCount` and `passRatio`; the candidate card prints
+`5/6 ✓ · 82%` so the ranked number can be checked against the ticks under
+it. A negative ("did-not-happen") anchor still counts as passed when it is
+correctly absent.
+
+### The headline % can no longer contradict the 5-Gate badge
+
+`ConvergenceEngine` gains a deterministic fusion: the answer's confidence is
+`min(base, cap) − boundaryPoints`, where the cap is 95% at 5/5, 86% at 4/5,
+70% at 3/5, 52% at 2/5 and 40% below that, and the Gate-5 boundary report
+contributes at most 8 points. The number is only ever lowered, never raised,
+and `BrainAnswer.confidenceNoteEn/Ta` explains the discount on the card
+("2/5 systems agree, so the confidence is capped at 52%…"). Risk cards take
+their pill and plain-language text from `KpBrainNarrator.riskFraming`, so a
+discounted safety percentage can never sit under a green "Low Risk" pill.
+
+Gate 2 also learned the difference between a timing question and a
+natal-nature one. "Love or arranged marriage?", "marital harmony", "Punarphoo
+check", "second marriage", "job or business?" and "best career fields" are
+marked `BrainQuestion.timeless`: their Gate 2 scans the whole Mahadasha ×
+Bhukti grid (12 × 9 pairs) and passes when a supporting Dasha–Bhukti pair
+exists anywhere in the chart, instead of failing because today's running
+Antara happens to be silent. Charts with no supporting pair still fail, so
+the gate is not a free pass.
+
+### Live Sky: a real 3D camera, a time bar and a sky with weather in it
+
+* **Gimbal-lock-free 360° camera** — `SkyProjectionEngine.BasisSmoother`
+  low-passes the three camera basis vectors (never Euler angles) and
+  re-orthonormalises them with Gram-Schmidt after every sample. The screen
+  resolves `Sensor.TYPE_ROTATION_VECTOR` through `getRotationMatrixFromVector`
+  and `remapCoordinateSystem` (per display rotation) into East-North-Up
+  right/up/forward vectors, with the accelerometer + magnetometer path as a
+  fallback. Zenith, nadir, full yaw turns and any roll stay smooth; a
+  near-opposite sample snaps instead of lerping through the origin, so no
+  NaN can reach the renderer. Dragging pauses the sensor, and one tap on the
+  🧭 chip ("Live") resumes it from where the touch view was left.
+* **Collapsible Date/Time/Place bar** — any past or future date and time
+  (`DatePickerDialog` / `TimePickerDialog`), quick chips Now (`இப்போது`),
+  Birth Chart (`பிறந்த ஜாதகம்`, when a profile exists), −1d / −1h /
+  Play-Pause / +1h / +1d scrubbing, and the place picker (offline atlas,
+  frequent and saved-profile places, plus custom latitude/longitude). Every
+  change recomputes `SkyLiveProvider.snapshot(...)` immediately instead of
+  waiting for the next 250 ms tick.
+* **Atmosphere and clouds** — `SkyProjectionEngine.atmosphere(sunAltitude)`
+  returns a continuous five-stop gradient (day → civil twilight with a warm
+  band toward the Sun → nautical indigo → night) so time-lapse sweeps the
+  palette instead of switching bands. `SkyCloudField` generates 18–24
+  deterministic multi-puff clusters in the 8°–65° altitude band, drifts them
+  with the wind, projects them through the same camera basis and tints them
+  through `cloudTint` (warm sunlit cream by day, rose-grey at twilight, cool
+  slate at night); one chip toggles the layer.
+* **Celestial polish** — the Sun gains a halo with concentric rings and the
+  warm twilight band, the Moon is drawn with a phase-accurate terminator
+  (crescent / half / gibbous / full), the ecliptic ring keeps its nakshatra
+  ticks and rasi labels, the 9 grahas keep collision-avoided Tamil/English
+  tags and the tap card (degree, rasi, nakshatra-pada, alt/az,
+  retrograde/combust), and the standing silhouette's ground shadow is now
+  derived from `shadowAzimuthDeg` + `shadowLengthScale` and fades through
+  twilight.
+
+Two new JVM test classes pin the contracts:
+`BtrRankingTest` (5/6 always beats 3/6 even with a lower raw sum) and
+`SkyCameraBasisTest` (`BasisSmoother` stays orthonormal and right-handed
+through the zenith, the nadir, full 360° yaw and roll, never emits NaN or a
+180° flip; `SkyCloudField` stays deterministic and inside its altitude band
+for any date/time/location).

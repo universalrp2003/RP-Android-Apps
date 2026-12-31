@@ -85,6 +85,58 @@ object KpBrainNarrator {
         else -> 2
     }
 
+    /** Bilingual pill + plain-language text for one risk level (0/1/2). */
+    data class RiskFraming(
+        val level: Int,
+        val verdictEn: String,
+        val verdictTa: String,
+        val plainEn: String,
+        val plainTa: String
+    )
+
+    /**
+     * Single source of the risk wording (owner 0.8.16): the answer card
+     * and the 5-Gate confidence fusion both read their pill/plain lines
+     * from here, so a discounted safety % can never sit under a green
+     * "Low Risk" pill.
+     */
+    fun riskFraming(level: Int): RiskFraming {
+        val lvl = level.coerceIn(0, 2)
+        return when (lvl) {
+            0 -> RiskFraming(
+                level = 0,
+                verdictEn = "Low Risk (Safe)",
+                verdictTa = "குறைந்த அபாயம் (பாதுகாப்பானது)",
+                plainEn = "The chart shows protection on this matter — overall, risk looks low. " +
+                    "Stay normally careful, and be extra attentive during the caution periods below.",
+                plainTa = "இந்த விஷயத்தில் உங்கள் ஜாதகத்தில் பாதுகாப்பு அறிகுறி உள்ளது — மொத்தத்தில் " +
+                    "அபாயம் குறைவாக உள்ளது. வழக்கமான கவனத்துடன் இருங்கள்; கீழே உள்ள எச்சரிக்கைக் " +
+                    "காலங்களில் கூடுதல் கவனம் தேவை."
+            )
+            1 -> RiskFraming(
+                level = 1,
+                verdictEn = "Moderate Caution",
+                verdictTa = "மிதமான கவனம் தேவை",
+                plainEn = "The picture is mixed — there is some protection and some risk signals. " +
+                    "Please be extra careful during the caution periods below.",
+                plainTa = "நிலை கலவையானது — சிறிது பாதுகாப்பும் சிறிது எச்சரிக்கை அறிகுறிகளும் உள்ளன. " +
+                    "கீழே உள்ள எச்சரிக்கைக் காலங்களில் கூடுதல் கவனம் தேவை."
+            )
+            else -> RiskFraming(
+                level = 2,
+                verdictEn = "High Caution",
+                verdictTa = "அதிக எச்சரிக்கை தேவை",
+                plainEn = "The chart shows elevated risk on this matter. Please be extra careful " +
+                    "during the caution periods below and avoid unnecessary risks.",
+                plainTa = "இந்த விஷயத்தில் உங்கள் ஜாதகத்தில் அதிக அபாய அறிகுறி உள்ளது. கீழே உள்ள " +
+                    "எச்சரிக்கைக் காலங்களில் மிகுந்த கவனம் தேவை; தேவையற்ற அபாயங்களைத் தவிர்க்கவும்."
+            )
+        }
+    }
+
+    /** [riskFraming] straight from an already-computed safety percentage. */
+    fun riskFramingForPct(pct: Int): RiskFraming = riskFraming(riskLevelForPct(pct))
+
     // ---------- free-text year detection ----------
 
     // ASCII lookarounds instead of \b: on Android \b is Unicode-aware

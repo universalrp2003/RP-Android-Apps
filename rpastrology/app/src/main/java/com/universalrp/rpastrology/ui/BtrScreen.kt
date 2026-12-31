@@ -460,12 +460,21 @@ fun BtrScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f)
                             )
+                            // Passed events lead (owner 0.8.16): the list is
+                            // ranked by how many events a window satisfies,
+                            // so that count is printed before the score.
                             Text(
-                                "${BtrEngine.ptsText(cand.totalScore)}/${BtrEngine.ptsText(maxScore)} · $confidence%",
+                                "${cand.passedCount}/${cand.eventCount} ✓ · $confidence%",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
+                        Text(
+                            "${if (tamil) "மதிப்பெண்" else "Score"} " +
+                                "${BtrEngine.ptsText(cand.totalScore)}/${BtrEngine.ptsText(maxScore)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         if (cand.windowStart != cand.windowEnd) {
                             Text(
                                 "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
