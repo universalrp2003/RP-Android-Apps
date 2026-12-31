@@ -8,15 +8,13 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** 0.8.19 / code 46, published 31 December 2026 as a signed
-  release (`RP-Astrology-v0.8.19.apk`, 12,287,674 bytes, SHA-256
-  `4b5dd112…f3bf788`). Phase 13 (0.8.19) is in: Sky View, BTR and KP
-  Brain state survive tab switches, BTR events are saved per profile,
-  the cloud layer is removed, the Moon disc draws its real lit limb with
-  Paksha, Tithi and Illumination, a floating Lagna and Moon readout and a
-  10-body quick-jump strip, Open Chart for This Time, 57 KP Brain
-  questions in 10 categories with a search bar, and a practical takeaway
-  in every Palan domain. Previous release: 0.8.18 / code 45. Phases 1–12 are
+- **Status:** 0.8.20 / code 47, published 31 December 2026 as a signed
+  release (`RP-Astrology-v0.8.20.apk`, 12,304,062 bytes, SHA-256
+  `9b937774…de57097`). Phase 14 (0.8.20) is in: a Moon readout polish with
+  the Tamil short prefix and ஒளி label, an offline procedural Sky Soundscape
+  (off by default, 🔊 toggle), gold conjunction arcs and eclipse-node
+  proximity, and a Panchangam Pulse in the Date, Time and Place sheet.
+  Previous release: 0.8.19 / code 46. Phases 1–12 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, the bilingual prediction engine, the offline KP Brain, the
@@ -506,6 +504,15 @@ leap years, rejected input), `SkyViewportTest` (band centre, clamping, and
 every altitude/azimuth inside the unobstructed band on five screen sizes) and
 `tools/tests/test_rp_astrology_sky_ui.py` (no platform date/time dialog, one
 sheet, the deleted duplicates stay deleted, no coordinates in the header).
+
+## Phase 14 (0.8.20): Moon polish, Sky Soundscape, conjunctions, Panchangam Pulse
+
+- Moon readout (`moonReadoutLine`): Tamil prefix `சந்:` with `10.5.sp` and 8 dp horizontal padding in Tamil so the Tithi and illumination fit on one line. `PlanetInspector` shows `ஒளி` in Tamil.
+- `engine/SkySoundEngine.kt`: procedural 22050 Hz, 16-bit mono PCM through `android.media.AudioTrack`, zero assets, zero permissions. Ambient layers follow `SkyState` (DAY breeze with a 130.81 + 196.00 Hz drone; twilight breeze with a warm fifth; NIGHT 98 + 147 Hz hum). `playGrahaChime` plays a 350 ms bell on quick-jump taps, mapped Sa to Ni.
+- `SkyViewState.soundOn` defaults to `false` and lives in `MainActivity`. The top-right 🔊/🔇 toggle sits beside Compass, Theme and EN/த. `ON_PAUSE` and `ON_STOP` stop the worker and release the track; `DisposableEffect` releases it on dispose, so nothing plays in the background or leaks.
+- `SkyProjectionEngine.conjunctions(planets, orbDeg = 5.0)`: wrap-safe pairs, Rahu-Ketu excluded. `eclipseHit` and `eclipseProximity(planets, orbDeg = 12.0)`: Sun or Moon within the orb of Rahu or Ketu. The canvas draws a faint gold arc for each conjunction with both grahas above the horizon; the planet card lists `இணைவு` and `கிரகணம்`.
+- Panchangam Pulse (`PanchangamPulseCard`): sunrise and sunset from `PanchangamEngine.sunTimesForDay`, the hora lord from `horaLordAt`, and a Rahu Kalam or Yamagandam badge from `kalamWindow`. It runs off the UI thread and needs no new astronomy.
+- Tests: `SkySoundAndConjunctionTest` (wrap at 359°/1°, Rahu-Ketu exclusion, node proximity inside and outside 12°, PCM finite and bounded for every `SkyState` and chime pitch).
 
 ## Phase 13 (0.8.19): state that survives navigation, Moon disc, quick-jump, 57 questions
 

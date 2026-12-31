@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.19",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.19/RP-Astrology-v0.8.19.apk",
-      "size": 12287674,
-      "sha256": "4b5dd11257694f716867be034485e9a6f449e7d72a0862a06195bb512f3bf788",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.19",
+      "version": "0.8.20",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.20/RP-Astrology-v0.8.20.apk",
+      "size": 12304062,
+      "sha256": "9b9377746c532286c62504de06263c122cd695aee11ef8e13418981e3de57097",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.20",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "Sky View, BTR and KP Brain state now survive tab switches; Sky View resets only on Now. BTR events are saved per profile. The cloud layer is gone; the Moon shows its real lit limb with Paksha, Tithi and Illumination. Floating Lagna and Moon readout, a 10-body quick-jump strip, Open Chart for This Time. KP Brain: 57 questions in 10 categories with search; Palan takeaways. Still 100% offline.",
-      "whatsNewTa": "வான் காட்சி, BTR, KP Brain நிலை தாவல் மாறினாலும் நீடிக்கும்; ‘இப்போது’ மட்டுமே மீட்டமைக்கும். BTR நிகழ்வுகள் ஒவ்வொரு சுயவிவரத்திலும் சேமிக்கப்படும். மேகம் நீக்கம்; சந்திரனின் ஒளிப் பகுதி, பட்சம், திதி. லக்னம்/சந்திர வரி, 10 கோள் விரைவுப் பட்டை, இந்த நேர ஜாதகம். KP Brain 57 கேள்விகள், தேடல்; நடைமுறை ஆலோசனை. இன்னும் 100% இணையமின்றி."
+      "whatsNewEn": "Moon readout polish: short Tamil prefix, 10.5sp Tamil line, ஒளி illumination label. Offline procedural Sky Soundscape, off by default (🔊 toggle): day drone, twilight shimmer, night hum, graha chimes on quick-jump. Gold arcs for conjunctions within 5 degrees; eclipse-node proximity within 12. Panchangam Pulse: sunrise, sunset, hora lord, Rahu Kalam or Yamagandam warning. Still 100% offline.",
+      "whatsNewTa": "சந்திர வரி மெருகு: குறுகிய முன்னொட்டு, 10.5sp தமில் வரி, ஒளி லேபல். இணையமற்ற வான் ஒலி (இயல்பாக அணைந்திருக்கும், 🔊 பொத்தான்): பகல் தம்பூரா, அந்தி ஒளி, இரவு ஹம், விரைவுப் பட்டையில் கோள் மணி ஒலி. 5 பாகைக்குள் இணைவுக்குத் தங்க வளைவு; 12 பாகைக்குள் கிரகணப் புள்ளி. பஞ்சாங்க துடிப்பு: சூரிய உதயம், அஸ்தமனம், ஹோரை அதிபதி, ராகு காலம்/எமகண்டம் எச்சரிக்கை. இன்னும் 100% இணையமின்றி."
     }
   ]
 }
