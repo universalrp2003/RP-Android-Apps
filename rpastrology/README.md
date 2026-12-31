@@ -8,7 +8,7 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** 0.8.20 / code 47, published 31 December 2026 as a signed
+- **Status:** 0.8.22 / code 49 (Phase 15: Famous Charts, wedding-date finder, profile edit). Previous: 0.8.20 / code 47, published 31 December 2026 as a signed
   release (`RP-Astrology-v0.8.20.apk`, 12,304,062 bytes, SHA-256
   `9b937774…de57097`). Phase 14 (0.8.20) is in: a Moon readout polish with
   the Tamil short prefix and ஒளி label, an offline procedural Sky Soundscape
@@ -504,6 +504,15 @@ leap years, rejected input), `SkyViewportTest` (band centre, clamping, and
 every altitude/azimuth inside the unobstructed band on five screen sizes) and
 `tools/tests/test_rp_astrology_sky_ui.py` (no platform date/time dialog, one
 sheet, the deleted duplicates stay deleted, no coordinates in the header).
+
+## Phase 15 (0.8.22): Famous Charts, wedding-date finder, profile edit
+
+- **Famous Charts (read-only):** ten public reference charts with a source badge and three dated milestones. Opening one shows the Read-Only Reference badge and the Verify Real Milestones card (Vimshottari Dasha–Bhukti–Antara and KP signified houses on each milestone date). Edit, Save and Delete are hidden for these charts. Data lives in `kp/FamousCharts.kt`.
+- **Find Best Wedding Dates:** on a Good or Moderate Porutham result, `kp/CoupleMuhurthamEngine.kt` ranks 06:00–12:00 windows (30-minute steps) over 3, 6 or 12 months and returns the top 10. Hard rejects: Chandrashtamam and bad Tarabalam for either partner. Skipped: Rikta tithis 4/9/14, Amavasya, Tuesday, Saturday, Rahu Kalam, Yamagandam and Kuligai. Tamil-months-only (on by default) skips Aadi, Purattasi, Margazhi and Panguni. Scores are planning aids, not guarantees.
+- **Profiles:** `ProfileStore.update` edits a saved profile in place and carries its BTR events; the ✏️ button is on saved profiles and the chart header. BTR can save the top candidate's rectified time.
+- **Removed:** the Sky View sound (`SkySoundEngine`), its buttons and lifecycle hooks.
+- **Fixes:** date pickers accept 1800–2150; PDF file names keep Tamil marks; PDF dates use English month names; the takeaway label is printed once; the Rahu/Ketu planet column uses short names.
+- Zero new permissions, zero new dependencies, still 100% offline.
 
 ## Phase 14 (0.8.20): Moon polish, Sky Soundscape, conjunctions, Panchangam Pulse
 

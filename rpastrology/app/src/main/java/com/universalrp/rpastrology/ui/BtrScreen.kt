@@ -45,6 +45,10 @@ import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.BtrSavedEvent
+import com.universalrp.rpastrology.engine.ChartKey
+import com.universalrp.rpastrology.engine.ChartProfile
+import com.universalrp.rpastrology.engine.ProfileStore
+import com.universalrp.rpastrology.kp.PlaceAtlas
 import com.universalrp.rpastrology.kp.BtrEngine
 import com.universalrp.rpastrology.kp.FiveLevels
 import com.universalrp.rpastrology.kp.Graha
@@ -122,7 +126,9 @@ internal fun BtrScreen(
     onRecalculate: (ChartResult) -> Unit,
     session: BtrSession,
     /** Saves the entered events on the matching profile (owner 0.8.19). */
-    onEventsChanged: (List<BtrSavedEvent>) -> Unit = {}
+    onEventsChanged: (List<BtrSavedEvent>) -> Unit = {},
+    /** Famous charts are read-only: no apply, no save-rectified (0.8.22). */
+    readOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -213,6 +219,57 @@ internal fun BtrScreen(
         }
     }
 
+    /**
+     * Writes the rectified moment to this chart's saved profile (0.8.22) and
+     * recalculates. The profile is found by its current key before the
+     * change; [ProfileStore.update] then carries the BTR events to the new key.
+     */
+    fun saveRectified(instant: Instant) {
+        scope.launch {
+            val local = LocalDateTime.ofInstant(instant, zone)
+            val oldKey = ChartKey.of(
+                result.input.name,
+                result.input.localDateTime.toLocalDate().toString(),
+                result.input.latitudeDeg,
+                result.input.longitudeDeg
+            )
+            val timeHms = "%02d:%02d:%02d".format(local.hour, local.minute, local.second)
+            withContext(Dispatchers.IO) {
+                val store = ProfileStore(context.applicationContext)
+                val all = store.load()
+                val saved = all.firstOrNull { it.chartKey == oldKey }
+                if (saved != null) {
+                    store.update(
+                        saved.id,
+                        saved.copy(dateIso = local.toLocalDate().toString(), timeHms = timeHms)
+                    )
+                } else {
+                    val lat = result.input.latitudeDeg
+                    val lon = result.input.longitudeDeg
+                    store.saveAll(
+                        all + ChartProfile(
+                            id = System.currentTimeMillis(),
+                            name = result.input.name,
+                            dateIso = local.toLocalDate().toString(),
+                            timeHms = timeHms,
+                            lat = lat,
+                            lon = lon,
+                            placeLabel = PlaceAtlas.nearest(lat, lon)?.nameEn
+                                ?: "%.4f, %.4f".format(Locale.ENGLISH, lat, lon),
+                            zoneId = zone.id
+                        )
+                    )
+                }
+            }
+            applyInstant(instant)
+            Toast.makeText(
+                context,
+                if (tamil) "சரிசெய்த நேரம் சேமிக்கப்பட்டது" else "Rectified time saved",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     // Compose Material3 picker (owner 0.8.3): the old
     // android.app.DatePickerDialog crashed with
     // WindowManager.BadTokenException on Xiaomi/MIUI. Dialog button
@@ -225,7 +282,8 @@ internal fun BtrScreen(
     @Composable
     fun MaterialDatePickerDialog(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(zone).toInstant().toEpochMilli()
+            initialSelectedDateMillis = SlashDate.pickerSafe(initial).atStartOfDay(zone).toInstant().toEpochMilli(),
+            yearRange = SlashDate.PICKER_YEARS
         )
         DatePickerDialog(
             onDismissRequest = { pickerRequest = null; pickerCallback = null },
@@ -492,7 +550,7 @@ internal fun BtrScreen(
             if (eventCandidates.isEmpty()) {
                 Text(stringResource(R.string.btr_no_result))
             }
-            eventCandidates.forEach { cand ->
+            eventCandidates.forEachIndexed { idx, cand ->
                 val maxScore = BtrEngine.maxScoreFor(cand.perEvent.map { it.event }).toDouble()
                 val confidence = if (maxScore > 0.0) {
                     kotlin.math.round(cand.totalScore * 100.0 / maxScore).toInt()
@@ -553,8 +611,14 @@ internal fun BtrScreen(
                                 }
                             )
                         }
-                        Button(onClick = { confirmApply = cand.midpoint }) {
+                        if (!readOnly) Button(onClick = { confirmApply = cand.midpoint }) {
                             Text(stringResource(R.string.btr_apply))
+                        }
+                        // Top candidate can be written straight to the saved profile (0.8.22).
+                        if (idx == 0 && !readOnly) {
+                            OutlinedButton(onClick = { saveRectified(cand.midpoint) }) {
+                                Text(if (tamil) "சரிசெய்த நேரத்தை சேமி" else "Save Rectified Time")
+                            }
                         }
                     }
                 }
@@ -600,7 +664,7 @@ internal fun BtrScreen(
                             ) { Text(label, fontSize = 11.sp, maxLines = 1) }
                         }
                 }
-                Button(
+                if (!readOnly) Button(
                     onClick = { confirmApply = inspectInstant },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.btr_apply)) }

@@ -217,7 +217,7 @@ fun AskAiSheet(
                     busyPdf = true
                     scope.launch {
                         val file = withContext(Dispatchers.IO) {
-                            createAllPagesPdf(context, result.input, result, tamil, -1, -1, false)
+                            createAllPagesPdf(context, result.input, result, tamil, -1, -1, false, settings, java.time.Instant.now())
                         }
                         busyPdf = false
                         sharePdf(context, context.getString(R.string.ask_ai_subject), file)

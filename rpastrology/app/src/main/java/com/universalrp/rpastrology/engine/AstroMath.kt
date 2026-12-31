@@ -53,11 +53,21 @@ object AstroMath {
         return julday(utc.year, utc.monthValue, utc.dayOfMonth, hourUt)
     }
 
-    /** "28°55'43\"" for the position inside its sign (0°–30°). */
-    fun formatInSign(siderealLon: Double): String {
+    /**
+     * "28°55'43\"" for the position inside its sign (0°–30°).
+     *
+     * Owner 0.8.21: seconds are floored and the result is clamped to
+     * 29°59'59", so a longitude such as 29.99999° can never round up to the
+     * impossible "30°00'00\"" (the sign boundary is only reached at 30.0).
+     */
+    fun formatDegMinInSign(siderealLon: Double): String {
         val inSign = normalize360(siderealLon) % 30.0
-        return formatDms(inSign)
+        val totalSec = floor(inSign * 3600.0).toInt().coerceIn(0, 30 * 3600 - 1)
+        return "%d°%02d'%02d\"".format(totalSec / 3600, (totalSec % 3600) / 60, totalSec % 60)
     }
+
+    /** "28°55'43\"" for the position inside its sign (0°–30°). */
+    fun formatInSign(siderealLon: Double): String = formatDegMinInSign(siderealLon)
 
     /** "208°55'43\"" for an absolute longitude. */
     fun formatDms(deg: Double): String {
@@ -71,7 +81,8 @@ object AstroMath {
     /** Short "28°55'" form for chart cells. */
     fun formatShortInSign(siderealLon: Double): String {
         val inSign = normalize360(siderealLon) % 30.0
-        val totalSec = Math.round(inSign * 3600.0).toInt()
+        // Floored and clamped like formatDegMinInSign (owner 0.8.21): never 30°00'.
+        val totalSec = floor(inSign * 3600.0).toInt().coerceIn(0, 30 * 3600 - 1)
         return "%d°%02d'".format(totalSec / 3600, (totalSec % 3600) / 60)
     }
 }

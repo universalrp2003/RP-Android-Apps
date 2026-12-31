@@ -2,9 +2,7 @@ package com.universalrp.rpastrology
 
 import com.universalrp.rpastrology.engine.SkyProjectionEngine
 import com.universalrp.rpastrology.engine.SkyProjectionEngine.SkyPlanet
-import com.universalrp.rpastrology.engine.SkyProjectionEngine.SkyState
 import com.universalrp.rpastrology.engine.SkyProjectionEngine.Vec3
-import com.universalrp.rpastrology.engine.SkySoundSynth
 import com.universalrp.rpastrology.kp.Graha
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -12,8 +10,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Owner 0.8.20: conjunctions, eclipse proximity, and the procedural soundscape. */
-class SkySoundAndConjunctionTest {
+/** Conjunctions and eclipse proximity (owner 0.8.20; sky sound removed in 0.8.22). */
+class SkyConjunctionTest {
 
     private fun planet(graha: Graha, lon: Double, alt: Double = 20.0) = SkyPlanet(
         graha = graha,
@@ -111,67 +109,5 @@ class SkySoundAndConjunctionTest {
         // Mars on Rahu is not an eclipse per this rule: only Sun and Moon count.
         val planets = listOf(planet(Graha.MARS, 100.0), planet(Graha.RAHU, 100.0))
         assertNull(SkyProjectionEngine.eclipseProximity(planets))
-    }
-
-    // ---------- Procedural soundscape ----------
-
-    @Test
-    fun ambientPcmIsFiniteAndBoundedForEveryStateAndChunk() {
-        for (state in SkyState.values()) {
-            // Sample several chunks, including the chunk boundary, to catch drift.
-            for (chunk in 0 until 4) {
-                val base = chunk.toLong() * SkySoundSynth.CHUNK_FRAMES
-                val frames = FloatArray(SkySoundSynth.CHUNK_FRAMES) { i ->
-                    SkySoundSynth.ambientSample(state, base + i)
-                }
-                assertTrue("non-finite sample in $state", frames.all { it.isFinite() })
-                assertTrue("out of range in $state", frames.all { it in -1f..1f })
-                val pcm = SkySoundSynth.toPcm(frames)
-                assertEquals(SkySoundSynth.CHUNK_FRAMES, pcm.size)
-                assertTrue("PCM not bounded in $state", pcm.all { it >= -Short.MAX_VALUE && it <= Short.MAX_VALUE })
-            }
-        }
-    }
-
-    @Test
-    fun ambientLayersAreAudibleButNotLoud() {
-        for (state in SkyState.values()) {
-            val peak = (0 until SkySoundSynth.SAMPLE_RATE).maxOf { kotlin.math.abs(SkySoundSynth.ambientSample(state, it.toLong())) }
-            assertTrue("$state should not be silent", peak > 0.01f)
-            assertTrue("$state should stay below full scale", peak < 0.9f)
-        }
-    }
-
-    @Test
-    fun chimeIsFiniteBoundedAndDecaysForEveryGrahaAndLagna() {
-        val targets: List<Graha?> = listOf(null) + Graha.values().toList()
-        for (target in targets) {
-            val freq = SkySoundSynth.chimeFrequencyHz(target)
-            assertTrue("frequency for $target", freq.isFinite() && freq > 0.0)
-            val wave = SkySoundSynth.chimeWave(target)
-            assertEquals((SkySoundSynth.SAMPLE_RATE * SkySoundSynth.CHIME_SECONDS).toInt(), wave.size)
-            assertTrue("chime non-finite for $target", wave.all { it.isFinite() })
-            assertTrue("chime out of range for $target", wave.all { it in -1f..1f })
-            val head = wave.take(200).maxOf { kotlin.math.abs(it) }
-            val tail = wave.takeLast(200).maxOf { kotlin.math.abs(it) }
-            assertTrue("chime should decay for $target", tail < head * 0.2f)
-        }
-    }
-
-    @Test
-    fun quickJumpChimesAreDistinctPitches() {
-        val targets: List<Graha?> = listOf(
-            null, Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY,
-            Graha.JUPITER, Graha.VENUS, Graha.SATURN, Graha.RAHU, Graha.KETU
-        )
-        val freqs = targets.map { SkySoundSynth.chimeFrequencyHz(it) }
-        assertEquals(freqs.size, freqs.distinct().size)
-    }
-
-    @Test
-    fun humStartsAtZeroPhase() {
-        // Every ambient layer is a sine (or noise scaled by a sine swell) at
-        // t=0, so the night hum must start at exactly zero.
-        assertEquals(0f, SkySoundSynth.ambientSample(SkyState.NIGHT, 0L), 1e-6f)
     }
 }

@@ -166,8 +166,12 @@ fun DateTimeButtons(
     }
 
     if (showDatePicker) {
-        val millis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val state = rememberDatePickerState(initialSelectedDateMillis = millis)
+        val millis = com.universalrp.rpastrology.kp.SlashDate.pickerSafe(date)
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = millis,
+            yearRange = com.universalrp.rpastrology.kp.SlashDate.PICKER_YEARS
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {

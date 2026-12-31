@@ -84,6 +84,7 @@ import com.universalrp.rpastrology.engine.CoordinateParser
 import com.universalrp.rpastrology.engine.LatLon
 import com.universalrp.rpastrology.engine.ProfileJson
 import com.universalrp.rpastrology.engine.ProfileStore
+import com.universalrp.rpastrology.kp.FamousCharts
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
@@ -300,6 +301,22 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
     val btrSessions = remember { mutableStateMapOf<String, BtrSession>() }
     val appScope = rememberCoroutineScope()
     var homeScreen by remember { mutableStateOf<String?>(null) }
+    // In-place profile edit (owner 0.8.22): the saved profile being edited.
+    var editingProfile by remember { mutableStateOf<ChartProfile?>(null) }
+    // Famous chart open read-only (0.8.22); null for the user's own charts.
+    var famousChart by remember { mutableStateOf<FamousCharts.FamousChart?>(null) }
+    val famousScope = rememberCoroutineScope()
+    fun openFamous(c: FamousCharts.FamousChart) {
+        famousScope.launch {
+            val res = runCatching {
+                withContext(Dispatchers.IO) { ChartEngine.calculate(baseContext, c.birthInput(), settings) }
+            }.getOrNull()
+            if (res != null) {
+                famousChart = c
+                result = res
+            }
+        }
+    }
     // Wisdom disclaimer (owner 0.8.5): first launch + new DOB calc.
     var showDisclaimer by remember {
         mutableStateOf(!AppPrefs.seenFirstLaunchDisclaimer(baseContext))
@@ -446,7 +463,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                             tamil = next
                                             AppPrefs.setTamil(baseContext, next)
                                         },
-                                        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 32.dp).height(32.dp),
+                                        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 32.dp).height(32.dp).padding(end = 10.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
@@ -547,6 +564,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                 sharedText = sharedText,
                                 onSharedConsumed = onSharedConsumed,
                                 onCalculated = { chart ->
+                                    editingProfile = null
+                                    famousChart = null
                                     // New DOB (owner 0.8.5): if the
                                     // birth date/time differs from the
                                     // last calculated chart, show the
@@ -566,7 +585,11 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                 onOpenSky = { showSky = true },
                                 settings = settings,
                                 onOpenTodayForecast = { openToday = true },
-                                onOpenSettings = { homeScreen = "settings" }
+                                onOpenSettings = { homeScreen = "settings" },
+                                editing = editingProfile,
+                                onStartEdit = { editingProfile = it },
+                                onCancelEdit = { editingProfile = null },
+                                onOpenFamous = { c -> openFamous(c) }
                             )
                         }
                     } else {
@@ -575,7 +598,11 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                             tamil = tamil,
                             dark = darkScheme,
                             settings = settings,
-                            onBack = { result = null },
+                            onBack = {
+                                result = null
+                                famousChart = null
+                            },
+                            famous = famousChart,
                             autoToday = openToday,
                             onTodayConsumed = { openToday = false },
                             btrSession = btrSessions.getOrPut(
@@ -585,7 +612,11 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                                     current.input.latitudeDeg,
                                     current.input.longitudeDeg
                                 )
-                            ) { BtrSession() }
+                            ) { BtrSession() },
+                            onEdit = { p ->
+                                editingProfile = p
+                                result = null
+                            }
                         )
                     }
                 }
@@ -681,7 +712,13 @@ private fun BirthInputScreen(
     onOpenSky: () -> Unit = {},
     settings: AstrologySettings = AstrologySettings.DEFAULT,
     onOpenTodayForecast: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    /** Profile being edited in place (owner 0.8.22); null for a new chart. */
+    editing: ChartProfile? = null,
+    onStartEdit: (ChartProfile) -> Unit = {},
+    onCancelEdit: () -> Unit = {},
+    /** Opens a famous chart read-only; the birth form is left untouched (0.8.22). */
+    onOpenFamous: (FamousCharts.FamousChart) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -723,6 +760,25 @@ private fun BirthInputScreen(
     var pasteText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    // Saved list tab (owner 0.8.22): My Profiles or read-only Famous Charts.
+    var famousTab by remember { mutableStateOf(false) }
+
+    // Edit mode (owner 0.8.22): prefill the whole birth form from the profile.
+    LaunchedEffect(editing) {
+        editing?.let { e ->
+            name = e.name
+            runCatching { date = LocalDate.parse(e.dateIso) }
+            runCatching { time = LocalTime.parse(e.timeHms) }
+            latText = CoordinateParser.format(e.lat)
+            lonText = CoordinateParser.format(e.lon)
+            zoneIdText = e.zoneId
+            placeLabel = e.placeLabel
+            selectedPlace = PlaceAtlas.byNameEn(e.placeLabel)
+            error = null
+            message = null
+        }
+    }
 
     val zone: ZoneId = remember(zoneIdText) {
         runCatching { ZoneId.of(zoneIdText) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
@@ -1105,6 +1161,21 @@ private fun BirthInputScreen(
             style = MaterialTheme.typography.labelSmall
         )
 
+        if (editing != null) {
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (tamil) "✏️ திருத்துகிறீர்கள்: ${editing.name.ifBlank { editing.placeLabel }}"
+                        else "✏️ Editing: ${editing.name.ifBlank { editing.placeLabel }}",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(onClick = onCancelEdit) {
+                        Text(if (tamil) "ரத்து" else "Cancel")
+                    }
+                }
+            }
+        }
         if (message != null) {
             Text(message!!, color = MaterialTheme.colorScheme.tertiary)
         }
@@ -1149,6 +1220,20 @@ private fun BirthInputScreen(
                         val res = withContext(Dispatchers.IO) {
                             ChartEngine.calculate(context, input, activeSettings)
                         }
+                        if (editing != null && editing.id > 0L) {
+                            val edited = ChartProfile(
+                                id = editing.id,
+                                name = name.trim(),
+                                dateIso = date.toString(),
+                                timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+                                lat = lat,
+                                lon = lon,
+                                placeLabel = placeLabel,
+                                zoneId = zoneIdText
+                            )
+                            withContext(Dispatchers.IO) { store.update(editing.id, edited) }
+                            profiles = store.load()
+                        }
                         busy = false
                         onCalculated(res)
                     } catch (e: UnsatisfiedLinkError) {
@@ -1184,18 +1269,36 @@ private fun BirthInputScreen(
                         message = null
                         return@FilledTonalButton
                     }
-                    val profile = ChartProfile(
-                        id = System.currentTimeMillis(),
-                        name = name.trim(),
-                        dateIso = date.toString(),
-                        timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
-                        lat = la,
-                        lon = lo,
-                        placeLabel = placeLabel,
-                        zoneId = zoneIdText
-                    )
-                    profiles = profiles + profile
-                    store.saveAll(profiles)
+                    val existingEdit = editing?.takeIf { it.id > 0L }
+                    if (existingEdit != null) {
+                        store.update(
+                            existingEdit.id,
+                            ChartProfile(
+                                id = existingEdit.id,
+                                name = name.trim(),
+                                dateIso = date.toString(),
+                                timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+                                lat = la,
+                                lon = lo,
+                                placeLabel = placeLabel,
+                                zoneId = zoneIdText
+                            )
+                        )
+                        profiles = store.load()
+                    } else {
+                        val profile = ChartProfile(
+                            id = System.currentTimeMillis(),
+                            name = name.trim(),
+                            dateIso = date.toString(),
+                            timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+                            lat = la,
+                            lon = lo,
+                            placeLabel = placeLabel,
+                            zoneId = zoneIdText
+                        )
+                        profiles = profiles + profile
+                        store.saveAll(profiles)
+                    }
                     message = context.getString(R.string.profile_saved)
                     error = null
                 },
@@ -1288,7 +1391,39 @@ private fun BirthInputScreen(
         }
 
         SectionHeader(stringResource(R.string.saved_profiles))
-        if (profiles.isEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = !famousTab,
+                onClick = { famousTab = false },
+                label = { Text(if (tamil) "என் ஜாதகங்கள்" else "My Profiles") }
+            )
+            FilterChip(
+                selected = famousTab,
+                onClick = { famousTab = true },
+                label = { Text(if (tamil) "பிரபல ஜாதகங்கள்" else "Famous Charts") }
+            )
+        }
+        if (famousTab) {
+            FamousChartsPanel(
+                tamil = tamil,
+                onLoad = { c ->
+                    // Persist the user's own form first so it is restored unchanged on Back.
+                    AppPrefs.saveLastInput(
+                        context,
+                        AppPrefs.LastInput(
+                            name = name.trim(),
+                            dateIso = date.toString(),
+                            timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+                            latText = latText,
+                            lonText = lonText,
+                            placeLabel = placeLabel,
+                            zoneId = zoneIdText
+                        )
+                    )
+                    onOpenFamous(c)
+                }
+            )
+        } else if (profiles.isEmpty()) {
             Text(
                 stringResource(R.string.no_profiles),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1321,6 +1456,13 @@ private fun BirthInputScreen(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            FilledTonalButton(onClick = { onStartEdit(p) }) {
+                                Text(
+                                    if (tamil) "✏️ திருத்து" else "✏️ Edit",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                             FilledTonalButton(onClick = {
                                 name = p.name
                                 runCatching { date = LocalDate.parse(p.dateIso) }
@@ -1435,7 +1577,11 @@ private fun ChartResultScreen(
     autoToday: Boolean = false,
     onTodayConsumed: () -> Unit = {},
     /** BTR inputs/results for this chart, hoisted above the tabs (owner 0.8.19). */
-    btrSession: BtrSession
+    btrSession: BtrSession,
+    /** Open this chart's birth form for in-place editing (owner 0.8.22). */
+    onEdit: (ChartProfile) -> Unit = {},
+    /** Non-null when this is a read-only famous chart (0.8.22). */
+    famous: FamousCharts.FamousChart? = null
 ) {
     var result by remember(initialResult) { mutableStateOf(initialResult) }
     val context = LocalContext.current
@@ -1530,7 +1676,7 @@ private fun ChartResultScreen(
         val page = pageForTab(tabOrder[tab])
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
         }
@@ -1539,7 +1685,7 @@ private fun ChartResultScreen(
     fun shareAllPages() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
         }
@@ -1558,7 +1704,7 @@ private fun ChartResultScreen(
         val page = pageForTab(tabOrder[tab])
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
             reportSaved(saved)
@@ -1568,7 +1714,7 @@ private fun ChartResultScreen(
     fun saveAllPages() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
             reportSaved(saved)
@@ -1579,6 +1725,29 @@ private fun ChartResultScreen(
         Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("←") }
+                if (famous == null) TextButton(onClick = {
+                    val saved = ProfileStore(context).load().firstOrNull { it.chartKey == chartKey }
+                    val lat = input.latitudeDeg
+                    val lon = input.longitudeDeg
+                    onEdit(
+                        ChartProfile(
+                            id = saved?.id ?: 0L,
+                            name = input.name,
+                            dateIso = input.localDateTime.toLocalDate().toString(),
+                            timeHms = "%02d:%02d:%02d".format(
+                                input.localDateTime.hour,
+                                input.localDateTime.minute,
+                                input.localDateTime.second
+                            ),
+                            lat = lat,
+                            lon = lon,
+                            placeLabel = saved?.placeLabel
+                                ?: PlaceAtlas.nearest(lat, lon)?.name(tamil)
+                                ?: CoordinateParser.format(lat) + ", " + CoordinateParser.format(lon),
+                            zoneId = input.zoneId.id
+                        )
+                    )
+                }) { Text("✏️", fontSize = 16.sp) }
                 Column(Modifier.weight(1f)) {
                     Text(
                         input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
@@ -1596,6 +1765,7 @@ private fun ChartResultScreen(
                     )
                 }
             }
+            if (famous != null) FamousReadOnlyBanner(tamil = tamil, chart = famous)
             // Compact action pills (owner 0.8.8): 36dp tall, 11sp text,
             // with the KP Brain pill jumping straight to the KP Brain tab.
             Row(
@@ -1794,8 +1964,10 @@ private fun ChartResultScreen(
                         tamil = tamil,
                         settings = settings,
                         onRecalculate = { newResult -> result = newResult },
+                        readOnly = famous != null,
                         session = btrSession,
                         onEventsChanged = { events ->
+                            if (famous != null) return@BtrScreen
                             // Save on the matching profile, if this chart is saved.
                             scope.launch(Dispatchers.IO) {
                                 val store = ProfileStore(context)

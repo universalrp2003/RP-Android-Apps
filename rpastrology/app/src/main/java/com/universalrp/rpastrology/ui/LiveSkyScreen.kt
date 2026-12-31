@@ -37,8 +37,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,9 +61,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -79,7 +74,6 @@ import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.engine.SkyLiveProvider
 import com.universalrp.rpastrology.engine.SkyProjectionEngine
-import com.universalrp.rpastrology.engine.SkySoundEngine
 import com.universalrp.rpastrology.engine.SwissEphBridge
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
@@ -202,8 +196,6 @@ internal class SkyViewState(initialPlace: Place) {
     val playing = mutableStateOf(false)
     val speedHoursPerSec = mutableStateOf(1.0)
     val cameraMode = mutableStateOf(SkyCameraMode.HORIZON)
-    /** Procedural soundscape (owner 0.8.20). Default OFF; never background audio. */
-    val soundOn = mutableStateOf(false)
 }
 
 /** The place the sky opens on: last picked, else frequent, else Trichy. */
@@ -632,32 +624,6 @@ internal fun LiveSkyScreen(
     val shownDate = shownZoned.toLocalDate()
     val shownTime = shownZoned.toLocalTime()
 
-    // Procedural soundscape (owner 0.8.20). OFF by default; it follows the
-    // sky's day/twilight/night band, plays a chime on quick-jump, and stops
-    // on ON_PAUSE / ON_STOP so it never plays in the background.
-    val soundEngine = remember { SkySoundEngine() }
-    val soundOn by state.soundOn
-    val skyBand by rememberUpdatedState(snap?.state ?: SkyProjectionEngine.SkyState.DAY)
-    val lifecycleOwner = LocalLifecycleOwner.current
-    SideEffect { soundEngine.setMode(skyBand) }
-    DisposableEffect(soundOn) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> soundEngine.stop()
-                Lifecycle.Event.ON_RESUME -> if (state.soundOn.value) soundEngine.start(skyBand)
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        if (soundOn && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            soundEngine.start(skyBand)
-        }
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            soundEngine.stop()
-        }
-    }
-
     BackHandler(enabled = selected != null || selectedLagna) {
         selected = null
         selectedLagna = false
@@ -787,9 +753,6 @@ internal fun LiveSkyScreen(
                         autoOrbit = false
                     }
                 }
-                SkyIconToggle(if (soundOn) "🔊" else "🔇", soundOn) {
-                    state.soundOn.value = !soundOn
-                }
                 SkyIconToggle(if (dark) "☀" else "☾", false) { onToggleDark() }
                 // Single compact language toggle: EN in Tamil mode, த in
                 // English (same as the main top bar, owner 0.8.5).
@@ -878,10 +841,7 @@ internal fun LiveSkyScreen(
                 tamil = tamil,
                 activeGraha = selected,
                 lagnaActive = selectedLagna,
-                onJump = {
-                    jumpTo(it)
-                    if (soundOn) soundEngine.playGrahaChime(it)
-                }
+                onJump = { jumpTo(it) }
             )
             // ONE mini-bar, three short pills, never truncated.
             SkyMiniBar(

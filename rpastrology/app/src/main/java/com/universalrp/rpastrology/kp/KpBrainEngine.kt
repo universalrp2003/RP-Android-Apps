@@ -589,10 +589,12 @@ object KpBrainEngine {
         siderealLonAt: (Graha, Instant) -> Double? = { _, _ -> null },
         shadbalaTotals: Map<Graha, Double>? = null,
         /** Year extracted from free-text questions (owner 0.8.4). */
-        requestedYear: Int? = null
+        requestedYear: Int? = null,
+        /** Single instant for Gate 3 transits (owner 0.8.21). */
+        now: Instant = today.atTime(12, 0).atZone(chart.input.zoneId).toInstant()
     ): BrainAnswer {
         val base = answerCore(chart, question, settings, today, siderealLonAt, shadbalaTotals, requestedYear)
-        return withConvergenceGates(chart, base, settings, today, siderealLonAt)
+        return withConvergenceGates(chart, base, settings, today, siderealLonAt, now)
     }
 
     /**
@@ -612,11 +614,10 @@ object KpBrainEngine {
         answer: BrainAnswer,
         settings: AstrologySettings,
         today: LocalDate,
-        siderealLonAt: (Graha, Instant) -> Double?
+        siderealLonAt: (Graha, Instant) -> Double?,
+        now: Instant
     ): BrainAnswer {
-        val zone = chart.input.zoneId
-        val instant = today.atTime(12, 0).atZone(zone).toInstant()
-        val transit = ConvergenceEngine.transitSnapshot(chart, instant, siderealLonAt)
+        val transit = ConvergenceEngine.transitSnapshot(chart, now, siderealLonAt)
         val report = runCatching {
             ConvergenceEngine.evaluate(
                 natal = chart,

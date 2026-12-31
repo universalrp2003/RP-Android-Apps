@@ -209,13 +209,15 @@ class Phase2EngineTest {
 
     @Test
     fun nodesRepresentMatchesOracle() {
+        // Owner 0.8.21: node conjunctions use an 8° orb, and the nodal Star
+        // Lord and Sign Lord always join the representation set.
         val (rRahu, rKetu) = KpSignificatorEngine.nodesRepresent(ramesh)
-        assertEquals(KpSignificatorEngine.NodeMethod.CONJUNCTION, rRahu.method)
-        assertEquals(listOf(8), rRahu.houses)
-        assertEquals(listOf(Graha.MARS), rRahu.planets)
-        assertEquals(KpSignificatorEngine.NodeMethod.CONJUNCTION, rKetu.method)
-        assertEquals(listOf(3), rKetu.houses)
-        assertEquals(listOf(Graha.MOON), rKetu.planets)
+        assertEquals(KpSignificatorEngine.NodeMethod.ASPECT, rRahu.method)
+        assertEquals(listOf(3, 8, 11), rRahu.houses)
+        assertEquals(listOf(Graha.MOON, Graha.MARS, Graha.SATURN), rRahu.planets)
+        assertEquals(KpSignificatorEngine.NodeMethod.ASPECT, rKetu.method)
+        assertEquals(listOf(3, 8, 9, 11), rKetu.houses)
+        assertEquals(listOf(Graha.SUN, Graha.MOON, Graha.MARS, Graha.SATURN), rKetu.planets)
 
         val (sRahu, sKetu) = KpSignificatorEngine.nodesRepresent(sasikala)
         assertEquals(KpSignificatorEngine.NodeMethod.ASPECT, sRahu.method)
@@ -224,9 +226,9 @@ class Phase2EngineTest {
             listOf(Graha.MOON, Graha.MARS, Graha.MERCURY, Graha.JUPITER, Graha.VENUS, Graha.SATURN),
             sRahu.planets
         )
-        assertEquals(KpSignificatorEngine.NodeMethod.CONJUNCTION, sKetu.method)
-        assertEquals(listOf(6), sKetu.houses)
-        assertEquals(listOf(Graha.SATURN), sKetu.planets)
+        assertEquals(KpSignificatorEngine.NodeMethod.ASPECT, sKetu.method)
+        assertEquals(listOf(4, 6, 9), sKetu.houses)
+        assertEquals(listOf(Graha.MARS, Graha.JUPITER, Graha.VENUS, Graha.SATURN), sKetu.planets)
     }
 
     @Test
