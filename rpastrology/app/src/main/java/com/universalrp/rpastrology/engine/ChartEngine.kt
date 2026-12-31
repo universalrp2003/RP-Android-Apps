@@ -126,7 +126,13 @@ object ChartEngine {
         )
         val ascSid = siderealOf(houses[0])
         val cusps: List<Double> = when (settings.houseSystem) {
-            HouseSystem.PLACIDUS -> (1..12).map { siderealOf(houses[it]) }
+            HouseSystem.PLACIDUS -> {
+                // Owner 0.8.21: Placidus can return non-finite cusps at extreme
+                // latitudes; fall back to Equal House rather than propagate NaN.
+                val placidus = (1..12).map { siderealOf(houses[it]) }
+                if (placidus.all { it.isFinite() }) placidus
+                else (0..11).map { AstroMath.normalize360(ascSid + it * 30.0) }
+            }
             HouseSystem.WHOLE_SIGN -> {
                 val ascSignStart = kotlin.math.floor(ascSid / 30.0) * 30.0
                 (0..11).map { AstroMath.normalize360(ascSignStart + it * 30.0) }

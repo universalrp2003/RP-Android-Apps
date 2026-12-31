@@ -92,9 +92,17 @@ object BoundarySensitivityEngine {
         val hasWarnings: Boolean get() = warningsEn.isNotEmpty()
 
         /** "0.043° (2.6′)" for bilingual display. */
-        fun formatMargin(point: PointBoundary): String = "%.3f° (%.1f′)".format(
-            Locale.ENGLISH, point.marginDeg, point.marginArcMinutes
-        )
+        fun formatMargin(point: PointBoundary, thresholdDeg: Double): String =
+            displayMarginText(point.marginDeg, thresholdDeg)
+
+        /** Owner 0.8.21: a shown margin is clamped to [0, threshold]. */
+        fun clampMargin(marginDeg: Double, thresholdDeg: Double): Double =
+            marginDeg.coerceIn(0.0, thresholdDeg)
+
+        private fun displayMarginText(marginDeg: Double, thresholdDeg: Double): String {
+            val m = clampMargin(marginDeg, thresholdDeg)
+            return "%.3f° (%.1f′)".format(Locale.ENGLISH, m, m * 60.0)
+        }
     }
 
     /** Arc-minutes inside [marginDeg]. */
@@ -141,27 +149,27 @@ object BoundarySensitivityEngine {
         val warningsTa = ArrayList<String>()
         if (lagnaSub.isWithin(SUB_LORD_MARGIN_DEG)) {
             warningsEn += "Lagna Sub-Lord ${lagnaSub.lord.en} is only " +
-                "${formatMargin(lagnaSub)} from its boundary — about " +
-                "${secondsToFlip(lagnaSub.marginDeg).toInt()} s of birth-time error can change it."
+                "${formatMargin(lagnaSub, SUB_LORD_MARGIN_DEG)} from its boundary — about " +
+                "${secondsToFlip(clampMargin(lagnaSub.marginDeg, SUB_LORD_MARGIN_DEG)).toInt()} s of birth-time error can change it."
             warningsTa += "லக்ன உபநாதன் ${lagnaSub.lord.ta} தன் எல்லையிலிருந்து " +
-                "${formatMargin(lagnaSub)} மட்டுமே உள்ளது — சுமார் " +
-                "${secondsToFlip(lagnaSub.marginDeg).toInt()} வினாடி பிறப்பு நேர வித்தியாசம் அதை மாற்றும்."
+                "${formatMargin(lagnaSub, SUB_LORD_MARGIN_DEG)} மட்டுமே உள்ளது — சுமார் " +
+                "${secondsToFlip(clampMargin(lagnaSub.marginDeg, SUB_LORD_MARGIN_DEG)).toInt()} வினாடி பிறப்பு நேர வித்தியாசம் அதை மாற்றும்."
         }
         if (lagnaSubSub.isWithin(SUB_SUB_LORD_MARGIN_DEG)) {
             warningsEn += "Lagna Sub-Sub-Lord ${lagnaSubSub.lord.en} is only " +
-                "${formatMargin(lagnaSubSub)} from its sub-sub boundary — the finest " +
+                "${formatMargin(lagnaSubSub, SUB_SUB_LORD_MARGIN_DEG)} from its sub-sub boundary — the finest " +
                 "level used by the 4-step reading is birth-time sensitive."
             warningsTa += "லக்ன உப-உபநாதன் ${lagnaSubSub.lord.ta} தன் உப-உப எல்லையிலிருந்து " +
-                "${formatMargin(lagnaSubSub)} மட்டுமே உள்ளது — 4-படி பலனில் பயன்படும் " +
+                "${formatMargin(lagnaSubSub, SUB_SUB_LORD_MARGIN_DEG)} மட்டுமே உள்ளது — 4-படி பலனில் பயன்படும் " +
                 "மிக நுட்பமான நிலை பிறப்பு நேரத்திற்கு உணர்திறன் உள்ளது."
         }
         if (moonNearEdge) {
             val starName = Names.star(result.moon.starIndex, false)
             val starNameTa = Names.star(result.moon.starIndex, true)
-            warningsEn += "The Moon is ${formatMargin(moonStar)} from the " +
+            warningsEn += "The Moon is ${formatMargin(moonStar, MOON_STAR_MARGIN_DEG)} from the " +
                 "$starName Nakshatra boundary — the Vimshottari balance and every Dasha date " +
                 "depend on this exact edge."
-            warningsTa += "சந்திரன் $starNameTa நட்சத்திர எல்லையிலிருந்து ${formatMargin(moonStar)} " +
+            warningsTa += "சந்திரன் $starNameTa நட்சத்திர எல்லையிலிருந்து ${formatMargin(moonStar, MOON_STAR_MARGIN_DEG)} " +
                 "தூரத்தில் உள்ளது — விம்சோத்தரி இருப்பும் அனைத்துத் தசா தேதிகளும் இந்த எல்லையைச் சார்ந்தவை."
         }
         if (sensitiveCusps.isNotEmpty()) {
@@ -186,8 +194,6 @@ object BoundarySensitivityEngine {
         )
     }
 
-    private fun formatMargin(point: PointBoundary): String =
-        "%.3f° (%.1f′)".format(Locale.ENGLISH, point.marginDeg, point.marginArcMinutes)
 
     /** Distance from [lon] to both edges of the segment returned by [segmentOf]. */
     private fun pointBoundary(

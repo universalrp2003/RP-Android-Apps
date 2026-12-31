@@ -1530,7 +1530,7 @@ private fun ChartResultScreen(
         val page = pageForTab(tabOrder[tab])
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
         }
@@ -1539,7 +1539,7 @@ private fun ChartResultScreen(
     fun shareAllPages() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
         }
@@ -1558,7 +1558,7 @@ private fun ChartResultScreen(
         val page = pageForTab(tabOrder[tab])
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
             reportSaved(saved)
@@ -1568,7 +1568,7 @@ private fun ChartResultScreen(
     fun saveAllPages() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark, settings, java.time.Instant.now())
             }
             val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
             reportSaved(saved)

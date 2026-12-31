@@ -239,6 +239,9 @@ object KpSignificatorEngine {
      * opposite node is never counted as a representing planet (it is
      * always in opposition, which would mask every lower tier).
      */
+    /** Node-conjunction orb for the nodes (owner 0.8.21). */
+    private const val NODE_CONJUNCTION_ORB_DEG = 8.0
+
     fun nodesRepresent(result: ChartResult): Pair<NodeRepresentation, NodeRepresentation> =
         representNode(result, Graha.RAHU) to representNode(result, Graha.KETU)
 
@@ -256,24 +259,42 @@ object KpSignificatorEngine {
                 planets = planetSet.sortedBy { order(it) }
             )
 
+        // Owner 0.8.21: the nodal Star Lord and Sign Lord always join the set,
+        // whatever tier produced it; neither node ever represents itself or the other.
+        fun withLords(planetSet: List<Graha>, lordsFor: Graha = node): List<Graha> =
+            (planetSet + representLordSet(result, lordsFor))
+                .filter { it != node && it != other }
+                .distinct()
+
+        // Owner 0.8.21: node conjunctions use an 8° orb (the aspect weight
+        // formula for CONJUNCTION itself is unchanged, at 15°).
         val conjunction = candidates.filter {
             val d = kotlin.math.abs(AstroMath.angularDiffDeg(result.planet(it).siderealLon, nodeLon))
-            d <= KpAspectEngine.CONJUNCTION.maxOrbDeg
+            d <= NODE_CONJUNCTION_ORB_DEG
         }
-        if (conjunction.isNotEmpty()) return rep(conjunction, NodeMethod.CONJUNCTION)
+        if (conjunction.isNotEmpty()) return rep(withLords(conjunction), NodeMethod.CONJUNCTION)
 
         val aspected = candidates.filter {
             KpAspectEngine.between(result.planet(it).siderealLon, nodeLon) != null
         }
-        if (aspected.isNotEmpty()) return rep(aspected, NodeMethod.ASPECT)
+        if (aspected.isNotEmpty()) return rep(withLords(aspected), NodeMethod.ASPECT)
 
+        // Star lord and sign lord are always included (owner 0.8.21), and the
+        // planets sharing the nodal star lord are added on top of them.
         val nodePos = result.planet(node)
-        val starSet = listOf(nodePos.starLord) + candidates.filter { result.planet(it).starLord == nodePos.starLord }
-        if (starSet.isNotEmpty()) return rep(starSet.distinct(), NodeMethod.STAR_LORD)
+        val starSet = listOf(nodePos.starLord) +
+            candidates.filter { result.planet(it).starLord == nodePos.starLord }
+        if (starSet.isNotEmpty()) return rep(withLords(starSet, node), NodeMethod.STAR_LORD)
 
         val signLord = Names.SIGN_LORDS[nodePos.signIndex]
         val signSet = listOf(signLord) + candidates.filter { result.planet(it).starLord == signLord }
-        return rep(signSet.distinct(), NodeMethod.SIGN_LORD)
+        return rep(withLords(signSet, node), NodeMethod.SIGN_LORD)
+    }
+
+    /** Planets of the node's own nodal star lord and sign lord (owner 0.8.21). */
+    private fun representLordSet(result: ChartResult, node: Graha): List<Graha> {
+        val nodePos = result.planet(node)
+        return listOf(nodePos.starLord, Names.SIGN_LORDS[nodePos.signIndex])
     }
 
     data class NadiRow(

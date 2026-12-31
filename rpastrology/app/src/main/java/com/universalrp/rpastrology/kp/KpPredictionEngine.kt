@@ -832,8 +832,8 @@ object KpPredictionEngine {
             domains += buildDomain(
                 ctx, "CAREER", "Career & Business", "தொழில் & வேலை",
                 specs = listOf(
-                    CuspSpec(10, setOf(2, 6, 10, 11), setOf(5, 9, 12), 0.7),
-                    CuspSpec(7, setOf(2, 7, 10, 11), setOf(5, 9, 12), 0.3)
+                    CuspSpec(10, setOf(2, 6, 10, 11), setOf(8, 12), 0.7),
+                    CuspSpec(7, setOf(2, 7, 10, 11), setOf(6, 8, 12), 0.3)
                 ),
                 extraPoints = extras,
                 extraWarnings = warnings,

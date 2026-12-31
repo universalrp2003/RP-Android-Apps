@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.kp.BrainPromise
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.Ayanamsa
 import com.universalrp.rpastrology.engine.ChartResult
@@ -336,7 +337,8 @@ fun KpBrainScreen(
                         today = today,
                         siderealLonAt = { g, inst -> transitLonAt(context, g, inst, settings) },
                         shadbalaTotals = shadbalaTotals,
-                        requestedYear = requestedYear
+                        requestedYear = requestedYear,
+                        now = java.time.Instant.now()
                     )
                 }.getOrNull()
             }
@@ -421,7 +423,13 @@ fun KpBrainScreen(
         answer?.let { ans ->
             // Clear-answer levels already are 0 (clear) / 1 (mixed) / 2 (unclear).
             val level = ans.clearLevel.coerceIn(0, 2)
-            val verdictColor = verdictFill(level)
+            // Owner 0.8.21: a denial is shown as a neutral slate badge, not
+            // an alarm red, because it describes timing, not a verdict on the person.
+            val verdictColor = if (ans.promise == BrainPromise.WEAK) {
+                Color(0xFF546E7A)
+            } else {
+                verdictFill(level)
+            }
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = verdictColor.copy(alpha = 0.13f))

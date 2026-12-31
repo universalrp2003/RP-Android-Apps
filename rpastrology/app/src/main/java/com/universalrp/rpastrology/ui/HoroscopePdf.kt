@@ -511,7 +511,7 @@ fun createHoroscopePdf(
 
     w.title(L(tamil, "RP Astrology", "ஆர்.பி. ஜோதிடம்"))
     w.subtitle(L(tamil, "Horoscope · KP System", "ஜாதகம் · KP முறை"))
-    w.nameLine(input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) })
+    w.nameLine(input.name.ifBlank { pdfLocalDateTime(input.localDateTime) })
 
     val weekday = input.localDateTime.dayOfWeek.getDisplayName(
         TextStyle.FULL, Locale(if (tamil) "ta" else "en")
@@ -521,7 +521,7 @@ fun createHoroscopePdf(
     w.birthSection(
         tamil = tamil,
         name = input.name,
-        dateTime = formatLocalInput(input.localDateTime, tamil),
+        dateTime = pdfLocalDateTime(input.localDateTime),
         weekday = weekday,
         place = placeName,
         latLon = "${CoordinateParser.format(input.latitudeDeg)}, " +
@@ -574,8 +574,8 @@ fun createHoroscopePdf(
             w.tableRow(
                 listOf(
                     48f to per.lord.name(tamil),
-                    176f to formatInstant(per.start, zone, tamil),
-                    356f to formatInstant(per.end, zone, tamil)
+                    176f to pdfInstantDate(per.start, zone),
+                    356f to pdfInstantDate(per.end, zone)
                 ),
                 zebra = i % 2 == 1
             )
@@ -773,7 +773,10 @@ fun createPagePdf(
     page: PdfPage,
     partnerStar: Int = -1,
     partnerSign: Int = -1,
-    dark: Boolean = false
+    dark: Boolean = false,
+    settings: com.universalrp.rpastrology.engine.AstrologySettings =
+        com.universalrp.rpastrology.engine.AstrologySettings.DEFAULT,
+    now: java.time.Instant = java.time.Instant.now()
 ): File {
     val file = pdfFile(context, "RP_${page.name}_${input.name.ifBlank { "Chart" }}")
     val w = PdfWriter(dark)
@@ -787,12 +790,12 @@ fun createPagePdf(
 
     w.title(L(tamil, "RP Astrology", "ஆர்.பி. ஜோதிடம்"))
     w.subtitle(L(tamil, "Horoscope · KP System", "ஜாதகம் · KP முறை"))
-    w.nameLine(input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) })
+    w.nameLine(input.name.ifBlank { pdfLocalDateTime(input.localDateTime) })
     w.section(page.title(tamil))
     w.birthSection(
         tamil = tamil,
         name = input.name,
-        dateTime = formatLocalInput(input.localDateTime, tamil),
+        dateTime = pdfLocalDateTime(input.localDateTime),
         weekday = weekday,
         place = placeName,
         latLon = "${CoordinateParser.format(input.latitudeDeg)}, " +
@@ -803,7 +806,7 @@ fun createPagePdf(
             CoordinateParser.format(input.longitudeDeg)
     )
 
-    writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday)
+    writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday, settings, now)
 
     w.note(
         L(
@@ -830,7 +833,9 @@ private fun writePdfPage(
     partnerSign: Int,
     ascSign: Int,
     moon: com.universalrp.rpastrology.engine.PlanetPosition,
-    weekday: String
+    weekday: String,
+    settings: com.universalrp.rpastrology.engine.AstrologySettings,
+    now: java.time.Instant
 ) {
     val zone = input.zoneId
     val sunSid = result.planet(com.universalrp.rpastrology.kp.Graha.SUN).siderealLon
@@ -1103,7 +1108,7 @@ private fun writePdfPage(
                     }
                     w.row(
                         "$levelLabel: ${per.lord.name(tamil)}",
-                        "${formatInstant(per.start, zone, tamil)} – ${formatInstant(per.end, zone, tamil)}"
+                        "${pdfInstantDate(per.start, zone)} – ${pdfInstantDate(per.end, zone)}"
                     )
                 }
             }
@@ -1118,8 +1123,8 @@ private fun writePdfPage(
                 w.tableRow(
                     listOf(
                         48f to per.lord.name(tamil),
-                        176f to formatInstant(per.start, zone, tamil),
-                        356f to formatInstant(per.end, zone, tamil)
+                        176f to pdfInstantDate(per.start, zone),
+                        356f to pdfInstantDate(per.end, zone)
                     ),
                     zebra = i % 2 == 1
                 )
@@ -1131,7 +1136,7 @@ private fun writePdfPage(
                 context, input.copy(localDateTime = java.time.LocalDateTime.now(zone))
             )
             w.row(L(tamil, "Transit at", "கோசார நேரம்"),
-                formatLocalInput(java.time.LocalDateTime.now(zone), tamil))
+                pdfLocalDateTime(java.time.LocalDateTime.now(zone)))
             w.section(L(tamil, "Transit Planets vs Natal Bhava", "கோசார கிரகங்கள் vs ஜன்ம பாவம்"))
             w.tableHeader(listOf(
                 48f to L(tamil, "Graha", "கிரகம்"),
@@ -1320,7 +1325,7 @@ private fun writePdfPage(
                 w.row(L(tamil, "MD \u2013 BD \u2013 AD", "மகாதசை \u2013 புக்தி \u2013 அந்தரம்"),
                     "${timing.mdLord.name(tamil)} \u2013 ${timing.bdLord.name(tamil)} \u2013 ${timing.adLord.name(tamil)}")
                 w.row(L(tamil, "Antara ends", "அந்தரம் முடிவு"),
-                    formatInstant(timing.adEnd, zone, tamil))
+                    pdfInstantDate(timing.adEnd, zone))
                 report.current?.let { reading ->
                     w.section(L(tamil, "Current Dasha\u2013Bhukti\u2013Antara Reading",
                         "தற்போதைய தசை\u2013புக்தி\u2013அந்தரம் பலன்"))
@@ -1343,8 +1348,8 @@ private fun writePdfPage(
                     w.tableRow(
                         listOf(
                             48f to "${per.mdLord.short(tamil)}\u2013${per.bdLord.short(tamil)}",
-                            170f to formatInstant(per.start, zone, tamil),
-                            300f to formatInstant(per.end, zone, tamil),
+                            170f to pdfInstantDate(per.start, zone),
+                            300f to pdfInstantDate(per.end, zone),
                             430f to if (per.favorable) L(tamil, "Favourable", "சாதகம்")
                             else L(tamil, "Caution", "கவனம்")
                         ),
@@ -1370,7 +1375,7 @@ private fun writePdfPage(
                     if (tamil) domain.timingTa else domain.timingEn)
                 report.timing?.nextAlignedEnd?.get(domain.domainKey)?.let { end ->
                     w.row(L(tamil, "Next aligned window ends", "அடுத்த சீரமைந்த காலம் முடிவு"),
-                        formatInstant(end, zone, tamil))
+                        pdfInstantDate(end, zone))
                 }
                 w.row(L(tamil, "Practical takeaway", "நடைமுறை ஆலோசனை"),
                     if (tamil) domain.takeawayTa else domain.takeawayEn)
@@ -1380,7 +1385,7 @@ private fun writePdfPage(
                 }
             }
             // 5-Gate Convergence (owner 0.8.15).
-            writeConvergenceSection(w, result, tamil, zone)
+            writeConvergenceSection(w, result, tamil, zone, settings, now)
         }
 
         PdfPage.TARABALAM -> {
@@ -1391,7 +1396,7 @@ private fun writePdfPage(
             val tara = com.universalrp.rpastrology.kp.Tarabala.of(moon.starIndex, tMoon.starIndex)
             w.section(L(tamil, "Tarabalam (now)", "தாராபலம் (தற்போது)"))
             w.row(L(tamil, "Transit at", "கோசார நேரம்"),
-                formatLocalInput(java.time.LocalDateTime.now(zone), tamil))
+                pdfLocalDateTime(java.time.LocalDateTime.now(zone)))
             w.row(L(tamil, "Birth star", "பிறந்த நட்சத்திரம்"),
                 "${Names.star(moon.starIndex, tamil)}-${moon.pada}")
             w.row(L(tamil, "Transit Moon star", "கோசார சந்திர நட்சத்திரம்"),
@@ -1590,7 +1595,10 @@ fun createAllPagesPdf(
     tamil: Boolean,
     partnerStar: Int = -1,
     partnerSign: Int = -1,
-    dark: Boolean = false
+    dark: Boolean = false,
+    settings: com.universalrp.rpastrology.engine.AstrologySettings =
+        com.universalrp.rpastrology.engine.AstrologySettings.DEFAULT,
+    now: java.time.Instant = java.time.Instant.now()
 ): File {
     val file = pdfFile(context, "RP_ALL_${input.name.ifBlank { "Chart" }}")
     val w = PdfWriter(dark)
@@ -1604,12 +1612,12 @@ fun createAllPagesPdf(
 
     w.title(L(tamil, "RP Astrology", "ஆர்.பி. ஜோதிடம்"))
     w.subtitle(L(tamil, "Complete Horoscope · KP System", "முழு ஜாதகம் · KP முறை"))
-    w.nameLine(input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) })
+    w.nameLine(input.name.ifBlank { pdfLocalDateTime(input.localDateTime) })
     w.section(L(tamil, "Complete Report — All Pages", "முழு அறிக்கை — அனைத்துப் பக்கங்கள்"))
     w.birthSection(
         tamil = tamil,
         name = input.name,
-        dateTime = formatLocalInput(input.localDateTime, tamil),
+        dateTime = pdfLocalDateTime(input.localDateTime),
         weekday = weekday,
         place = placeName,
         latLon = "${CoordinateParser.format(input.latitudeDeg)}, " +
@@ -1627,7 +1635,7 @@ fun createAllPagesPdf(
         // the page title so the title never strands at a page foot.
         if (page == PdfPage.KUNDALI) w.ensureSpace(685f + 90f)
         w.section(page.title(tamil))
-        writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday)
+        writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday, settings, now)
     }
     // No daily-panchangam appendix in the all-pages PDF (owner markup):
     // the daily panchangam is a home-page tool, not a PDF page.
@@ -1656,16 +1664,18 @@ private fun writeConvergenceSection(
     w: PdfWriter,
     result: ChartResult,
     tamil: Boolean,
-    zone: java.time.ZoneId
+    zone: java.time.ZoneId,
+    settings: com.universalrp.rpastrology.engine.AstrologySettings,
+    now: java.time.Instant
 ) {
-    val settings = com.universalrp.rpastrology.engine.AstrologySettings.DEFAULT
+    // Owner 0.8.21: same settings and Gate-3 instant as KP Brain and the AI Dossier.
     val report = runCatching {
         val question = com.universalrp.rpastrology.kp.KpBrainEngine.QUESTIONS
             .firstOrNull { it.id == "current_dbas" } ?: return@runCatching null
-        val today = LocalDate.now(zone)
+        val today = now.atZone(zone).toLocalDate()
         val transit = com.universalrp.rpastrology.kp.ConvergenceEngine.transitSnapshot(
             result,
-            today.atTime(12, 0).atZone(zone).toInstant(),
+            now,
             com.universalrp.rpastrology.kp.ConvergenceEngine.swissTransitProvider(settings)
         )
         com.universalrp.rpastrology.kp.ConvergenceEngine.evaluate(
@@ -1841,3 +1851,18 @@ private fun grahaTable(w: PdfWriter, result: ChartResult, tamil: Boolean) {
         )
     }
 }
+
+/**
+ * PDF-safe date (owner 0.8.21): always numeric or English month names, so the
+ * PDF font never has to draw Tamil month glyphs (a missing-glyph risk). The
+ * on-screen UI keeps its localised format; only the PDF uses this.
+ */
+private fun pdfDate(date: java.time.LocalDate): String =
+    date.format(java.time.format.DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH))
+
+private fun pdfInstantDate(instant: java.time.Instant, zone: java.time.ZoneId): String =
+    pdfDate(instant.atZone(zone).toLocalDate())
+
+private fun pdfLocalDateTime(local: java.time.LocalDateTime): String =
+    pdfDate(local.toLocalDate()) + " " +
+        local.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.ENGLISH))
