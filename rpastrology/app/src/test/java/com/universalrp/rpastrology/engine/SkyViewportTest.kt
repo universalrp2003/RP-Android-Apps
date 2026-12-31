@@ -26,7 +26,8 @@ class SkyViewportTest {
         val vp = SkyProjectionEngine.skyViewport(1000f, 120f, 220f)
         assertEquals(120f, vp.topPx, 0.001f)
         assertEquals(780f, vp.bottomPx, 0.001f)
-        assertEquals(700f, vp.heightPx, 0.001f)
+        // The band is what is left between the header and the dock.
+        assertEquals(660f, vp.heightPx, 0.001f)
         assertEquals(450f, vp.centerYPx, 0.001f)
         // The old 48 %-of-screen constant sat 30 px lower on the same screen.
         assertFalse(Math.abs(vp.centerYPx - 1000f * 0.48f) < 1f)
