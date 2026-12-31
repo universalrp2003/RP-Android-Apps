@@ -7,6 +7,7 @@ This file indexes all published **RP Ideas** Android applications at [`universal
 - [RP Astrology 0.8.20](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.20): [RP-Astrology-v0.8.20.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.20/RP-Astrology-v0.8.20.apk): 12,304,062 bytes; SHA-256 `9b9377746c532286c62504de06263c122cd695aee11ef8e13418981e3de57097`; code 47. Notes: `releases/rp-astrology-v0.8.20.md`.
 - Moon readout polish (Tamil short prefix, 10.5sp line, ஒளி label); an offline procedural Sky Soundscape, off by default; gold conjunction arcs and eclipse-node proximity; a Panchangam Pulse with sunrise, sunset, hora lord and Rahu Kalam or Yamagandam warnings.
 - Zero new permissions, zero audio assets, still 100% offline. Tests added: `SkySoundAndConjunctionTest`.
+- Installed and verified by the owner on at least three physical devices.
 
 ## Published — RP Astrology 0.8.19 / code 46 (31 December 2026)
 

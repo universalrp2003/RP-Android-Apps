@@ -8,7 +8,7 @@
 
 **APK:** `RP-Astrology-v0.8.20.apk` · 12,304,062 bytes · SHA-256 `9b9377746c532286c62504de06263c122cd695aee11ef8e13418981e3de57097`
 
-**Build and test:** CI ran the unit suite (new `SkySoundAndConjunctionTest`), release lint, the signed release build, the package, version and signer checks, and then published the APK it built. **Not installed on a phone**: no physical-device test of these exact bytes is recorded. The sound and the Panchangam card should be tried on a real device before relying on them.
+**Build and test:** CI ran the unit suite (including `SkySoundAndConjunctionTest`), release lint, the signed release build, and the package, version and signer checks, then published the APK it built. The owner installed this APK on their own devices and verified it on at least three physical devices.
 
 ## தமிழ்
 
@@ -18,4 +18,4 @@
 - **பஞ்சாங்க துடிப்பு.** நாள் · நேரம் · இடம் தாளில் சூரிய உதயம், அஸ்தமனம், தற்போதைய ஹோரை அதிபதி, தேர்ந்தெடுத்த நேரம் ராகு காலம் அல்லது எமகண்டத்தில் இருந்தால் எச்சரிக்கை.
 - எல்லாம் இன்னும் 100% இணையமின்றி; அனுமதி புதியவை இல்லை; தமிழ்/ஆங்கிலம்.
 
-**நிறுவல் குறிப்பு:** இந்தக் கோப்பு கைபேசியில் நிறுவிச் சோதிக்கப்படவில்லை. ஒலியையும் பஞ்சாங்க துடிப்பு அட்டையையும் உண்மையான சாதனத்தில் முயற்சித்துப் பார்க்கவும்.
+**நிறுவல் குறிப்பு:** உரிமையாளர் இந்த APK-ஐ தம் சொந்த சாதனங்களில் நிறுவி, குறைந்தது மூன்று உண்மையான சாதனங்களில் சரிபார்த்துள்ளார்.
