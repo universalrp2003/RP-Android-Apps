@@ -100,10 +100,41 @@ object BtrEngine {
         val windowStart: Instant = birthInstant,
         val windowEnd: Instant = birthInstant,
         val midpoint: Instant = birthInstant
-    )
+    ) {
+        /**
+         * Life events this candidate actually satisfies (owner 0.8.16): a
+         * positive anchor passed, or a negative anchor correctly absent.
+         * This — never the raw score sum — is the primary ranking key, so a
+         * candidate that passes 5 of 6 events can never be outranked by one
+         * that passes only 3 of 6 with a slightly higher raw sum.
+         */
+        val passedCount: Int get() = perEvent.count { it.matches }
 
-    private fun absDurationSeconds(a: Instant, b: Instant): Long =
-        kotlin.math.abs(a.epochSecond - b.epochSecond)
+        /** Events fed into the scan (denominator of [passedCount]). */
+        val eventCount: Int get() = perEvent.size
+
+        /** Pass ratio 0..1 used for the "% of events" readout. */
+        val passRatio: Double get() = if (eventCount == 0) 0.0 else passedCount.toDouble() / eventCount
+
+        /** Primary ranking: most events passed first (owner 0.8.16). */
+        fun outranks(other: EventCandidate, recorded: Instant): Boolean {
+            if (passedCount != other.passedCount) return passedCount > other.passedCount
+            if (totalScore != other.totalScore) return totalScore > other.totalScore
+            return absDurationSeconds(midpoint, recorded) < absDurationSeconds(other.midpoint, recorded)
+        }
+    }
+
+    /**
+     * Ranking key (owner 0.8.16): passed-event count descending → total
+     * numeric score descending → closeness to the entered birth time.
+     * Shared by [scanModeB] and [scanEventsTwoStage] so both lists order
+     * identically.
+     */
+    fun candidateRanking(recorded: Instant): Comparator<EventCandidate> =
+        compareByDescending<EventCandidate> { it.passedCount }
+            .thenByDescending { it.totalScore }
+            .thenBy { absDurationSeconds(it.midpoint, recorded) }
+
 
     /** Evaluation signature: per event CSL/SSL/DBAS chain + match + score. */
     fun evaluationSignature(c: EventCandidate): String =
@@ -893,19 +924,14 @@ object BtrEngine {
         // Owner 0.8.14: merge same-signature windows that overlap or
         // nearly touch so each unique birth-time window appears once.
         val merged = mergeDuplicateWindows(windows)
-        // Ranking (owner 0.8.12): positive matches first (a window with
-        // zero positive matches never outranks one with >= 1), then
-        // positive score, then capped total, then closeness.
-        return merged.filter { it.totalScore > 0.0 }.sortedWith(
-            compareByDescending<EventCandidate> { c ->
-                c.perEvent.count { !it.event.negative && it.matches }
-            }
-                .thenByDescending { c ->
-                    c.perEvent.filter { !it.event.negative }.sumOf { it.score }
-                }
-                .thenByDescending { it.totalScore }
-                .thenBy { absDurationSeconds(it.midpoint, recorded) }
-        ).take(8)
+        // Ranking (owner 0.8.16): how many of the entered life events the
+        // candidate actually passes comes first, then the numeric score,
+        // then closeness to the entered birth time. A 3/6 window can never
+        // outrank a 5/6 window merely because its raw sum is higher.
+        return merged
+            .filter { it.totalScore > 0.0 || it.passedCount > 0 }
+            .sortedWith(candidateRanking(recorded))
+            .take(8)
     }
 
     // ------------------------------------------------------------------
@@ -1214,10 +1240,11 @@ object BtrEngine {
             t = t.plusSeconds(15)
         }
         val windows1 = group(stage1, 20)
-        val topClusters = windows1.sortedWith(
-            compareByDescending<EventCandidate> { it.totalScore }
-                .thenByDescending { it.matches }
-        ).take(3)
+        // Stage-1 cluster selection uses the same passed-events-first
+        // order as the final ranking (owner 0.8.16), so a window with a
+        // higher raw sum but fewer satisfied events is never refined at
+        // another window's expense.
+        val topClusters = windows1.sortedWith(candidateRanking(recorded)).take(3)
         val refined = ArrayList<EventCandidate>()
         for (cluster in topClusters) {
             val scanned2 = ArrayList<EventCandidate>()
@@ -1236,10 +1263,12 @@ object BtrEngine {
                 .distinctBy { Triple(it.windowStart, it.windowEnd, it.totalScore) }
                 .filter { it.totalScore > 0.0 }
         )
-        return merged.sortedWith(
-            compareByDescending<EventCandidate> { it.totalScore }
-                .thenByDescending { it.matches }
-                .thenBy { absDurationSeconds(it.midpoint, recorded) }
-        ).take(5)
+        // Final order (owner 0.8.16): passed events first, then the total
+        // score, then closeness to the entered time.
+        return merged.sortedWith(candidateRanking(recorded)).take(5)
     }
 }
+
+/** Whole seconds between two instants (file-private: used by the ranking). */
+private fun absDurationSeconds(a: Instant, b: Instant): Long =
+    kotlin.math.abs(a.epochSecond - b.epochSecond)

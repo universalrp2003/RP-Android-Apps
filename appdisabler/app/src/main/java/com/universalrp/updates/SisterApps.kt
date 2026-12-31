@@ -189,12 +189,13 @@ object SisterApps {
             name = "RP Astrology",
             tamilName = "ஆர்.பி. ஜோதிடம்",
             tagPrefix = "rp-astrology",
-            // 0.8.15 (5-Gate Multi-System Convergence: KP 4-step, Moon Vimshottari
-            // DBA, transit Kakshya, Tajaka/BNN/Western cross-check, boundary
-            // sensitivity) was published on 30 December 2026 from the exact signed
-            // CI release run; its asset digest was read from the release API. No
-            // phone install of these exact bytes is recorded.
-            version = "0.8.15",
+            // 0.8.16 (passed-event-first BTR ranking, 5-Gate confidence fusion
+            // with natal-nature Gate 2, and the 3D Live Sky camera rebuild:
+            // gimbal-lock-free sensor basis, Date/Time/Place bar, atmosphere,
+            // clouds) is a candidate. publishedVersion stays at the verified
+            // public 0.8.15 (signed CI release, 30 December 2026) until its own
+            // signed release asset is live.
+            version = "0.8.16",
             publishedVersion = "0.8.15",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",

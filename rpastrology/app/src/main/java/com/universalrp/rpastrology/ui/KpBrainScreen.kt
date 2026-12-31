@@ -137,6 +137,10 @@ private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer)
             )
             append("\n")
             append(if (tamil) ans.convergenceSummaryTa else ans.convergenceSummaryEn)
+            val note = (if (tamil) ans.confidenceNoteTa else ans.confidenceNoteEn).trim()
+            if (note.isNotBlank()) {
+                append("\n🔻 $note")
+            }
             (if (tamil) ans.boundaryWarningsTa else ans.boundaryWarningsEn).forEach { warning ->
                 append("\n⚠ $warning")
             }
@@ -411,6 +415,17 @@ fun KpBrainScreen(
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false
+                            )
+                        }
+                        // Why the % was discounted by the 5-Gate layer
+                        // (owner 0.8.16): a capped figure is never silent.
+                        val confidenceNote =
+                            (if (tamil) ans.confidenceNoteTa else ans.confidenceNoteEn).trim()
+                        if (confidenceNote.isNotBlank()) {
+                            Text(
+                                "🔻 $confidenceNote",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(

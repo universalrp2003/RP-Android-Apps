@@ -33,7 +33,13 @@ data class BrainQuestion(
     /** Risk/caution framing (owner 0.8.1): never branded "Strong Yoga";
      *  verdicts read Low Risk / Moderate Caution / High Caution and
      *  windows are caution periods activating 6, 8, 12. */
-    val isRiskQuestion: Boolean = false
+    val isRiskQuestion: Boolean = false,
+    /** Natal-nature question (owner 0.8.16): "love or arranged marriage?",
+     *  "marital harmony", "lifelong traits" style questions are about the
+     *  chart itself, so Gate 2 accepts support found anywhere in the chart's
+     *  Vimshottari Dasha–Bhukti sequence instead of demanding that today's
+     *  running sub-period happens to hit the same houses. */
+    val timeless: Boolean = false
 )
 
 /** One joint-significator Dasha–Bhukti–Antara window (Layer 3).
@@ -87,7 +93,10 @@ data class BrainAnswer(
     val convergenceSummaryTa: String = "",
     /** Birth-time boundary warnings (Gate 5); empty = nothing to flag. */
     val boundaryWarningsEn: List<String> = emptyList(),
-    val boundaryWarningsTa: List<String> = emptyList()
+    val boundaryWarningsTa: List<String> = emptyList(),
+    /** Why the headline % was discounted (owner 0.8.16); "" = no change. */
+    val confidenceNoteEn: String = "",
+    val confidenceNoteTa: String = ""
 )
 
 /**
@@ -116,8 +125,9 @@ object KpBrainEngine {
     private fun q(
         id: String, cat: Int, en: String, ta: String,
         fav: Set<Int>, den: Set<Int>, cusp: Int,
-        keywords: List<String>, special: String = "", isRisk: Boolean = false
-    ) = BrainQuestion(id, cat, en, ta, fav, den, cusp, keywords, special, isRisk)
+        keywords: List<String>, special: String = "", isRisk: Boolean = false,
+        timeless: Boolean = false
+    ) = BrainQuestion(id, cat, en, ta, fav, den, cusp, keywords, special, isRisk, timeless)
 
     val QUESTIONS: List<BrainQuestion> = listOf(
         // --- இன்றைய முழு பலன் / Today's full prediction (owner 0.8.8, first) ---
@@ -131,20 +141,20 @@ object KpBrainEngine {
             listOf("marriage", "wedding", "get married", "திருமணம்", "கல்யாணம்", "திருமண வாக்குறுதி")),
         q("love_arranged", 0, "Love or arranged marriage?", "காதல் திருமணமா? ஏற்பாடா?",
             setOf(2, 7, 11), setOf(1, 6, 10), 7,
-            listOf("love marriage", "arranged", "love or arranged", "காதல்", "ஏற்பாடு திருமணம்"), "loveArranged"),
+            listOf("love marriage", "arranged", "love or arranged", "காதல்", "ஏற்பாடு திருமணம்"), "loveArranged", timeless = true),
         q("marriage_delay", 0, "Marriage delay / Punarphoo dosham check", "திருமண தாமதம் / புனர்பூ தோஷச் சோதனை",
             setOf(2, 7, 11), setOf(1, 6, 10), 7,
-            listOf("delay", "punarpu", "punarphoo", "late marriage", "தாமதம்", "புனர்பூ"), "punarpu"),
+            listOf("delay", "punarpu", "punarphoo", "late marriage", "தாமதம்", "புனர்பூ"), "punarpu", timeless = true),
         q("marital_harmony", 0, "Marital harmony", "மணவாழ்க்கை இணக்கம்",
             setOf(2, 7, 11), setOf(6, 10, 12), 7,
-            listOf("harmony", "spouse", "relationship", "partner nature", "இணக்கம்", "துணை", "வாழ்க்கைத் துணை")),
+            listOf("harmony", "spouse", "relationship", "partner nature", "இணக்கம்", "துணை", "வாழ்க்கைத் துணை"), timeless = true),
         q("second_marriage", 0, "Second marriage promise", "இரண்டாம் திருமண வாக்குறுதி",
             setOf(9, 11), setOf(6, 8, 12), 11,
-            listOf("second marriage", "remarriage", "second married", "இரண்டாம் திருமணம்", "மறுமணம்"), "second"),
+            listOf("second marriage", "remarriage", "second married", "இரண்டாம் திருமணம்", "மறுமணம்"), "second", timeless = true),
         // --- வேலை & தொழில் / Career & Business ---
         q("job_vs_business", 1, "Job or business?", "வேலையா? தொழிலா?",
             setOf(2, 6, 10, 11), setOf(1, 4, 12), 10,
-            listOf("job or business", "business or job", "own business", "வேலையா தொழிலா", "தொழில் தொடங்க"), "jobVsBusiness"),
+            listOf("job or business", "business or job", "own business", "வேலையா தொழிலா", "தொழில் தொடங்க"), "jobVsBusiness", timeless = true),
         q("job_change", 1, "Job change / transfer", "வேலை மாற்றம் / இடமாற்றம்",
             setOf(3, 9, 10), setOf(4, 12), 10,
             listOf("job change", "transfer", "change job", "shift job", "வேலை மாற்றம்", "இடமாற்றம்", "மாற்றம் வருமா")),
@@ -156,7 +166,7 @@ object KpBrainEngine {
             listOf("government job", "govt job", "sarkari", "அரசு வேலை", "அரசாங்க வேலை"), "govt"),
         q("career_fields", 1, "Best career fields", "சிறந்த தொழில் துறைகள்",
             setOf(2, 6, 10, 11), setOf(8, 12), 10,
-            listOf("best career", "career fields", "which field", "which job", "தொழில் துறை", "எந்தத் தொழில்", "எந்த வேலை"), "fields"),
+            listOf("best career", "career fields", "which field", "which job", "தொழில் துறை", "எந்தத் தொழில்", "எந்த வேலை"), "fields", timeless = true),
         q("job_promise", 1, "Job promise & stability", "வேலை நிலைத்தன்மை",
             setOf(2, 6, 10, 11), setOf(8, 12), 10,
             listOf("job promise", "stable job", "job stability", "get a job", "வேலை வாக்குறுதி", "நிலையான வேலை", "வேலை கிடைக்குமா")),
@@ -484,11 +494,16 @@ object KpBrainEngine {
     }
 
     /**
-     * 5-Gate Convergence layer (owner 0.8.15): scores the answer with
-     * [ConvergenceEngine] and attaches the badge counts, the bilingual
-     * breakdown and any birth-time boundary warnings. Confidence is
-     * deliberately **not** rewritten here — the gates inform the reader,
-     * they never inflate or erase the KP verdict.
+     * 5-Gate Convergence layer (owner 0.8.15, fused in 0.8.16): scores the
+     * answer with [ConvergenceEngine] and attaches the badge counts, the
+     * bilingual breakdown and any birth-time boundary warnings.
+     *
+     * 0.8.16 also folds the gate ratio and the Gate-5 boundary penalty into
+     * the headline `confidence`, so a high percentage can never sit above a
+     * red "2/5 systems agree" badge. The number is only ever lowered
+     * (capped by [ConvergenceEngine.confidenceCap], minus the boundary
+     * points), never raised, and the reason is printed as a bilingual
+     * [BrainAnswer.confidenceNoteEn]/[confidenceNoteTa].
      */
     private fun withConvergenceGates(
         chart: ChartResult,
@@ -511,12 +526,31 @@ object KpBrainEngine {
                 activeDashaLord = answer.currentChain.firstOrNull()
             )
         }.getOrNull() ?: return answer
+        val fused = ConvergenceEngine.fuseConfidence(answer.confidence, report)
+        val noteEn = ConvergenceEngine.confidenceNote(
+            answer.confidence, report.passedCount, report.boundary.penaltyPoints, tamil = false
+        )
+        val noteTa = ConvergenceEngine.confidenceNote(
+            answer.confidence, report.passedCount, report.boundary.penaltyPoints, tamil = true
+        )
+        // Risk cards: keep the coloured pill in step with the fused %.
+        val riskFraming = if (answer.question.isRiskQuestion && fused != answer.confidence) {
+            KpBrainNarrator.riskFramingForPct(fused)
+        } else null
         return answer.copy(
+            confidence = fused,
             convergenceGatesPassed = report.passedCount,
             convergenceSummaryEn = report.summaryEn,
             convergenceSummaryTa = report.summaryTa,
             boundaryWarningsEn = report.boundaryWarningsEn,
-            boundaryWarningsTa = report.boundaryWarningsTa
+            boundaryWarningsTa = report.boundaryWarningsTa,
+            confidenceNoteEn = noteEn,
+            confidenceNoteTa = noteTa,
+            clearLevel = riskFraming?.level ?: answer.clearLevel,
+            clearVerdictEn = riskFraming?.verdictEn ?: answer.clearVerdictEn,
+            clearVerdictTa = riskFraming?.verdictTa ?: answer.clearVerdictTa,
+            plainEn = riskFraming?.plainEn ?: answer.plainEn,
+            plainTa = riskFraming?.plainTa ?: answer.plainTa
         )
     }
 
@@ -967,30 +1001,14 @@ object KpBrainEngine {
                 promise, favW, denW, transitSupport, isSurgery
             )
             confidence = safetyPct
-            clearLevel = KpBrainNarrator.riskLevelForPct(safetyPct)
-            clearVerdictEn = when (clearLevel) {
-                0 -> "Low Risk (Safe)"
-                1 -> "Moderate Caution"
-                else -> "High Caution"
-            }
-            clearVerdictTa = when (clearLevel) {
-                0 -> "குறைந்த அபாயம் (பாதுகாப்பானது)"
-                1 -> "மிதமான கவனம் தேவை"
-                else -> "அதிக எச்சரிக்கை தேவை"
-            }
-            plainEn = when (clearLevel) {
-                0 -> "The chart shows protection on this matter — overall, risk looks low. " +
-                    "Stay normally careful, and be extra attentive during the caution periods below."
-                1 -> "The picture is mixed — there is some protection and some risk signals. " +
-                    "Please be extra careful during the caution periods below."
-                else -> "The chart shows elevated risk on this matter. " +
-                    "Please be extra careful during the caution periods below and avoid unnecessary risks."
-            }
-            plainTa = when (clearLevel) {
-                0 -> "இந்த விஷயத்தில் உங்கள் ஜாதகத்தில் பாதுகாப்பு அறிகுறி உள்ளது — மொத்தத்தில் அபாயம் குறைவாக உள்ளது. வழக்கமான கவனத்துடன் இருங்கள்; கீழே உள்ள எச்சரிக்கைக் காலங்களில் கூடுதல் கவனம் தேவை."
-                1 -> "நிலை கலவையானது — சிறிது பாதுகாப்பும் சிறிது எச்சரிக்கை அறிகுறிகளும் உள்ளன. கீழே உள்ள எச்சரிக்கைக் காலங்களில் கூடுதல் கவனம் தேவை."
-                else -> "இந்த விஷயத்தில் உங்கள் ஜாதகத்தில் அதிக அபாய அறிகுறி உள்ளது. கீழே உள்ள எச்சரிக்கைக் காலங்களில் மிகுந்த கவனம் தேவை; தேவையற்ற அபாயங்களைத் தவிர்க்கவும்."
-            }
+            // Pill + plain text come from one shared framing helper so the
+            // 5-Gate fusion below can re-word them consistently (0.8.16).
+            val framing = KpBrainNarrator.riskFramingForPct(safetyPct)
+            clearLevel = framing.level
+            clearVerdictEn = framing.verdictEn
+            clearVerdictTa = framing.verdictTa
+            plainEn = framing.plainEn
+            plainTa = framing.plainTa
         } else {
             clearLevel = when (promise) {
                 BrainPromise.STRONG -> 0

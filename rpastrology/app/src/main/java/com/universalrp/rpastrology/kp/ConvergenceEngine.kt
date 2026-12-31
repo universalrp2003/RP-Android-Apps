@@ -45,6 +45,93 @@ object ConvergenceEngine {
     const val CERTAINTY_NOTE_TA: String =
         "கணிப்புகள் ஒத்துப்போவது வலிமையின் அறிகுறி மட்டுமே, உறுதி அல்ல — ஜோதிடம் வழிகாட்டும், தீர்ப்பு அளிக்காது."
 
+    /** Largest birth-time boundary deduction applied to a headline %%. */
+    const val MAX_BOUNDARY_PENALTY: Int = 8
+
+    /** Lowest confidence any answer can be discounted to (the long-standing
+     *  35–95 band every answer card and test already relies on). */
+    const val MIN_CONFIDENCE: Int = 35
+
+    /** Highest confidence any answer can carry (never 100). */
+    const val MAX_CONFIDENCE: Int = 95
+
+    /**
+     * Confidence ceiling implied by a gate count (owner 0.8.16).
+     *
+     * The badge is the headline honesty signal, so the % can never sit
+     * above it: 2/5 agreeing systems cap the answer at 52%, 3/5 at 70%,
+     * 4/5 at 86% and only a full 5/5 allows 95%. A high percentage next
+     * to a red low badge was exactly the contradiction this removes.
+     */
+    fun confidenceCap(passedCount: Int): Int = when {
+        passedCount >= GATE_COUNT -> MAX_CONFIDENCE
+        passedCount == 4 -> 86
+        passedCount == 3 -> 70
+        passedCount == 2 -> 52
+        else -> 40
+    }
+
+    /**
+     * Headline confidence after the 5-Gate ratio and the Gate-5 boundary
+     * penalty (owner 0.8.16): `min(base, cap) − boundaryPoints`, clamped
+     * to [MIN_CONFIDENCE], [MAX_CONFIDENCE].
+     *
+     * Two invariants: the fusion never *raises* a number, and it never
+     * lifts an already-low base back up to [MIN_CONFIDENCE] — a surgery
+     * card that scores 20% safety stays at 20%, it does not become 35%.
+     * For every ordinary answer (base ≥ 35%) the result stays inside the
+     * long-standing 35–95 band the cards and tests assume.
+     */
+    fun fuseConfidence(
+        baseConfidence: Int,
+        passedCount: Int,
+        boundaryPenaltyPoints: Int
+    ): Int {
+        val cap = confidenceCap(passedCount)
+        val penalty = boundaryPenaltyPoints.coerceIn(0, MAX_BOUNDARY_PENALTY)
+        val floor = minOf(MIN_CONFIDENCE, baseConfidence)
+        return (minOf(baseConfidence, cap) - penalty)
+            .coerceIn(floor, MAX_CONFIDENCE)
+    }
+
+    /** [fuseConfidence] for an already-scored [Report]. */
+    fun fuseConfidence(baseConfidence: Int, report: Report): Int =
+        fuseConfidence(baseConfidence, report.passedCount, report.boundary.penaltyPoints)
+
+    /**
+     * Bilingual one-line explanation of a discounted confidence, or ""
+     * when the gates did not change the number. Printed under the % on
+     * the answer card so a lower figure is never mysterious.
+     */
+    fun confidenceNote(
+        baseConfidence: Int,
+        passedCount: Int,
+        boundaryPenaltyPoints: Int,
+        tamil: Boolean
+    ): String {
+        val fused = fuseConfidence(baseConfidence, passedCount, boundaryPenaltyPoints)
+        if (fused >= baseConfidence) return ""
+        val capped = baseConfidence > confidenceCap(passedCount)
+        val penalty = boundaryPenaltyPoints.coerceIn(0, MAX_BOUNDARY_PENALTY)
+        val gateTextEn = "$passedCount/$GATE_COUNT systems agree, so the confidence is capped at " +
+            "${confidenceCap(passedCount)}%"
+        val gateTextTa = "${GATE_COUNT}இல் $passedCount கணிப்புகள் மட்டுமே ஒத்துப்போகின்றன — " +
+            "நம்பகத்தன்மை ${confidenceCap(passedCount)}% ஆக வரம்பிடப்பட்டது"
+        val boundaryTextEn = "$penalty points deducted for birth-time boundary sensitivity"
+        val boundaryTextTa = "பிறப்பு நேர எல்லை உணர்திறனுக்காக $penalty புள்ளிகள் கழிக்கப்பட்டன"
+        val partsEn = listOfNotNull(
+            if (capped) gateTextEn else null,
+            if (penalty > 0) boundaryTextEn else null
+        )
+        val partsTa = listOfNotNull(
+            if (capped) gateTextTa else null,
+            if (penalty > 0) boundaryTextTa else null
+        )
+        val en = partsEn.joinToString("; ").ifBlank { gateTextEn }
+        val ta = partsTa.joinToString("; ").ifBlank { gateTextTa }
+        return if (tamil) "$ta — $fused%" else "$en — $fused%"
+    }
+
     data class GateResult(
         val index: Int,
         val titleEn: String,
@@ -152,6 +239,13 @@ object ConvergenceEngine {
         settings: AstrologySettings,
         today: LocalDate
     ): GateResult {
+        // Natal-nature questions (owner 0.8.16): "love or arranged?",
+        // "marital harmony", "lifelong traits" are not about today's
+        // running sub-period, so Gate 2 looks for support anywhere in the
+        // chart's Dasha–Bhukti sequence instead of failing on today alone.
+        if (question.timeless) {
+            return gateDashaTimeless(natal, question, settings, today)
+        }
         val zone = natal.input.zoneId
         val birth = natal.input.localDateTime.atZone(zone).toInstant()
         val at = today.atTime(12, 0).atZone(zone).toInstant()
@@ -176,6 +270,56 @@ object ConvergenceEngine {
             detailTa = "$today அன்று ஓடும் தசா–புக்தி–அந்தரம் $chainTa: " +
                 "${lords.size} நாதர்களில் ${hitting.size} பேர் சாதக பாவங்களை " +
                 "(${question.favHouses.sorted().joinToString(", ")}) குறிக்கின்றனர்"
+        )
+    }
+
+    /**
+     * Gate 2 for natal-nature questions (owner 0.8.16): scores the whole
+     * life-long Mahadasha × Bhukti grid (12 dashas × 9 bhuktis) and passes
+     * when at least one Dasha–Bhukti pair carries the question's favourable
+     * houses — chart-level support, independent of today's running Antara.
+     * A chart with no supporting pair still fails, so the gate never turns
+     * into a free pass.
+     */
+    private fun gateDashaTimeless(
+        natal: ChartResult,
+        question: BrainQuestion,
+        settings: AstrologySettings,
+        today: LocalDate
+    ): GateResult {
+        val zone = natal.input.zoneId
+        val birth = natal.input.localDateTime.atZone(zone).toInstant()
+        val dashas = Vimshottari.mahadashas(
+            birth, natal.moon.siderealLon, count = 12, yearDays = settings.yearDays
+        )
+        fun promises(lord: Graha): Boolean =
+            FourStepEngine.profileOf(natal, lord).primaryHouses.any { it in question.favHouses }
+        val supporting = ArrayList<Pair<Graha, Graha>>()
+        var pairs = 0
+        for (md in dashas) {
+            for (bd in Vimshottari.bhuktisOf(md, settings.yearDays)) {
+                pairs++
+                if (promises(md.lord) && promises(bd.lord)) supporting += md.lord to bd.lord
+            }
+        }
+        val houses = question.favHouses.sorted().joinToString(", ")
+        val examplesEn = supporting.take(3)
+            .joinToString(", ") { (d, b) -> d.en + "–" + b.en }
+            .ifEmpty { "—" }
+        val examplesTa = supporting.take(3)
+            .joinToString(", ") { (d, b) -> d.ta + "–" + b.ta }
+            .ifEmpty { "—" }
+        return GateResult(
+            index = 2,
+            titleEn = "Vimshottari DBA",
+            titleTa = "விம்சோத்தரி தசா",
+            passed = supporting.isNotEmpty(),
+            detailEn = "Natal question at $today: ${supporting.size} of $pairs Dasha–Bhukti " +
+                "pairs across the whole chart promise the favourable houses $houses " +
+                "(e.g. $examplesEn) — chart-level support, not today's running sub-period.",
+            detailTa = "$today அன்று நிலைத்தன்மைக் கேள்வி: முழு ஜாதகத்தின் $pairs தசா–புக்தி " +
+                "இணைகளில் ${supporting.size} இணைகள் சாதக பாவங்களை ($houses) குறிக்கின்றன " +
+                "(எ.கா. $examplesTa) — இது ஜாதக அளவிலான ஆதரவு; இன்று ஓடும் துணைக் காலத்தைச் சார்ந்தது அல்ல."
         )
     }
 
