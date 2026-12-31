@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.20",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.20/RP-Astrology-v0.8.20.apk",
-      "size": 12304062,
-      "sha256": "9b9377746c532286c62504de06263c122cd695aee11ef8e13418981e3de57097",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.20",
+      "version": "0.8.22",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk",
+      "size": 12353214,
+      "sha256": "7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22",
       "category": "tamil",
       "offlineOnly": true,
-      "whatsNewEn": "Moon readout polish: short Tamil prefix, 10.5sp Tamil line, ஒளி illumination label. Offline procedural Sky Soundscape, off by default (🔊 toggle): day drone, twilight shimmer, night hum, graha chimes on quick-jump. Gold arcs for conjunctions within 5 degrees; eclipse-node proximity within 12. Panchangam Pulse: sunrise, sunset, hora lord, Rahu Kalam or Yamagandam warning. Still 100% offline.",
-      "whatsNewTa": "சந்திர வரி மெருகு: குறுகிய முன்னொட்டு, 10.5sp தமில் வரி, ஒளி லேபல். இணையமற்ற வான் ஒலி (இயல்பாக அணைந்திருக்கும், 🔊 பொத்தான்): பகல் தம்பூரா, அந்தி ஒளி, இரவு ஹம், விரைவுப் பட்டையில் கோள் மணி ஒலி. 5 பாகைக்குள் இணைவுக்குத் தங்க வளைவு; 12 பாகைக்குள் கிரகணப் புள்ளி. பஞ்சாங்க துடிப்பு: சூரிய உதயம், அஸ்தமனம், ஹோரை அதிபதி, ராகு காலம்/எமகண்டம் எச்சரிக்கை. இன்னும் 100% இணையமின்றி."
+      "whatsNewEn": "Famous Charts (10 read-only references with milestones). Find Best Wedding Dates on Porutham matches. Edit saved profiles in place. Save Rectified Time from BTR. Sky View sound removed. Pre-1900 dates open. Tamil PDF file names and PDF fixes. Still 100% offline.",
+      "whatsNewTa": "பிரபல ஜாதகங்கள் (10, படிக்க மட்டும்). பொருத்தத்தில் திருமண முகூர்த்தம் தேடு. சுயவிவரம் நேரடித் திருத்தம். சரிசெய்த நேரம் சேமி. வான் ஒலி நீக்கம். 1900-க்கு முந்தைய தேதிகள். இணையமற்றது."
     }
   ]
 }

@@ -2,6 +2,13 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — RP Astrology 0.8.22 / code 49 (31 December 2026)
+
+- [RP Astrology 0.8.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22): [RP-Astrology-v0.8.22.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk), 12,353,214 bytes, SHA-256 `7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88`. Notes: `releases/rp-astrology-v0.8.22.md`.
+- Ten read-only Famous Charts with source badges and milestones, Verify Real Milestones (Vimshottari and KP houses), Find Best Wedding Dates on Porutham matches, in-place profile edit, Save Rectified Time, and the Sky View sound removed.
+- Device-test fixes: pre-1900 date pickers (1800–2150), read-only Famous Charts that leave the birth form alone, Tamil switch layout, top-bar pill padding, Tamil PDF file names, English-month PDF dates, no doubled takeaway label, short Rahu/Ketu planet names.
+- Zero new permissions, zero new dependencies, still 100% offline, bilingual Tamil/English.
+
 ## Published — RP Astrology 0.8.20 / code 47 (31 December 2026)
 
 - [RP Astrology 0.8.20](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.20): [RP-Astrology-v0.8.20.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.20/RP-Astrology-v0.8.20.apk): 12,304,062 bytes; SHA-256 `9b9377746c532286c62504de06263c122cd695aee11ef8e13418981e3de57097`; code 47. Notes: `releases/rp-astrology-v0.8.20.md`.
