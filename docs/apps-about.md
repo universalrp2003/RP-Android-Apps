@@ -235,7 +235,7 @@ Speak Tamil or English offline. Allow microphone access in Speak, then tap the m
 
 ## RP Astrology · ஆர்.பி. ஜோதிடம்
 
-100% offline Tamil/English astrology with Swiss Ephemeris precision: birth charts, KP Brain expert answers, Panchangam, Porutham matching, Muhurtham, Hora timings, profiles, PDF reports and a Live 3D Sky with a full-360° compass. Since 0.8.15 every KP Brain answer also shows how many of five independent systems agree, with a plain warning when the birth time itself is borderline. No internet permission, ads or tracking.
+100% offline Tamil/English astrology with Swiss Ephemeris precision: birth charts, KP Brain expert answers, Panchangam, Porutham matching, Muhurtham, Hora timings, profiles, PDF reports and a Live 3D Sky with a full-360° compass, a dawn-to-night atmosphere and drifting clouds. Since 0.8.15 every KP Brain answer also shows how many of five independent systems agree, with a plain warning when the birth time itself is borderline, and since 0.8.16 that count also caps and explains the percentage. No internet permission, ads or tracking.
 
 Swiss Ephemeris துல்லியத்துடன் 100% இணையமின்றி தமிழ்/ஆங்கில ஜோதிடம்: பிறப்பு ஜாதகம், KP Brain நிபுணர் பதில்கள், பஞ்சாங்கம், பொருத்தம், முகூர்த்தம், ஹோரை, சுயவிவரங்கள், PDF அறிக்கைகள் மற்றும் முழு 360° திசைகாட்டியுடன் நேரலை 3D வானம். 0.8.15 முதல் ஒவ்வொரு கே.பி. பிரெயின் பதிலும் ஐந்து சுயாதீன முறைகளில் எத்தனை ஒத்துப்போகின்றன என்பதைக் காட்டும்; பிறப்பு நேரம் எல்லைக்கு அருகில் இருந்தால் தெளிவான எச்சரிக்கையும் வரும். இணைய அனுமதியோ விளம்பரங்களோ கண்காணிப்போ இல்லை.
 

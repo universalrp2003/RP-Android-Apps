@@ -182,7 +182,13 @@ class WebsiteRequestsTest(unittest.TestCase):
         )
         self.assertNotEqual(stale_sha, self.source)
         self.assert_site_rejected(stale_sha)
-        stale_size = self.source.replace('<div class="mini">12.2 MB', '<div class="mini">12.1 MB')
+        # Derive the newest card's size label from the site itself: pinning a literal here meant
+        # every release that reordered the top card silently turned this gate into a no-op.
+        first_mini = re.search(r'<div class="mini">\d+\.\d MB', self.source)
+        self.assertIsNotNone(first_mini)
+        stale_size = (self.source[:first_mini.start()] + '<div class="mini">0.1 MB'
+                      + self.source[first_mini.end():])
+        self.assertNotEqual(stale_size, self.source)
         self.assert_site_rejected(stale_size)
         missing_card_size = self.source.replace('<div class="mini">1.3 MB · <strong>SHA-256 verified ✓</strong></div>', '', 1)
         self.assertNotEqual(missing_card_size, self.source)

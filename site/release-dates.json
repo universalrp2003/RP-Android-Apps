@@ -1,6 +1,18 @@
 {
   "source": "GitHub Releases published_at (UTC)",
   "releases": {
+    "rp-astrology-v0.8.16": "2026-12-31T00:52:36Z",
+    "rp-vocal-remover-studio-v0.1.17": "2026-12-30T15:49:22Z",
+    "voice-notes-v1.3.5": "2026-12-30T12:45:20Z",
+    "daily-vault-v0.6": "2026-12-30T12:20:39Z",
+    "animal-sounds-v0.26": "2026-12-30T11:02:24Z",
+    "tamilan-store-v0.35": "2026-12-30T09:33:38Z",
+    "daily-collection-v1.1": "2026-12-30T09:23:03Z",
+    "weekly-money-v1.8.1": "2026-12-30T07:53:14Z",
+    "vasanthi-ai-v1.1.7": "2026-12-30T06:15:54Z",
+    "elderly-launcher-v1.9": "2026-12-30T05:41:18Z",
+    "oor-arivippu-v1.1.27": "2026-12-30T02:53:23Z",
+    "pulseeq-v1.15": "2026-12-29T21:45:25Z",
     "kurippu-v1.5": "2026-12-29T19:12:53Z",
     "ramesh-radio-v1.35": "2026-12-29T18:21:45Z",
     "tvguard-v1.5.13": "2026-12-29T17:23:12Z",
@@ -14,18 +26,6 @@
     "tamilan-keyboard-v1.23": "2026-12-29T06:20:25Z",
     "rp-speech-recognition-engine-v0.11": "2026-12-29T04:43:42Z",
     "sms-guard-v1.1.28": "2026-12-29T02:09:59Z",
-    "live-guard-v3.22": "2026-12-29T00:49:34Z",
-    "tamilan-store-v0.35": "2026-12-30T09:33:38Z",
-    "animal-sounds-v0.26": "2026-12-30T11:02:24Z",
-    "pulseeq-v1.15": "2026-12-29T21:45:25Z",
-    "daily-collection-v1.1": "2026-12-30T09:23:03Z",
-    "weekly-money-v1.8.1": "2026-12-30T07:53:14Z",
-    "vasanthi-ai-v1.1.7": "2026-12-30T06:15:54Z",
-    "elderly-launcher-v1.9": "2026-12-30T05:41:18Z",
-    "voice-notes-v1.3.5": "2026-12-30T12:45:20Z",
-    "daily-vault-v0.6": "2026-12-30T12:20:39Z",
-    "rp-vocal-remover-studio-v0.1.17": "2026-12-30T15:49:22Z",
-    "oor-arivippu-v1.1.27": "2026-12-30T02:53:23Z",
-    "rp-astrology-v0.8.15": "2026-12-30T23:49:10Z"
+    "live-guard-v3.22": "2026-12-29T00:49:34Z"
   }
 }
