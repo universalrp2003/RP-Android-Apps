@@ -1,0 +1,107 @@
+"""RP Astrology 0.8.17 sky UI contract: no platform dialogs, one editor.
+
+Owner report: tapping the date/time controls on the Live 3D Sky crashed with
+`WindowManager$BadTokenException`, because LiveSkyScreen built
+`android.app.DatePickerDialog` / `android.app.TimePickerDialog` from
+`LocalContext.current` — which is a `ContextWrapper` (no Activity window token)
+inside the app's Compose host, and is always token-less on some MIUI/Android 16
+builds.
+
+The fix was structural, so these tests pin the structure rather than the crash:
+
+  * no platform date/time dialog anywhere in the module (Compose dialogs own
+    their own window and cannot hit a dead token);
+  * the sky has exactly ONE editor for date, time and place — a Compose
+    `ModalBottomSheet` fed by the shared dd/MM/yyyy and hh:mm:ss fields —
+    instead of a separate place dialog and a separate time bar;
+  * the old duplicated bottom controls stay gone (four camera pills,
+    Live/Now, 1h/s, 1d/s, a second Play/Pause and a clouds row), and the dome
+    is centred from the measured header/dock insets instead of a screen
+    constant.
+"""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = ROOT / "rpastrology" / "app" / "src" / "main" / "java" / "com" / "universalrp" / "rpastrology"
+LIVE_SKY = MODULE / "ui" / "LiveSkyScreen.kt"
+
+
+def strip_comments(source):
+    """Drops // and /* */ comments so prose about a removed API is not a hit."""
+    source = re.sub(r"/\*.*?\*/", "", source, flags=re.S)
+    return "\n".join(line.split("//", 1)[0] for line in source.splitlines())
+
+
+def kotlin_sources():
+    return sorted(MODULE.rglob("*.kt"))
+
+
+class SkyUiContractTest(unittest.TestCase):
+
+    def test_no_platform_date_or_time_dialog_in_the_module(self):
+        offenders = []
+        for path in kotlin_sources():
+            body = strip_comments(path.read_text(encoding="utf-8"))
+            for needle in ("android.app.DatePickerDialog", "android.app.TimePickerDialog"):
+                if needle in body:
+                    offenders.append(f"{path.relative_to(ROOT)}: {needle}")
+        self.assertEqual([], offenders, "platform date/time dialogs crash without an Activity token")
+
+    def test_live_sky_has_a_single_compose_sheet(self):
+        body = LIVE_SKY.read_text(encoding="utf-8")
+        code = strip_comments(body)
+        self.assertIn("ModalBottomSheet(", code)
+        self.assertEqual(1, code.count("ModalBottomSheet("), "one sheet owns date + time + place")
+        self.assertIn("AutoSlashDateField(", code, "dd/MM/yyyy field must be reused")
+        self.assertIn("ClockTimeField(", code, "hh:mm:ss field must be reused")
+        # The place editor lives in the same sheet, not in a second dialog.
+        self.assertNotIn("fun SkyPlacePicker(", code)
+        self.assertNotIn("fun SkyTimePlaceBar(", code)
+
+    def test_duplicate_bottom_controls_stay_removed(self):
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        for gone in ("fun SkyTimePlaceBar(", "Live (Now)"):
+            self.assertNotIn(gone, code, f"{gone} duplicated a control that now has one home")
+        # Exactly three mini-bar pills above the dock — no fourth row.
+        self.assertEqual(1, code.count("fun SkyMiniBar("))
+        bar = code.split("fun SkyMiniBar(", 1)[1]
+        bar = bar.split("\n}\n", 1)[0]
+        self.assertEqual(3, bar.count("SkyChip("), "the mini-bar is exactly three pills")
+        self.assertNotIn('"1h/s"', bar)
+        self.assertNotIn('"1d/s"', bar)
+        # Four camera modes cycle behind ONE pill.
+        for mode in ("DOME(", "HORIZON(", "TOP(", "ORBIT("):
+            self.assertIn(mode, code)
+        self.assertIn("cameraMode.next()", code)
+
+    def test_header_is_two_lines_and_never_repeats_the_place(self):
+        raw = LIVE_SKY.read_text(encoding="utf-8")
+        code = strip_comments(raw)
+        self.assertIn("SkyIconToggle(", code)
+        self.assertEqual(1, code.count("SlashClock.stampText("), "one date/time pill")
+        # Coordinates belong to the sheet only; the header never prints them.
+        header = raw.split("Slim glass top header", 1)[1].split("Floating bottom HUD", 1)[0]
+        self.assertNotIn("%.4f", header)
+        self.assertNotIn("%.2f", header)
+        self.assertNotIn("place.lat", header)
+        self.assertNotIn("place.lon", header)
+
+    def test_dome_is_centred_from_measured_insets(self):
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        self.assertIn("onSizeChanged { headerHeightPx = it.height }", code)
+        self.assertIn("onSizeChanged { footerHeightPx = it.height }", code)
+        self.assertIn("SkyProjectionEngine.skyViewport(", code)
+        self.assertIn("SkyProjectionEngine.domeScalePx(", code)
+        self.assertNotIn("h * 0.48f", code, "raw screen-height centring must not come back")
+
+    def test_clock_field_reuses_the_shared_parsers(self):
+        field = (MODULE / "ui" / "ClockTimeField.kt").read_text(encoding="utf-8")
+        self.assertIn("SlashClock.digitsOf", field)
+        self.assertIn("SlashClock.parse", field)
+        self.assertIn("ClockColonVisualTransformation", field)
+
+
+if __name__ == "__main__":
+    unittest.main()
