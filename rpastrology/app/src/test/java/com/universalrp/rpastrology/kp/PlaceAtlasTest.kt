@@ -90,7 +90,9 @@ class PlaceAtlasTest {
         val frequent = listOf(current, dindigul, PlaceAtlas.byNameEn("Chennai")!!)
         val pinned = PlaceAtlas.dedupeRows(listOf(current) + saved, seen)
         val frequentRows = PlaceAtlas.dedupeRows(frequent, seen)
-        assertEquals(listOf("Pallapatti"), pinned.map { it.nameEn })
+        // Pallapatti is current AND saved AND frequently used: it is printed
+        // once. Dindigul is a genuinely different place and survives.
+        assertEquals(listOf("Pallapatti", "Dindigul"), pinned.map { it.nameEn })
         assertEquals(listOf("Chennai"), frequentRows.map { it.nameEn })
     }
 
