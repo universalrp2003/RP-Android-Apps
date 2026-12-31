@@ -357,6 +357,16 @@ class GalleryCatalogTest(unittest.TestCase):
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
         expected = current["apps"][:-4]
+        # The served feed's bilingual what's-new is copied out of this bundled fallback by
+        # build_store_catalog.generate(); versions, sizes and hashes are re-derived from the live
+        # release feed, but this text is not. A lagging fallback therefore serves an older
+        # release's text to every Store install: that is what happened for RP Astrology 0.8.16
+        # (fixed in #585) and then for Vocal Remover 0.1.17, Voice Notes 1.3.5 and DailyVault 0.6.
+        served = {a["id"]: a for a in json.loads((ROOT/"site/catalog-v13.json").read_text())["apps"]}
+        for fallback in current["apps"]:
+            with self.subTest(app=fallback["id"]):
+                self.assertEqual(fallback["whatsNewEn"], served[fallback["id"]]["whatsNewEn"])
+                self.assertEqual(fallback["whatsNewTa"], served[fallback["id"]]["whatsNewTa"])
         sounds = next(app for app in expected if app["id"] == "animalvoice")
         # Honest-catalog correction: live feeds mark Animal Sounds not-offline-only (INTERNET
         # reference photos, BirdNET+ download, daily update check); the shipped fallback keeps its flag.
@@ -448,12 +458,10 @@ class GalleryCatalogTest(unittest.TestCase):
         # not-offline-only (daily foreground release-metadata check over INTERNET);
         # the shipped Store fallback snapshot keeps its original flag.
         vault = next(a for a in expected if a["id"] == "dailyvault")
-        self.assertEqual(vault["version"], "0.5")  # shipped Store fallback remains immutable
-        vault.update(version="0.6", size=1313236, sha256="544750a851eb7c15ec539fdc756f86947971366398cd9614cf334e5a8f2b8936",
-                     url=vault["url"].replace("0.5", "0.6"),
-                     releaseUrl=vault["releaseUrl"].replace("v0.5", "v0.6"),
-                     whatsNewEn="Stale error text no longer appears in newly opened dialogs, language now syncs with the other RP apps, times follow your phone clock setting, and Help / About lists our apps and links.",
-                     whatsNewTa="புதிதாகத் திறக்கும் உரையாடல்களில் பழைய பிழைச் செய்தி தெரியாது; மொழி மற்ற RP செயலிகளுடன் ஒத்திருக்கும்; நேரம் போனின் அமைப்பைப் பின்பற்றும்; உதவி / பற்றியில் செயலிப் பட்டியலும் இணைப்புகளும் சேர்ந்தன.")
+        # The bundled fallback itself now carries the live 0.6 release (it carried 0.5), so an
+        # offline Store no longer shows the previous release's what's-new text. The bundle is
+        # still frozen for offline use; only the honest-catalog offlineOnly correction stays.
+        self.assertEqual(vault["version"], "0.6")
         vault["offlineOnly"] = False
         # Honest-catalog correction (Voice Notes 1.3.5): live feeds mark Voice Notes
         # not-offline-only (online HD neural playback + automatic update checks);
@@ -461,20 +469,10 @@ class GalleryCatalogTest(unittest.TestCase):
         # Honest-catalog correction: live feeds mark Vocal Remover not-offline-only
         # (one-time AI model download over INTERNET); shipped fallback keeps its flag.
         vocal = next(a for a in expected if a["id"] == "vocalremover")
-        self.assertEqual(vocal["version"], "0.1.16")  # shipped Store fallback remains immutable
-        vocal.update(version="0.1.17", size=22773778, sha256="025975e7938cd139ea8c803b2ae2568d7b85495049b90bb7d1555b70fe1959bb",
-                     url=vocal["url"].replace("0.1.16", "0.1.17"),
-                     releaseUrl=vocal["releaseUrl"].replace("v0.1.16", "v0.1.17"),
-                     whatsNewEn="Vocals-only, Both stems, and Karaoke guide modes, multi-format audio & MP4 video input, seek/speed/pitch player controls, and Android 15/16 service timeout fix.",
-                     whatsNewTa="குரல் மட்டும், இரண்டும் மற்றும் கரோக்கி வழிகாட்டி வகைகள், பல ஒலி மற்றும் MP4 உள்ளீடு, தேடல்/வேகம்/சுருதி கட்டுப்பாடுகள் மற்றும் Android 15/16 சேவை பாதுகாப்பு.")
+        self.assertEqual(vocal["version"], "0.1.17")  # bundled fallback now ships the live build
         vocal["offlineOnly"] = False
         notes = next(a for a in expected if a["id"] == "voicenotes")
-        self.assertEqual(notes["version"], "1.3.4")  # shipped Store fallback remains immutable
-        notes.update(version="1.3.5", size=1952870, sha256="913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe",
-                     url=notes["url"].replace("1.3.4", "1.3.5"),
-                     releaseUrl=notes["releaseUrl"].replace("v1.3.4", "v1.3.5"),
-                     whatsNewEn="Swapped Tamil/English labels fixed, language switches apply at once while dictating, leaving the app releases the microphone, deleting a note now asks first, and cleartext traffic is off.",
-                     whatsNewTa="மாறிய தமிழ்/ஆங்கிலச் சொற்கள் சரி செய்யப்பட்டன; பேசும்போது மொழி மாற்றம் உடனே செயல்படும்; செயலியை விட்டு வெளியேறினால் மைக் உடனே நிற்கும்; குறிப்பை நீக்குவதற்கு முன் உறுதிப்படுத்தல் கேட்கும்; மறைகுறியில்லா இணையம் முடக்கப்பட்டது.")
+        self.assertEqual(notes["version"], "1.3.5")  # bundled fallback now ships the live build
         notes["offlineOnly"] = False
         pin = json.loads((ROOT / "docs/smart-file-manager-v0.11-publication-authorization.json").read_text())
         self.assertEqual(fm["version"], "0.10")  # shipped Store fallback remains immutable
