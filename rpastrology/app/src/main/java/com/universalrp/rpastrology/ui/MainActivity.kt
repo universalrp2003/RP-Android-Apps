@@ -1967,7 +1967,7 @@ private fun ChartResultScreen(
                         readOnly = famous != null,
                         session = btrSession,
                         onEventsChanged = { events ->
-                            if (famous != null) return@onEventsChanged
+                            if (famous != null) return@BtrScreen
                             // Save on the matching profile, if this chart is saved.
                             scope.launch(Dispatchers.IO) {
                                 val store = ProfileStore(context)
