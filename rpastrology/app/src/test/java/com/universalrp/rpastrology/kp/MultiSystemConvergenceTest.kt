@@ -179,7 +179,8 @@ class MultiSystemConvergenceTest {
         assertEquals(Graha.SUN, BnnEngine.karakaFor("health_vulnerability", 5))
         // Unknown ids fall back to the category, never to null.
         assertEquals(Graha.VENUS, BnnEngine.karakaFor("zzz_unknown", 0))
-        assertEquals(Graha.JUPITER, BnnEngine.karakaFor("zzz_unknown", 6))
+        // 0.8.19: category 6 is Legal, Disputes & Competition -> Saturn (litigation/delay).
+        assertEquals(Graha.SATURN, BnnEngine.karakaFor("zzz_unknown", 6))
     }
 
     @Test
