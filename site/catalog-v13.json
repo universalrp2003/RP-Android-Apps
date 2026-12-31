@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.17",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.17/RP-Astrology-v0.8.17.apk",
-      "size": 12271362,
-      "sha256": "c663411541a80ea979f5c62ec39e31f17fa864b3e01ed695b2002f28f6933116",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.17",
+      "version": "0.8.18",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.18/RP-Astrology-v0.8.18.apk",
+      "size": 12271290,
+      "sha256": "5a1d736796499e058fe57d96e7214157b1454d1bb7600e92762ecc3b2747b842",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.18",
       "category": "tamil",
       "offlineOnly": false,
-      "whatsNewEn": "Live 3D Sky home screen rebuilt: a slim two-line header, one Lagna pill and a single three-pill mini-bar keep the whole dome in view, and date, time and place are edited in one sheet with dd/MM/yyyy and hh:mm:ss fields, an AM/PM toggle and Now / Birth Chart / ±1h ±1d chips. The platform date and time dialogs that could crash are gone.",
-      "whatsNewTa": "நேரலை 3D வானம் முகப்புத் திரை புதுப்பிக்கப்பட்டது: மெலிதான இரண்டு வரி தலைப்பு, ஒரே லக்னப் பட்டை, மூன்று பொத்தான்கள் கொண்ட ஒரே சிறு பட்டை — வானம் முழுவதும் தெரியும்; நாள், நேரம், இடம் அனைத்தும் dd/MM/yyyy மற்றும் hh:mm:ss புலங்கள், AM/PM தேர்வு, இப்போது / பிறந்த ஜாதகம் / ±1மணி ±1நாள் பொத்தான்களுடன் ஒரே தாளில் திருத்தப்படும். விழச்செய்த பழைய தேதி/நேரக் கட்டுப்பாடுகள் நீக்கப்பட்டன."
+      "whatsNewEn": "Readable everywhere: the dark Date · Time · Place sheet no longer inherits the light theme's navy text, and warnings on dark cards use light coral and warm amber (at least 4.5:1). The place picker shows one row per place, the search results sit directly under the search box, and typing finds the whole 18,000-city list in English or Tamil. Short BTR tab header and fixed Tamil spacing.",
+      "whatsNewTa": "எல்லா இடத்திலும் தெளிவாகப் படிக்கலாம்: இருண்ட நாள் · நேரம் · இடம் தாளில் வெளிர் தீம் நீல எழுத்து இனி வராது; இருண்ட அட்டைகளில் எச்சரிக்கை எழுத்துகள் வெளிர் கோரல்/அம்பர் நிறத்தில் (4.5:1க்கு மேல்). இடத் தேர்வியில் ஒரு இடம் ஒரே வரியில், தேடல் முடிவுகள் தேடல் பெட்டிக்கு நேரடியாகக் கீழே, 18,000 நகரங்களும் ஆங்கிலம்/தமிழில் தேடலாம். BTR தாவல் தலைப்பு சுருக்கம், தமிழ் இடைவெளி திருத்தம்."
     }
   ]
 }
