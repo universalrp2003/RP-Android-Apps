@@ -68,7 +68,7 @@ jobs:
           if [ -n "$apk" ]; then
             "$tools/aapt" dump badging "$apk" | tee /tmp/rpastrology-badging.txt || fail "aapt dump badging failed"
             grep -F "name='com.universalrp.rpastrology.debug'" /tmp/rpastrology-badging.txt >/dev/null || fail "package name/suffix mismatch"
-            grep -F "versionCode='44' versionName='0.8.17'" /tmp/rpastrology-badging.txt >/dev/null || fail "version mismatch"
+            grep -F "versionCode='45' versionName='0.8.18'" /tmp/rpastrology-badging.txt >/dev/null || fail "version mismatch"
             grep -F "application-label:'RP Astrology'" /tmp/rpastrology-badging.txt >/dev/null || fail "label mismatch"
             # 0.8.8: the only permitted permissions are the two local-notification
             # ones (daily forecast reminder) — still zero INTERNET/network.
@@ -116,7 +116,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: rp-astrology-0.8.17-debug-candidate
+          name: rp-astrology-0.8.18-debug-candidate
           path: rpastrology/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -165,7 +164,10 @@ private fun DashaPeriodRow(
                 Modifier.weight(1f).padding(start = 6.dp),
                 fontSize = if (depth == 0) 14.sp else 13.sp,
                 fontWeight = if (running || depth == 0) FontWeight.Bold else FontWeight.Normal,
-                color = if (running) Color(0xFFFF5722) else MaterialTheme.colorScheme.onSurface
+                // The "running now" period is a highlight, not decoration
+                // (owner 0.8.18): #FF5722 only reached 3.2 : 1 on the light
+                // card, so both themes use the warm-amber token.
+                color = if (running) warnAmber() else MaterialTheme.colorScheme.onSurface
             )
             if (depth > 0) {
                 Text(formatInstant(period.end, zone, tamil), fontSize = 13.sp)

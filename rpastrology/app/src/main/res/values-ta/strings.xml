@@ -265,7 +265,7 @@
     <string name="muhurtham_none">இந்தக் காலத்தில் வலுவான நேரம் கிடைக்கவில்லை. பரந்த காலம் அல்லது வேறு நிகழ்வை முயற்சிக்கவும்.</string>
     <string name="muhurtham_top10">சிறந்த 10 நேரங்கள்</string>
     <string name="muhurtham_score">மதிப்பெண்</string>
-    <string name="btr_title">துல்லியமான பிறந்த நேரத்தை கண்டறியும் ஆராய்ச்சி</string>
+    <string name="btr_title">பிறந்த நேர திருத்தம் (BTR)</string>
     <string name="tab_kp_brain">KP அறிஞர்</string>
     <string name="btr_subtitle">பதிவு செய்த பிறப்பு நேரத்தை உண்மையான வாழ்க்கை நிகழ்வுகளால் சரிபார்க்கவும்: கணித்த கடந்த நிகழ்வுகளை உறுதிப்படுத்தி, சொந்த நிகழ்வுகளைச் சேர்த்து, இரண்டு-நிலை ஆய்வை இயக்கவும்.</string>
     <string name="btr_mode_a">முறை A — RP திருத்தம்</string>

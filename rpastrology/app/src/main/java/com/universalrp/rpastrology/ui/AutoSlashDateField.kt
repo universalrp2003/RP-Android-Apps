@@ -5,10 +5,10 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +65,10 @@ private fun SlashDateFieldCore(
     label: String,
     tamil: Boolean,
     modifier: Modifier = Modifier,
-    showPickerButton: Boolean = true
+    showPickerButton: Boolean = true,
+    // Explicit colours (owner 0.8.18): the field is used both on the
+    // theme-coloured cards and inside the always-dark sky sheet.
+    colors: TextFieldColors? = null
 ) {
     // Dialog button labels come from the app-language flag directly:
     // stringResource inside a Dialog does not reliably inherit the
@@ -86,12 +89,13 @@ private fun SlashDateFieldCore(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         visualTransformation = DateSlashVisualTransformation(),
         isError = invalid,
+        colors = colors ?: appFieldColors(),
         supportingText = {
             if (invalid) {
                 Text(
                     if (tamil) "சரியான தேதியை உள்ளிடவும் (dd/MM/yyyy)"
                     else "Enter a valid date (dd/MM/yyyy)",
-                    color = MaterialTheme.colorScheme.error
+                    color = warnCoral()
                 )
             }
         },
@@ -143,7 +147,8 @@ fun AutoSlashDateField(
     label: String,
     tamil: Boolean,
     modifier: Modifier = Modifier,
-    showPickerButton: Boolean = true
+    showPickerButton: Boolean = true,
+    colors: TextFieldColors? = null
 ) {
     SlashDateFieldCore(
         text = value,
@@ -152,7 +157,8 @@ fun AutoSlashDateField(
         label = label,
         tamil = tamil,
         modifier = modifier,
-        showPickerButton = showPickerButton
+        showPickerButton = showPickerButton,
+        colors = colors
     )
 }
 
@@ -169,7 +175,8 @@ fun AutoSlashDateField(
     label: String,
     tamil: Boolean,
     modifier: Modifier = Modifier,
-    showPickerButton: Boolean = true
+    showPickerButton: Boolean = true,
+    colors: TextFieldColors? = null
 ) {
     var text by remember { mutableStateOf(date?.let { SlashDate.format(it) } ?: "") }
     LaunchedEffect(date) {
@@ -195,6 +202,7 @@ fun AutoSlashDateField(
         label = label,
         tamil = tamil,
         modifier = modifier,
-        showPickerButton = showPickerButton
+        showPickerButton = showPickerButton,
+        colors = colors
     )
 }

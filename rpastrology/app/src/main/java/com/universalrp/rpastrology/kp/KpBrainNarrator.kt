@@ -226,7 +226,9 @@ object KpBrainNarrator {
             val names = rulers.map { it.name(true) }
             val joined = when (names.size) {
                 1 -> names[0]
-                2 -> "${names[0]}மற்றும் ${names[1]}"
+                // Space required (owner 0.8.18): without it the two names
+                // fused into "...கேதுமற்றும்..." on the KP Brain card.
+                2 -> "${names[0]} மற்றும் ${names[1]}"
                 else -> "${names.dropLast(1).joinToString(", ")} மற்றும் ${names.last()}"
             }
             "${question.primaryCusp}ஆம் பாவத்தை $joined வழிநடத்துகிறது — $meaningText."
