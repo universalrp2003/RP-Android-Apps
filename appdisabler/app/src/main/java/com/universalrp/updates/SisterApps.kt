@@ -189,12 +189,13 @@ object SisterApps {
             name = "RP Astrology",
             tamilName = "ஆர்.பி. ஜோதிடம்",
             tagPrefix = "rp-astrology",
-            // 0.8.16 was published as a signed CI release on 31 December 2026
-            // (RP-Astrology-v0.8.16.apk, 12,254,982 bytes): passed-event-first
-            // BTR ranking, 5-Gate confidence fusion, and the 3D Live Sky camera
-            // rebuild (gimbal-lock-free sensor basis, atmosphere, clouds).
-            version = "0.8.16",
-            publishedVersion = "0.8.16",
+            // 0.8.17 was published as a signed CI release on 31 December 2026
+            // (RP-Astrology-v0.8.17.apk, 12,271,362 bytes): the Live 3D Sky home
+            // screen rebuilt around the dome (slim two-line header, one Lagna
+            // pill, one 3-pill mini-bar) and one Compose Date/Time/Place sheet
+            // replacing the platform date/time dialogs that could crash.
+            version = "0.8.17",
+            publishedVersion = "0.8.17",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
         ),
