@@ -31,6 +31,9 @@ data class Place(
 
 object PlaceAtlas {
 
+    /** Runs of whitespace inside a place name, folded to one space in [rowKey]. */
+    private val WHITESPACE = Regex("\\s+")
+
     private fun p(en: String, ta: String, lat: Double, lon: Double, zone: String = "Asia/Kolkata") =
         Place(en, ta, lat, lon, zone)
 
@@ -304,21 +307,101 @@ object PlaceAtlas {
         }
     }
 
+    /**
+     * Identity of one place-picker row (owner 0.8.18): the normalised name plus
+     * the coordinates rounded to three decimals (~110 m). The picker used to
+     * concatenate the current place, profile places and frequent cities
+     * blindly, so a city that was both current and frequent — or saved in two
+     * profiles — was listed two or three times. Rows sharing a key are the
+     * same place for selection purposes and are shown once.
+     */
+    fun rowKey(place: Place): String = rowKey(place.nameEn, place.lat, place.lon)
+
+    fun rowKey(name: String, lat: Double, lon: Double): String =
+        name.trim().lowercase(Locale.ROOT).replace(WHITESPACE, " ") + "|" + pointKey(lat, lon)
+
+    /**
+     * Coordinates rounded to three decimals (~110 m) — the same physical point
+     * whatever the name is spelled as. A profile saved with the Tamil label
+     * "பள்ளப்பட்டி" and the frequent entry "Pallapatti" sit on identical
+     * coordinates, which is exactly how the picker used to show them twice.
+     */
+    fun pointKey(lat: Double, lon: Double): String =
+        String.format(Locale.US, "%.3f", lat) + "," + String.format(Locale.US, "%.3f", lon)
+
+    /**
+     * Keeps the first row for every distinct [rowKey], preserving order. Pass
+     * a shared [seen] set to de-duplicate ACROSS sections (current place, then
+     * saved places, then frequent places) instead of only inside one list.
+     *
+     * A row is also dropped when its rounded coordinates were already emitted
+     * under a different spelling of the name: the curated atlas has no two
+     * places on the same 3-decimal point, so this only ever folds one town
+     * back onto itself. Both keys are stored in [seen] under distinct
+     * prefixes, so the same set serves every section.
+     */
+    fun dedupeRows(places: List<Place>, seen: MutableSet<String> = mutableSetOf()): List<Place> {
+        val out = ArrayList<Place>(places.size)
+        for (place in places) {
+            val row = "row|" + rowKey(place)
+            val point = "pt|" + pointKey(place.lat, place.lon)
+            if (row in seen || point in seen) continue
+            seen += row
+            seen += point
+            out += place
+        }
+        return out
+    }
+
+    /**
+     * Substring search over both names (owner 0.8.18). Matching is
+     * case-insensitive on the English name and plain substring on the Tamil
+     * one, on the curated list first and then the GeoNames asset; prefix hits
+     * rank above mid-word hits, and a place that exists in both lists is shown
+     * once (curated row wins, extended rows are unique by name as well, since
+     * GeoNames lists the same town several times with slightly different
+     * coordinates).
+     */
     fun search(query: String, limit: Int = 8): List<Place> {
         val q = query.trim().lowercase(Locale.ROOT)
         if (q.isEmpty()) return emptyList()
+
+        fun matches(place: Place): Boolean =
+            place.nameEn.lowercase(Locale.ROOT).contains(q) ||
+                place.nameTa.lowercase(Locale.ROOT).contains(q)
+
+        fun startsWith(place: Place): Boolean =
+            place.nameEn.lowercase(Locale.ROOT).startsWith(q) ||
+                place.nameTa.lowercase(Locale.ROOT).startsWith(q)
+
         fun tier(places: List<Place>): List<Place> {
-            val hits = places.filter {
-                it.nameEn.lowercase(Locale.ROOT).contains(q) || it.nameTa.contains(q)
-            }
-            val starts = hits.filter {
-                it.nameEn.lowercase(Locale.ROOT).startsWith(q) || it.nameTa.startsWith(q)
-            }
-            return starts + hits.filter { it !in starts }
+            val hits = places.filter(::matches)
+            val starts = hits.filter(::startsWith)
+            return starts + hits.filterNot(::startsWith)
         }
-        val curatedNames = PLACES.map { it.nameEn.lowercase(Locale.ROOT) }.toSet()
-        val extended = extendedPlaces.filter { it.nameEn.lowercase(Locale.ROOT) !in curatedNames }
-        return (tier(PLACES) + tier(extended)).take(limit)
+
+        val curated = tier(PLACES)
+        val seenNames = curated.map { nameKey(it) }.toMutableSet()
+        // Skip extended rows whose town is already in the curated list, and
+        // keep only the first extended row per name (GeoNames duplicates).
+        val extended = tier(extendedPlaces)
+            .filter { nameKey(it) !in seenNames && seenNames.add(nameKey(it)) }
+        return dedupeRows(curated + extended).take(limit)
+    }
+
+    /** Lower-cased English name, used to fold GeoNames' repeated towns. */
+    private fun nameKey(place: Place): String =
+        place.nameEn.trim().lowercase(Locale.ROOT)
+
+    /**
+     * [search] after making sure the bundled GeoNames list is loaded. The
+     * picker uses this so a small town such as Alangudi (only in the asset)
+     * is found on the very first keystroke. Cheap after the first call; safe
+     * from a background thread.
+     */
+    fun searchIncludingExtended(context: Context, query: String, limit: Int = 8): List<Place> {
+        if (!extendedLoaded) loadExtended(context)
+        return search(query, limit)
     }
 
     fun byNameEn(nameEn: String): Place? =

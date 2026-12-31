@@ -296,7 +296,9 @@ fun BtrScreen(
                                 Text(
                                     if (tamil) "இல்லை" else "No",
                                     fontSize = 12.sp, maxLines = 1,
-                                    color = MaterialTheme.colorScheme.error
+                                    // Legible on the dark theme's navy card
+                                    // (owner 0.8.18 contrast pass).
+                                    color = warnCoral()
                                 )
                             }
                         }
@@ -359,7 +361,7 @@ fun BtrScreen(
                                 ) {
                                     Text(
                                         "✕",
-                                        color = MaterialTheme.colorScheme.error,
+                                        color = warnCoral(),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -370,7 +372,7 @@ fun BtrScreen(
                                 if (tamil) "⛔ எதிர்மறை நிபந்தனை (இந்த நிகழ்வு நடக்கவில்லை)"
                                 else "⛔ Negative constraint (event did not happen)",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = warnAmber()
                             )
                         }
                     }
@@ -498,10 +500,13 @@ fun BtrScreen(
                                     if (!m.matches && reason.isNotBlank()) append(" · $reason")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
+                                // A failed "✗" row is the one line the owner
+                                // must read first (0.8.18): light coral,
+                                // 8.7 : 1 on the dark card.
                                 color = if (m.matches) {
                                     MaterialTheme.colorScheme.onSurface
                                 } else {
-                                    MaterialTheme.colorScheme.error
+                                    warnCoral()
                                 }
                             )
                         }

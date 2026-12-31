@@ -116,9 +116,12 @@ private typealias SkyBasis = Triple<
     SkyProjectionEngine.Vec3
     >
 
-private val CARD_BG = Color(0xFF0B1633)
-private val GOLD = Color(0xFFF5C542)
-private val SSKY = Color(0xFF8FD8FF)
+// Internal (not private) since 0.8.18: the shared field/row readability
+// helpers in DarkSurfaceColors.kt use the same three tokens, so the sheet has
+// exactly one palette instead of drifting copies.
+internal val CARD_BG = Color(0xFF0B1633)
+internal val GOLD = Color(0xFFF5C542)
+internal val SSKY = Color(0xFF8FD8FF)
 
 private fun grahaColor(graha: Graha): Color = when (graha) {
     Graha.SUN -> Color(0xFFFFC93C)
@@ -866,10 +869,16 @@ private fun SkyDateTimePlaceSheet(
             Place(label, label, profile.lat, profile.lon, profile.zoneId)
         }.distinctBy { Triple(it.lat, it.lon, it.nameEn) }
     }
+    // Warm the GeoNames asset as soon as the sheet opens (owner 0.8.18): a
+    // small Tamil Nadu town such as Alangudi only exists in the extended list,
+    // so the first keystroke of "Alan" must not race the 18k-row load.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context) }
+    }
     LaunchedEffect(query) {
         val q = query.trim()
         results = if (q.isEmpty()) emptyList()
-        else withContext(Dispatchers.IO) { PlaceAtlas.search(q, 10) }
+        else withContext(Dispatchers.IO) { PlaceAtlas.searchIncludingExtended(context, q, 12) }
     }
     val parsedDate = SlashDate.parse(dateText)
     val parsedTime = SlashClock.parse(timeText, pm)
@@ -950,7 +959,9 @@ private fun SkyDateTimePlaceSheet(
                 onValueChange = { dateText = it },
                 label = if (tamil) "நாள் (dd/MM/yyyy)" else "Date (dd/MM/yyyy)",
                 tamil = tamil,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                // Never inherit the light theme's navy onSurface (0.8.18).
+                colors = skyFieldColors()
             )
             Row(
                 Modifier.fillMaxWidth(),
@@ -962,7 +973,8 @@ private fun SkyDateTimePlaceSheet(
                     onValueChange = { timeText = it },
                     label = if (tamil) "நேரம் (hh:mm:ss)" else "Time (hh:mm:ss)",
                     tamil = tamil,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    colors = skyFieldColors()
                 )
                 Column(Modifier.width(70.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SkyChip("AM", !pm, Modifier.fillMaxWidth(), compact = true, allowEllipsis = false) {
@@ -977,39 +989,59 @@ private fun SkyDateTimePlaceSheet(
                 Text(
                     if (tamil) "சரியான நாளையும் நேரத்தையும் உள்ளிடவும்"
                     else "Enter a valid date and time (dd/MM/yyyy, hh:mm:ss)",
-                    color = Color(0xFFFF8A65), fontSize = 11.5.sp
+                    color = WARN_CORAL, fontSize = 11.5.sp
                 )
             }
             Text(
                 if (tamil) "இடம்" else "Place",
                 color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold
             )
+            // Search above its own results (owner 0.8.18): typing "Alan"
+            // filters the whole offline atlas — curated Tamil-named places
+            // plus the GeoNames asset, English AND Tamil, case-insensitive —
+            // and the matches render directly under this box. Frequent
+            // cities must never sit above them.
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 label = { Text(if (tamil) "இடத்தைத் தேடுங்கள்" else "Search place") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                colors = skyFieldColors()
             )
+            if (query.isNotBlank()) {
+                if (results.isEmpty()) {
+                    Text(
+                        if (tamil) "எதுவும் கிடைக்கவில்லை" else "No places found",
+                        fontSize = 12.sp, color = ON_DARK_LABEL
+                    )
+                }
+                results.forEach { p ->
+                    PickerRowPlace(p, tamil, selected = false) { pickedPlace = it }
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = latText,
                     onValueChange = { latText = it },
                     label = { Text(if (tamil) "அட்சரேகை" else "Latitude") },
                     modifier = Modifier.weight(1f),
-                    singleLine = true
+                    singleLine = true,
+                    colors = skyFieldColors()
                 )
                 OutlinedTextField(
                     value = lonText,
                     onValueChange = { lonText = it },
                     label = { Text(if (tamil) "தீர்க்கரேகை" else "Longitude") },
                     modifier = Modifier.weight(1f),
-                    singleLine = true
+                    singleLine = true,
+                    colors = skyFieldColors()
                 )
             }
             TextButton(
                 onClick = { customPoint?.let { pickedPlace = it } },
-                enabled = customPoint != null
+                enabled = customPoint != null,
+                colors = skyTextButtonColors()
             ) {
                 Text(
                     if (tamil) "இந்த ஆயத்தொலைகளைப் பயன்படுத்து"
@@ -1023,26 +1055,43 @@ private fun SkyDateTimePlaceSheet(
                 overflow = TextOverflow.Ellipsis
             )
             if (query.isBlank()) {
-                PickerRowPlace(currentPlace, tamil) { pickedPlace = it }
-                savedPlaces.forEach { p -> PickerRowPlace(p, tamil) { pickedPlace = it } }
-                if (frequent.isNotEmpty()) {
+                // One row per place (owner 0.8.18). The current place, the
+                // places saved in profiles and the frequent cities used to be
+                // concatenated blindly, so பள்ளப்பட்டி / திண்டுக்கல் showed up
+                // two or three times. Rows are now keyed on the normalised
+                // name plus coordinates rounded to 3 decimals (~110 m), and
+                // the header names ONLY the frequent list — it is suppressed
+                // entirely while a search query is active.
+                val seen = mutableSetOf<String>()
+                val chosenPoint = PlaceAtlas.pointKey(chosenPlace.lat, chosenPlace.lon)
+                PlaceAtlas.dedupeRows(listOf(currentPlace) + savedPlaces, seen).forEach { place ->
+                    PickerRowPlace(
+                        place,
+                        tamil,
+                        selected = PlaceAtlas.pointKey(place.lat, place.lon) == chosenPoint
+                    ) { pickedPlace = it }
+                }
+                val frequentRows = PlaceAtlas.dedupeRows(frequent, seen)
+                if (frequentRows.isNotEmpty()) {
                     Text(
-                        if (tamil) "அடிக்கடி பயன்படுத்தியவை" else "Frequent places",
+                        if (tamil) "அடிக்கடி பயன்படுத்தியவை" else "Frequently used",
                         color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
-                    frequent.forEach { p -> PickerRowPlace(p, tamil) { pickedPlace = it } }
+                    frequentRows.forEach { place ->
+                        PickerRowPlace(
+                            place,
+                            tamil,
+                            selected = PlaceAtlas.pointKey(place.lat, place.lon) == chosenPoint
+                        ) { pickedPlace = it }
+                    }
                 }
-            } else {
-                if (results.isEmpty()) {
-                    Text(
-                        if (tamil) "எதுவும் கிடைக்கவில்லை" else "No places found",
-                        fontSize = 12.sp, color = SSKY
-                    )
-                }
-                results.forEach { p -> PickerRowPlace(p, tamil) { pickedPlace = it } }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    colors = skyTextButtonColors()
+                ) {
                     Text(if (tamil) "ரத்து" else "Cancel")
                 }
                 TextButton(
@@ -1052,7 +1101,8 @@ private fun SkyDateTimePlaceSheet(
                         if (date != null && time != null) onApply(date, time, pickedPlace)
                     },
                     enabled = valid,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    colors = skyTextButtonColors()
                 ) {
                     Text(if (tamil) "பயன்படுத்து" else "Apply")
                 }
@@ -1206,17 +1256,19 @@ private fun PlanetInspector(
                 fontSize = 16.sp, fontWeight = FontWeight.Bold
             )
             when {
+                // Status words on the dark sky card use the same amber /
+                // coral / mint tokens as every other warning (owner 0.8.18).
                 planet.retrograde -> Text(
                     if (tamil) "வக்கிரம்" else "Retrograde",
-                    color = Color(0xFFFFB74D), fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    color = WARN_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
                 planet.combust -> Text(
                     if (tamil) "அஸ்தமனம்" else "Combust",
-                    color = Color(0xFFFF8A65), fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    color = WARN_CORAL, fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
                 else -> Text(
                     if (tamil) "நேர்" else "Direct",
-                    color = Color(0xFF7BE0B8), fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    color = WARN_GREEN, fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
             }
             Text(
@@ -1267,18 +1319,54 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+/**
+ * One place row in the sky editor. Every colour is explicit (owner 0.8.18):
+ * `LocalContentColor` inside the always-dark sheet resolves to the light
+ * theme's navy `onSurface`, which made the rows — and the frequent-places
+ * header — unreadable in light mode. Rows are 16.7 : 1 and their coordinate
+ * line 11.5 : 1 on #0B1633; a selected row adds a gold tint and gold text.
+ */
 @Composable
-private fun PickerRow(label: String, place: Place, onPick: (Place) -> Unit) {
-    Text(
-        label + "  •  " + String.format(Locale.US, "%.4f, %.4f", place.lat, place.lon),
-        Modifier.fillMaxWidth().clickable { onPick(place) }.padding(vertical = 8.dp),
-        fontSize = 14.sp, fontWeight = FontWeight.Bold
-    )
+private fun PickerRow(
+    label: String,
+    place: Place,
+    selected: Boolean = false,
+    onPick: ((Place) -> Unit)? = null
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) GOLD.copy(alpha = 0.14f) else Color.Transparent)
+            .then(if (onPick != null) Modifier.clickable { onPick(place) } else Modifier)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+    ) {
+        Text(
+            label,
+            color = if (selected) GOLD else ON_DARK_TEXT,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            String.format(Locale.US, "%.4f, %.4f · %s", place.lat, place.lon, place.zoneId),
+            color = if (selected) GOLD else ON_DARK_LABEL,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
-private fun PickerRowPlace(place: Place, tamil: Boolean, onPick: (Place) -> Unit) {
-    PickerRow(place.name(tamil), place, onPick)
+private fun PickerRowPlace(
+    place: Place,
+    tamil: Boolean,
+    selected: Boolean = false,
+    onPick: (Place) -> Unit
+) {
+    PickerRow(place.name(tamil), place, selected = selected, onPick = onPick)
 }
 
 // ---------------------------------------------------------------------

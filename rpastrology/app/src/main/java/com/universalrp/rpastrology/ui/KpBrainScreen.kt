@@ -161,6 +161,46 @@ private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer)
 }
 
 /**
+ * Legibility of the verdict pills (owner 0.8.18).
+ *
+ * The fills (#2E7D32 / #EF6C00 / #C62828) are intentionally saturated, but the
+ * TEXT printed on them used to be white in every state — 3.1 : 1 on amber, and
+ * the amber/red/green values were also reused directly as text on a 10-13 %
+ * tint of themselves, i.e. dark-on-dark in the dark theme (2.6-2.9 : 1).
+ *
+ *  * on a solid fill: white on green (5.1 : 1) and red (5.6 : 1); navy on
+ *    amber (4.6 : 1);
+ *  * as text on a tinted card: the light coral / warm amber / mint tokens,
+ *    which stay >= 7.8 : 1 on both the dark card and the light cream one.
+ */
+
+/** 0 = agree/green, 1 = caution/amber, 2 = disagreement/red. */
+private fun gateLevel(gates: Int): Int = when {
+    gates >= 4 -> 0
+    gates == 3 -> 1
+    else -> 2
+}
+
+/** Fill colour of a verdict pill or bar (unchanged saturated palette). */
+private fun verdictFill(level: Int): Color = when (level) {
+    0 -> Color(0xFF2E7D32)
+    1 -> Color(0xFFEF6C00)
+    else -> Color(0xFFC62828)
+}
+
+/** Text colour on top of [verdictFill]. */
+private fun onVerdictFill(level: Int): Color =
+    if (level == 1) ON_AMBER_FILL else Color.White
+
+/** Text colour for verdict-coloured copy on a tinted card. */
+@Composable
+private fun verdictText(level: Int): Color = when (level) {
+    0 -> warnGreen()
+    1 -> warnAmber()
+    else -> warnCoral()
+}
+
+/**
  * 5-Gate Convergence badge (owner 0.8.15).
  *
  * Prints how many independent systems agree ("4/5 Systems Agree" /
@@ -180,11 +220,8 @@ private fun FiveGateConvergenceBadge(
     val gates = gatesPassed.coerceIn(0, 5)
     val summary = if (tamil) summaryTa else summaryEn
     if (summary.isBlank()) return
-    val badgeColor = when {
-        gates >= 4 -> Color(0xFF2E7D32)
-        gates == 3 -> Color(0xFFEF6C00)
-        else -> Color(0xFFC62828)
-    }
+    val level = gateLevel(gates)
+    val badgeColor = verdictFill(level)
     val warnings = if (tamil) warningsTa else warningsEn
     Column(
         Modifier
@@ -206,7 +243,7 @@ private fun FiveGateConvergenceBadge(
                 } else {
                     "$gates/5 Systems Agree"
                 },
-                color = Color.White,
+                color = onVerdictFill(level),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -216,11 +253,15 @@ private fun FiveGateConvergenceBadge(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        // Warnings sit on a 10 % tint of the badge fill, so they can never
+        // use the fill itself (owner 0.8.18): full agreement keeps the warm
+        // amber, any disagreement uses the light coral.
+        val warningColor = if (level == 0) warnAmber() else warnCoral()
         warnings.forEach { warning ->
             Text(
                 "⚠ $warning",
                 style = MaterialTheme.typography.bodySmall,
-                color = badgeColor
+                color = warningColor
             )
         }
     }
@@ -360,11 +401,9 @@ fun KpBrainScreen(
 
         // ---------- CLEAR ANSWER hero (first, directly under search) ----------
         answer?.let { ans ->
-            val verdictColor = when (ans.clearLevel) {
-                0 -> Color(0xFF2E7D32)
-                1 -> Color(0xFFEF6C00)
-                else -> Color(0xFFC62828)
-            }
+            // Clear-answer levels already are 0 (clear) / 1 (mixed) / 2 (unclear).
+            val level = ans.clearLevel.coerceIn(0, 2)
+            val verdictColor = verdictFill(level)
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = verdictColor.copy(alpha = 0.13f))
@@ -380,7 +419,9 @@ fun KpBrainScreen(
                         Text(
                             if (tamil) "தெளிவான பதில்" else "Clear Answer",
                             style = MaterialTheme.typography.labelMedium,
-                            color = verdictColor,
+                            // On a 13 % tint of itself the fill colour is
+                            // 2.6 : 1 (owner 0.8.18) — use the token instead.
+                            color = verdictText(level),
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -403,7 +444,7 @@ fun KpBrainScreen(
                             ) {
                                 Text(
                                     if (tamil) ans.clearVerdictTa else ans.clearVerdictEn,
-                                    color = Color.White,
+                                    color = onVerdictFill(level),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold
                                 )

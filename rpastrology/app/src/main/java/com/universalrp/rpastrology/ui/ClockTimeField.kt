@@ -1,9 +1,9 @@
 package com.universalrp.rpastrology.ui
 
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -55,7 +55,10 @@ fun ClockTimeField(
     onValueChange: (String) -> Unit,
     label: String,
     tamil: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Explicit colours (owner 0.8.18): the field also lives inside the
+    // always-dark sky sheet, where the light theme's navy text would vanish.
+    colors: TextFieldColors? = null
 ) {
     val digits = SlashClock.digitsOf(value)
     val complete = digits.length == 4 || digits.length == 6
@@ -70,12 +73,13 @@ fun ClockTimeField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         visualTransformation = ClockColonVisualTransformation(),
         isError = invalid,
+        colors = colors ?: adaptiveFieldColors(),
         supportingText = {
             if (invalid) {
                 Text(
                     if (tamil) "சரியான நேரத்தை உள்ளிடவும் (hh:mm:ss)"
                     else "Enter a valid time (hh:mm:ss)",
-                    color = MaterialTheme.colorScheme.error
+                    color = warnCoral()
                 )
             }
         }
