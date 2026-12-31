@@ -75,7 +75,7 @@ jobs:
               ("smart-gallery-v0.12", "Smart-Gallery-v0.12.apk", 8795056, "6840ea24867c975f201045eb4dce6237e61836b5a6b6acf11daeacaab39c05d7"),
               ("smart-file-manager-v0.11", "Smart-File-Manager-v0.11.apk", 8881857, "f10f6006a60d3fea62fd3b162e894c6838c7ce61d9c18d976f0c60ce9365a682"),
               ("system-app-disabler-v0.6.0", "System-App-Disabler-v0.6.0.apk", 9011468, "6f97bd94beada9d5627b58ed3ae979a7f229446da4dd170f9cc5b2d0bd06ea0d"),
-              ("rp-astrology-v0.8.17", "RP-Astrology-v0.8.17.apk", 12271362, "c663411541a80ea979f5c62ec39e31f17fa864b3e01ed695b2002f28f6933116"),
+              ("rp-astrology-v0.8.18", "RP-Astrology-v0.8.18.apk", 12271290, "5a1d736796499e058fe57d96e7214157b1454d1bb7600e92762ecc3b2747b842"),
           ]
 
           out_dir = pathlib.Path("site/apks")
@@ -114,7 +114,7 @@ jobs:
           test -s site/apks/Smart-Gallery-v0.12.apk
           test -s site/apks/Smart-File-Manager-v0.11.apk
           test -s site/apks/System-App-Disabler-v0.6.0.apk
-          test -s site/apks/RP-Astrology-v0.8.17.apk
+          test -s site/apks/RP-Astrology-v0.8.18.apk
           test -s site/apks/Animal-Sounds-v0.26.apk
           test -s site/apks/Weekly-Money-v1.8.1.apk
           test -s site/apks/Tamilan-Store-v0.35.apk

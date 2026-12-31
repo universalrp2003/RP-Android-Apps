@@ -8,9 +8,9 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** 0.8.17 / code 44, published 31 December 2026 as a signed
-  release (`RP-Astrology-v0.8.17.apk`, 12,271,362 bytes, SHA-256
-  `c6634115…933116`). Phases 1–10 are
+- **Status:** 0.8.18 / code 45, published 31 December 2026 as a signed
+  release (`RP-Astrology-v0.8.18.apk`, 12,271,290 bytes, SHA-256
+  `5a1d7367…47b842`). Phases 1–12 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, the bilingual prediction engine, the offline KP Brain, the
@@ -20,8 +20,12 @@ reference charts before it is shown.
   dynamic atmosphere and procedural clouds — and the 0.8.17 work: the single
   Compose Date/Time/Place sheet that replaced the platform date and time
   dialogs that crashed, and the home screen rebuilt around the sky with the
-  dome centred in the band the header and dock leave free). The published
-  0.8.17 bytes passed CI unit tests, release lint, the signed build,
+  dome centred in the band the header and dock leave free — and the 0.8.18
+  readability pass: explicit dark-surface colours for every field, place row
+  and button in the sky sheet, coral/amber warning text on dark cards, one
+  row per place in the picker with its search results under the search box,
+  and the short `பிறந்த நேர திருத்தம் (BTR)` tab header). The published
+  0.8.18 bytes passed CI unit tests, release lint, the signed build,
   badging/signer verification and the Android 15 emulator engine test; they
   were not installed on a phone. The horary screen was
   dropped by the owner (its 1-249 engine stays in the codebase).
@@ -496,3 +500,80 @@ leap years, rejected input), `SkyViewportTest` (band centre, clamping, and
 every altitude/azimuth inside the unobstructed band on five screen sizes) and
 `tools/tests/test_rp_astrology_sky_ui.py` (no platform date/time dialog, one
 sheet, the deleted duplicates stay deleted, no coordinates in the header).
+
+## Phase 12 (0.8.18): readable dark surfaces, one row per place, Tamil polish
+
+### The bug: the sheet is dark, the text followed the theme
+
+The Date · Time · Place sheet is a `ModalBottomSheet` with
+`containerColor = CARD_BG` (`#0B1633`) — the same colour in both themes. Its
+children, however, resolved their text colour the normal Material way:
+`contentColorFor(containerColor)` returns *unspecified* for a colour that is
+not in the scheme, so the value fell through to `LocalContentColor` →
+`onSurface`. In the light theme that is `#1B2A4A`, i.e. **1.25:1** on the
+sheet — labels, values, the search box, the latitude/longitude boxes and the
+whole frequent-places list were effectively invisible.
+
+`ui/DarkSurfaceColors.kt` now owns those colours and nothing else changes
+them:
+
+| Role | Value | Ratio on `#0B1633` |
+| --- | --- | --- |
+| Values, place names, row titles | `#F4F7FF` | 16.7 : 1 |
+| Field labels, coordinates | `#C2D0E8` | 11.5 : 1 |
+| Placeholders | `#9EB0D0` | 8.1 : 1 |
+| Headers, focus ring, cursor | `GOLD` `#F5C542` | 11.0 : 1 |
+| Error copy / borders | `#FFB4A9` | 10.5 : 1 |
+| Resting field border (non-text, 3:1 bar) | `#4D638E` | 2.97 : 1 |
+
+* Every `OutlinedTextField` in `LiveSkyScreen.kt` (search, latitude,
+  longitude) passes `colors = skyFieldColors()`; the shared
+  `AutoSlashDateField` / `ClockTimeField` accept the same object, and default
+  to `adaptiveFieldColors()` so the BTR and snapshot cards keep the theme's
+  own scheme.
+* Place rows are drawn by `PickerRow` with explicit `#F4F7FF` / `#C2D0E8`,
+  a gold tint plus gold text on the selected row, and the sheet's three
+  `TextButton`s take `skyTextButtonColors()` — their default is the theme
+  `primary`, the light theme's bronze `#9A6200`, 3.5:1 on the sheet.
+* Warning/error copy on every dark card moved to the tokens: light coral
+  `#FFB4A9` (8.7:1 on `#1B2745`), warm amber `#FFD580` (10.6:1) and mint
+  `#7BE0B8` (9.3:1). The 5-Gate badge and the clear-answer hero used to print
+  their saturated fill *as text* on a 10–13 % tint of itself (2.6–2.9:1) and
+  white on amber (3.1:1); the fills stay, the ink is now navy on amber.
+
+### The picker: one row per place, results where you type
+
+`PlaceAtlas.rowKey()` = normalised name (trim, lower-case, collapsed spaces)
+`+ (lat, lon)` rounded to three decimals; `pointKey()` is the coordinates
+alone. `dedupeRows(places, seen)` emits a row only if neither key was already
+seen, and the sheet threads **one** `seen` set through current place → profile
+places → frequent places. Folding by point as well as by name matters: a
+profile can store the Tamil label `பள்ளப்பட்டி` where the frequent entry says
+`Pallapatti`, and both sit on identical coordinates. The curated atlas has no
+two places on the same 3-decimal point, so the point key never merges two
+different towns.
+
+The `அடிக்கடி பயன்படுத்தியவை` / `Frequently used` header is rendered
+immediately above the frequent rows and only inside the `if (query.isBlank())`
+block, so it disappears the moment a query is typed. Search results render
+directly under the search box (before latitude/longitude), and the sheet
+calls `PlaceAtlas.searchIncludingExtended()` after warming
+`loadExtended(context)` on open, so the first keystroke already searches all
+18,227 GeoNames rows — English case-insensitively and Tamil by substring —
+with prefix hits first and one row per town.
+
+### Tamil
+
+`btr_title` is now `பிறந்த நேர திருத்தம் (BTR)` (the long sentence clipped in
+the tab bar), and `KpBrainNarrator` joins two ruling planets as
+`கேது மற்றும் …` — the missing space produced `கேதுமற்றும்`.
+
+### Tests
+
+`SkySheetContrastTest` recomputes the WCAG 2.1 ratio of every token pair and
+asserts ≥ 4.5:1, and also asserts the *old* combinations fail, so a token
+cannot quietly drift back. `PlaceAtlasTest` covers the row/point keys, the
+cross-section de-duplication and the search folding. The repo contract test
+`tools/tests/test_rp_astrology_0818_readability.py` pins the structure: every
+field carries explicit colours, the header order, the single `seen` set, the
+coral/amber tokens, and the two Tamil strings.
