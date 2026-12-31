@@ -56,6 +56,7 @@ import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.CoordinateParser
 import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.engine.SwissEphBridge
+import com.universalrp.rpastrology.kp.CoupleMuhurthamEngine
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
@@ -1445,6 +1446,22 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                         PanchLine(row.name(tamil), "${row.status.label(tamil)} · ${row.detail(tamil)}")
                     }
                 }
+            }
+            val mc = maleChart
+            val fc = femaleChart
+            if (CoupleMuhurthamEngine.grade(rep) != null && mc != null && fc != null) {
+                CoupleMuhurthamFinder(
+                    tamil = tamil,
+                    groom = CoupleMuhurthamEngine.Partner(mc.moon.starIndex, mc.moon.signIndex),
+                    bride = CoupleMuhurthamEngine.Partner(fc.moon.starIndex, fc.moon.signIndex),
+                    defaultPlace = Place(
+                        nameEn = male.placeLabel,
+                        nameTa = male.placeLabel,
+                        lat = mc.input.latitudeDeg,
+                        lon = mc.input.longitudeDeg,
+                        zoneId = mc.input.zoneId.id
+                    )
+                )
             }
         }
     }

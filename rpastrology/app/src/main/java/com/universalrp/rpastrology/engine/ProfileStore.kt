@@ -343,6 +343,31 @@ class ProfileStore(context: Context) {
             // this session; nothing else sensible to do offline.
         }
     }
+
+    /**
+     * In-place edit (owner 0.8.22). Keeps the profile's [id] and carries its
+     * BTR events over to the new [ChartKey], since the events live inside the
+     * profile and the key is derived from name, date and place. Returns false
+     * when no profile has [id].
+     */
+    fun update(id: Long, updated: ChartProfile): Boolean {
+        val next = applyUpdate(load(), id, updated) ?: return false
+        saveAll(next)
+        return true
+    }
+
+    companion object {
+        /** Pure core of [update]: null when [id] is absent. */
+        fun applyUpdate(
+            profiles: List<ChartProfile>,
+            id: Long,
+            updated: ChartProfile
+        ): List<ChartProfile>? {
+            val old = profiles.firstOrNull { it.id == id } ?: return null
+            val migrated = updated.copy(id = id, btrEvents = old.btrEvents)
+            return profiles.map { if (it.id == id) migrated else it }
+        }
+    }
 }
 
 /** Small persisted UI preferences (language + last-used birth inputs). */
