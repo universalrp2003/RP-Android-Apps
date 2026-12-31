@@ -630,3 +630,42 @@ object SkyProjectionEngine {
         return Atmosphere(stops = stops, sunWarmth = smoothStep(warmth * 1.15).toFloat())
     }
 }
+
+// ---------------------------------------------------------------------
+// File-private vector helpers shared by the camera basis and the cloud
+// field (top-level so nested classes can use them directly).
+// ---------------------------------------------------------------------
+
+/** Unit vector, or null when the input is degenerate (zero/NaN). */
+private fun unitVec(v: SkyProjectionEngine.Vec3): SkyProjectionEngine.Vec3? {
+    val len = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+    if (!len.isFinite() || len < 1e-9) return null
+    return SkyProjectionEngine.Vec3(v.x / len, v.y / len, v.z / len)
+}
+
+private fun dotVec(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): Double =
+    a.x * b.x + a.y * b.y + a.z * b.z
+
+private fun scaleVec(a: SkyProjectionEngine.Vec3, k: Double): SkyProjectionEngine.Vec3 =
+    SkyProjectionEngine.Vec3(a.x * k, a.y * k, a.z * k)
+
+private fun minusVec(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): SkyProjectionEngine.Vec3 =
+    SkyProjectionEngine.Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** Exponential low-pass of two unit vectors; never collapses to zero. */
+private fun smoothUnitVector(
+    previous: SkyProjectionEngine.Vec3,
+    next: SkyProjectionEngine.Vec3,
+    alpha: Double
+): SkyProjectionEngine.Vec3 {
+    val t = alpha.coerceIn(0.01, 1.0)
+    // A near-opposite sample (a genuine 180° jump) would lerp through the
+    // origin; snapping to the fresh sample keeps the basis orthonormal.
+    if (dotVec(previous, next) < -0.9) return next
+    val blended = SkyProjectionEngine.Vec3(
+        previous.x + (next.x - previous.x) * t,
+        previous.y + (next.y - previous.y) * t,
+        previous.z + (next.z - previous.z) * t
+    )
+    return unitVec(blended) ?: next
+}

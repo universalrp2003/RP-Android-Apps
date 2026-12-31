@@ -44,6 +44,7 @@ import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
 import com.universalrp.rpastrology.engine.ChartResult
+import com.universalrp.rpastrology.engine.BtrSavedEvent
 import com.universalrp.rpastrology.kp.BtrEngine
 import com.universalrp.rpastrology.kp.FiveLevels
 import com.universalrp.rpastrology.kp.Graha
@@ -76,7 +77,7 @@ internal data class EventRowState(
  * never wipe the entered life events, the ±min window or the candidates.
  * Rows survive leaving the chart too: they are saved on the matching profile.
  */
-class BtrSession {
+internal class BtrSession {
     val eventRows = mutableStateOf(listOf(EventRowState("e1", "marriage", "")))
     val candidates = mutableStateOf<List<BtrEngine.EventCandidate>>(emptyList())
     val searched = mutableStateOf(false)
@@ -114,7 +115,7 @@ private fun predKey(p: BtrEngine.PredictedEvent): String = "${p.kindKey}:${p.pea
  * windows, confidence %, and the manual fine-tune stepper below.
  */
 @Composable
-fun BtrScreen(
+internal fun BtrScreen(
     result: ChartResult,
     tamil: Boolean,
     settings: AstrologySettings,

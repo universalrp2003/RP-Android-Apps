@@ -277,7 +277,7 @@ private fun dirEq(raDeg: Double, decDeg: Double): Triple<Double, Double, Double>
 }
 
 @Composable
-fun LiveSkyScreen(
+internal fun LiveSkyScreen(
     state: SkyViewState,
     tamil: Boolean,
     dark: Boolean,
