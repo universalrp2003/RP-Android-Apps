@@ -8,33 +8,57 @@ published. That last point is the whole design. The app's reader only speaks an 
 `date` is today in IST, so a source that is down for a day silently produces no announcement for
 that item instead of a confident lie about "today's" gold price.
 
-Sources (all public, none of them ours):
-  * `ibjarates.com`             Gold 22K / 24K and silver. IBJA publishes on trading weekdays and
-                                quotes gold per 10 g and silver per 1 kg, while this file publishes
-                                ₹ per gram; `per_gram` converts before the range check judges it.
-                                Saturday and Sunday are skipped by design, so Friday's numbers simply
-                                stay in the file with Friday's date.
-  * `bankbazaar.com`            Tamil Nadu gold and silver for the weekdays IBJA fails to answer
-                                (a holiday, a page redesign), and Chennai fuel. Consulted only when a
-                                market is open, so a fallback never puts a weekend date on a number
-                                nobody quoted this weekend.
-  * `livemint.com`,
-    `bankbazaar.com`            Petrol and diesel for Tamil Nadu / Chennai, ₹ per litre. Revised
-                                daily at 06:00 IST, hence the 06:30 IST schedule.
-  * `vegetablemarketprice.com`,
-    `fcainfoweb.nic.in`,
-    `livechennai.com`           Rice, dal, cooking oil and the vegetables. Two or three pages per item
-                                where the mandi spells the item more than one way (small onion has
-                                four spellings and now has a second page).
-  * `fcainfoweb.nic.in`         Government of India (DOCA) retail prices for rice, dal, oil, onion,
-                                potato, tomato.
-  * `vegetablemarketprice.com`  Koyambedu (Chennai) market vegetables: tomato, onion, small onion,
-                                potato.
+Accuracy fix (2027-01-01 live run): the old loose cross-row regexes produced three confident lies at
+once — silver ₹230.42/g read off an unrelated `230420` cell on `ibjarates.com`, gold 22K/24K `null`
+because IBJA labels its rows `916`/`999` purity rather than `22K`/`24K`, and vegetables at All-India
+average prices (potato ₹22, rice ₹48, toor dal read as gram dal ₹96) instead of Tamil Nadu retail.
+The pages that publish real tables are therefore now parsed as tables, with `html.parser` (stdlib
+only): a price can only be taken from a cell in the same `<tr>` row as its commodity label, and for
+IBJA only from the purity row/column on the page — never from whatever number happens to follow the
+word "Silver" within N characters. Loose regex survives only where a page has no table to parse
+(fuel headlines, BankBazaar's Tamil Nadu bullion headline), and there it is anchored to the exact
+".../ 1 gram (22K)" / heading-plus-1-gram shapes those pages actually print.
+
+Sources (all public, none of them ours), in the order each item asks them:
+  * `bankbazaar.com`            Tamil Nadu (Chennai) retail bullion first when it answers cleanly —
+                                ₹/gram incl. the trade's normal quotation (22K ₹11,550/g and silver
+                                ₹160/g on 2027-01-01, against IBJA's ex-GST ₹11,343/g and ₹147.9/g) —
+                                with `ibjarates.com` structured table parsing as the fallback.
+                                `goodreturns.in` was probed the same day and did not answer at all
+                                (bot block), so no patterns are guessed for a page that never arrives;
+                                IBJA is the fallback that is known to answer from GitHub Actions.
+  * `ibjarates.com`             Gold 916 (=22K) / 999 (=24K) per 10 g and Silver 999 per 1 kg, read
+                                from the AM/PM purity table row, or — failing that — from the newest
+                                dated row of the previous-dates table by column. IBJA publishes on
+                                trading weekdays only, while this file publishes ₹ per gram;
+                                `per_gram` converts before the range check judges it. Saturday and
+                                Sunday are skipped by design, so Friday's numbers simply stay in the
+                                file with Friday's date.
+  * `vegetablemarketprice.com`  Trichy (Tiruchirappalli, the central-TN benchmark), then Dindigul.
+                                Rows are labelled `Onion Big` / `Onion Small` / `Tomato` / `Potato` /
+                                `Drumsticks` / `Coconut`, matched as whole labels so big and small
+                                onion can never collide. The page prints both a mandi `Price` and a
+                                `Retail Price` range; the retail column's first printed number (its
+                                lower bound — a published cell, never an invented midpoint) is what
+                                this file carries, because the file speaks retail prices.
+  * `rates.goldenchennai.com`   Oddanchatram (Dindigul) retail vegetables, third in the chain.
+  * `livechennai.com`           Chennai Boiled Rice and Thuvaram (Toor) Dal for rice/dal, by exact
+                                row label — never `#`-adjacent variants like Basmathi or gram dal.
+  * `fcainfoweb.nic.in`         Government of India (DOCA) All-India averages, now last resort only
+                                for the items it carries (it has no small onion, drumstick or
+                                coconut at all, which is how small onion published null). Its table
+                                is still parsed row-by-row, and its `Tur/Arhar Dal` row specifically
+                                — not the gram dal row that precedes it.
+  * `livemint.com`,             Petrol and diesel for Tamil Nadu/Chennai, ₹ per litre, revised daily
+    `bankbazaar.com`            at 06:00 IST (hence the 06:30 IST schedule). LiveMint is asked first:
+                                on the last live Actions run BankBazaar's diesel pattern produced
+                                nothing while LiveMint's Chennai/TN rate came through within ±₹1–2
+                                of every TN town, so the known-working page goes first.
 
 Each source is fetched independently: one page timing out, moving its markup, or blocking the
-request costs that item only. A page's price is also range-checked before it is used, because a
-mis-parse (a year, a phone number, a "1,000" that was a quantity) is exactly what would otherwise be
-spoken to the owner as a price.
+request costs that item only, and the next source in its chain is tried. A page's price is also
+range-checked before it is used, because a mis-parse (a year, a phone number, a "1,000" that was a
+quantity) is exactly what would otherwise be spoken to the owner as a price.
 
 Nothing here identifies anyone. No request carries a cookie, an API key, a device id, a location or
 a user agent that differs from a plain browser default, and no user data is read at all — this runs
@@ -47,6 +71,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime as _dt
 import json
 import pathlib
 import re
@@ -55,6 +80,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from html.parser import HTMLParser
 
 SCHEMA = "liveguard-daily-prices/1"
 IST = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
@@ -62,6 +88,9 @@ TIMEOUT_SECONDS = 25
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
 
 # key -> what the item is, how it is quoted, and which spoken switch owns it.
+# `drumstick`/`coconut` (produce) were added 2027-01-01 ahead of Live Guard v3.25: v3.24's reader
+# keeps only its own SPEAKABLE_KEYS, so these rows publish now and are silently ignored by the
+# current app build until the app learns to speak them. Nothing in `cleaner/` may be touched for this.
 CATALOG: dict[str, dict[str, str]] = {
     "petrol":      {"category": "fuel",    "unit": "₹/L",  "label_en": "Petrol (Tamil Nadu)",     "label_ta": "பெட்ரோல் (தமிழ்நாடு)"},
     "diesel":      {"category": "fuel",    "unit": "₹/L",  "label_en": "Diesel (Tamil Nadu)",     "label_ta": "டீசல் (தமிழ்நாடு)"},
@@ -75,6 +104,8 @@ CATALOG: dict[str, dict[str, str]] = {
     "onion":       {"category": "grocery", "unit": "₹/kg", "label_en": "Onion",                   "label_ta": "வெங்காயம்"},
     "small_onion": {"category": "grocery", "unit": "₹/kg", "label_en": "Small onion",             "label_ta": "சின்ன வெங்காயம்"},
     "potato":      {"category": "grocery", "unit": "₹/kg", "label_en": "Potato",                  "label_ta": "உருளைக்கிழங்கு"},
+    "drumstick":   {"category": "produce", "unit": "₹/kg", "label_en": "Drumstick",               "label_ta": "முருங்கைக்காய்"},
+    "coconut":     {"category": "produce", "unit": "₹/kg", "label_en": "Coconut",                 "label_ta": "தேங்காய்"},
 }
 
 # Plausible ranges for one unit, used only to reject a mis-parse. They are wide on purpose: a real
@@ -84,6 +115,7 @@ SANITY = {
     "gold_22k": (2_000.0, 30_000.0), "gold_24k": (2_000.0, 30_000.0), "silver": (20.0, 1_000.0),
     "rice": (10.0, 400.0), "dal": (30.0, 500.0), "oil": (50.0, 700.0),
     "tomato": (4.0, 400.0), "onion": (4.0, 300.0), "small_onion": (4.0, 400.0), "potato": (4.0, 300.0),
+    "drumstick": (4.0, 400.0), "coconut": (4.0, 400.0),
 }
 
 # Bullion pages quote what a buyer actually trades, not what this file publishes. IBJA and its
@@ -100,6 +132,8 @@ BULLION_QUOTED_AS = {
     "gold_24k": ((20_000.0, 300_000.0), 10.0),
     "silver":   ((20_000.0, 1_000_000.0), 1000.0),
 }
+
+BULLION_KEYS = ("gold_22k", "gold_24k", "silver")
 
 
 def per_gram(key: str, value: float | None) -> float | None:
@@ -120,84 +154,107 @@ def per_gram(key: str, value: float | None) -> float | None:
 # be read as a price, and `sane()` still has to accept whatever comes out of it.
 PRICE = r"(?:₹|Rs\.?|INR)?\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?!\d)"
 
-# The tail a bullion figure must be followed by, so a stray "22K" in a sentence cannot become a price.
-# v3.24 widened it: the old tail accepted only "per g", which rejected a page's correct per-10 g figure
-# before `per_gram` ever got the chance to convert it.
-GOLD_UNIT = r"\s*(?:per\s+|/|in\s+)?[0-9]{0,4}\s*(?:g|gm|grams?|kg|kilograms?)(?![a-z])"
+# ---------------------------------------------------------------------------
+# Source endpoints.
+#
+# `TABLE_SOURCES`: key -> [(url, prefer_retail_column)] — pages parsed as HTML tables by
+# `table_price()` (or, for ibjarates.com, by the dedicated `parse_ibja_price()`). Tried in order.
+# `SOURCES`: key -> [(url, patterns)] — headline pages with no parseable table (fuel, BankBazaar TN
+# bullion), read by the bounded `read_price()` patterns. Bullion asks its TN-retail loose patterns
+# first and falls back to the IBJA table; every other key asks its tables first and has no loose
+# fallback at all, because a loose cross-row regex is precisely what published ₹230.42 silver.
+# ---------------------------------------------------------------------------
 
-# Grocery order matters, and 1 January 2027 is the evidence. The FCAI table is the government's own
-# commodity feed — one row per item, price with paise. Koyambedu publishes a mandi *range* table
-# (min · max · modal in adjacent cells), and once `PRICE` could read a whole number the loose
-# "item name, then some digits" pattern started landing on a neighbouring cell: the same ₹64 came
-# back for tomato, onion *and* potato in one run. Three vegetables do not share a modal price; a
-# market day does not look like that, a mis-read does. So the authority page is asked first, the
-# mandi's row form (a cell whose own text is the item name) is the fallback, and `validate()` now
-# refuses to publish a price that three grocery items share from one source.
-# (url, patterns) per key. Patterns are tried in order and the first sane capture wins, so a page
-# redesign costs one item and not the whole file.
+TRICHY = "https://vegetablemarketprice.com/market/tiruchirappalli/today"
+DINDIGUL = "https://vegetablemarketprice.com/market/dindigul/today"
+ODDANCHATRAM = "https://rates.goldenchennai.com/vegetable-price/oddanchatram-vegetable-price-today/"
+FCAI = "https://fcainfoweb.nic.in/"
+LIVECHENNAI_RICE_DAL = "https://www.livechennai.com/Rice_dal_price_chennai.asp"
+IBJA = "https://www.ibjarates.com/"
+BANKB_GOLD_TN = "https://www.bankbazaar.com/gold-rate-tamil-nadu.html"
+BANKB_SILVER_TN = "https://www.bankbazaar.com/silver-rate-tamil-nadu.html"
+
+TABLE_SOURCES: dict[str, list[tuple[str, bool]]] = {
+    # Central-TN mandi retail first (Trichy, then Dindigul — same site, same table shape, so the
+    # second page is a genuine fallback and not a different guess), Oddanchatram next, and the
+    # All-India FCAI average only as last resort for the items it actually carries.
+    "tomato":      [(TRICHY, True), (DINDIGUL, True), (ODDANCHATRAM, False), (FCAI, False)],
+    "onion":       [(TRICHY, True), (DINDIGUL, True), (ODDANCHATRAM, False), (FCAI, False)],
+    # FCAI carries no small onion — that absence is why it published null — so it is not in this chain.
+    "small_onion": [(TRICHY, True), (DINDIGUL, True), (ODDANCHATRAM, False)],
+    "potato":      [(TRICHY, True), (DINDIGUL, True), (ODDANCHATRAM, False), (FCAI, False)],
+    # New v3.25 items. Golden Chennai lists drumstick (singular) but no coconut, and FCAI lists
+    # neither; coconut is quoted per kg on the mandi pages, which is the unit this file publishes.
+    "drumstick":   [(TRICHY, True), (DINDIGUL, True), (ODDANCHATRAM, False)],
+    "coconut":     [(TRICHY, True), (DINDIGUL, True)],
+    "rice":        [(LIVECHENNAI_RICE_DAL, False), (FCAI, False)],
+    "dal":         [(LIVECHENNAI_RICE_DAL, False), (FCAI, False)],
+    "oil":         [(FCAI, False)],
+    "gold_22k":    [(IBJA, False)],
+    "gold_24k":    [(IBJA, False)],
+    "silver":      [(IBJA, False)],
+}
+
+# Whole-row commodity labels, as printed, per key. Matching is exact-cell first, then a prefix
+# match whose next word is not a different variant's qualifier (see `table_price`), so:
+#   * VMP `Onion Big` / `Onion Small` (Tamil gloss in brackets, stripped) never collide;
+#   * Golden Chennai `Onion (Small) (Chinna Vengayam)` is small onion, its `Onion (Vengayam)` is not;
+#   * IBJA `Gold 916` is 22K even though the page never prints the string "22K" beside the rate.
+TABLE_LABELS: dict[str, list[str]] = {
+    "tomato":      ["tomato", "bangalore tomato"],
+    "onion":       ["onion big", "onion vengayam", "big onion", "onion"],
+    "small_onion": ["onion small", "small onion", "sambar onion", "mini onion", "chinna onion", "onion chinna"],
+    "potato":      ["potato"],
+    "drumstick":   ["drumsticks", "drumstick"],
+    "coconut":     ["coconut"],
+    "rice":        ["rice boiled", "boiled rice", "rice"],
+    "dal":         ["thuvaram paruppu dhal toor", "toor dal", "tur arhar dal", "thuvaram dal", "tur dal", "toor dhal"],
+    "oil":         ["groundnut oil", "cooking oil", "oil"],
+    "gold_22k":    ["gold 916", "gold 22k", "gold rate 22k", "22k gold", "22 carat gold", "916"],
+    "gold_24k":    ["gold 999", "gold 24k", "gold rate 24k", "24k gold", "24 carat gold", "999"],
+    "silver":      ["silver 999", "silver"],
+}
+
+# Loose, bounded patterns for the headline pages that have no table for the required figure.
+# Fuel: LiveMint first (proven working from Actions; its Chennai/TN rate is within ±₹1–2 state-wide),
+# BankBazaar second — it answered the probe fetcher but its diesel pattern produced nothing on the
+# last live Actions run, so it is a fallback, not the primary.
+# Bullion TN retail: patterns anchored to BankBazaar's printed shapes — the "₹11,550/ 1 gram (22K)"
+# headline and the "24 Carat Gold Rate in Tamil Nadu … 1 gram ₹12,128" table heading — never a bare
+# "22K … some number within 120 chars", which is how unrelated numbers get published as prices.
+# `goodreturns.in` is deliberately absent: probed 2027-01-01 it did not respond at all (bot block),
+# and a guessed pattern for an unreachable page can only ever be a liability behind the IBJA fallback.
 SOURCES: dict[str, list[tuple[str, list[str]]]] = {
     "petrol": [
         ("https://www.livemint.com/fuel-prices/petrol-state-tamil_nadu",
          [r"Tamil Nadu[^0-9]{0,40}" + PRICE, r"Petrol Price in Chennai[^0-9]{0,40}" + PRICE,
           r'"price"\s*:\s*"?' + PRICE]),
         ("https://www.bankbazaar.com/fuel/petrol-price-tamil-nadu.html",
-         [r"Petrol Price in Tamil Nadu[^0-9]{0,60}" + PRICE, r"today[^0-9]{0,40}" + PRICE]),
+         [r"Petrol Price,?\s*Tamil Nadu[^0-9]{0,40}" + PRICE + r"\s*/\s*1\s*ltr",
+          r"Petrol Price in Tamil Nadu[^0-9]{0,60}" + PRICE]),
     ],
     "diesel": [
-        ("https://www.bankbazaar.com/fuel/diesel-price-tamil-nadu.html",
-         [r"Diesel Price in Tamil Nadu[^0-9]{0,60}" + PRICE, r"today[^0-9]{0,40}" + PRICE]),
         ("https://www.livemint.com/fuel-prices/diesel-state-tamil_nadu",
          [r"Tamil Nadu[^0-9]{0,40}" + PRICE, r"Diesel Price in Chennai[^0-9]{0,40}" + PRICE]),
+        ("https://www.bankbazaar.com/fuel/diesel-price-tamil-nadu.html",
+         [r"Diesel Price,?\s*Tamil Nadu[^0-9]{0,40}" + PRICE + r"\s*/\s*1\s*ltr",
+          r"Diesel Price in Tamil Nadu[^0-9]{0,60}" + PRICE]),
     ],
-    # IBJA is the authority, but it publishes on trading weekdays only and its page is the only
-    # thing these patterns have ever matched. BankBazaar quotes the same Chennai/Tamil Nadu rates
-    # every day, so it is a fallback rather than a substitute: when IBJA is shut or its markup moves,
-    # the item still gets a real number with today's date instead of a stale carried-forward row.
-    "gold_22k": [("https://www.ibjarates.com/",
-                  [r"22\s*(?:K|Carat|Karat|916)(?:\s*\(\s*(?:916|999|925)\s*\))?[^0-9]{0,80}" + PRICE + GOLD_UNIT,
-                   r"Gold\s*Rate\s*22K[^0-9]{0,40}" + PRICE]),
-                 ("https://www.bankbazaar.com/gold-rate-tamil-nadu.html",
-                  [r"22\s*(?:K|Carat|Karat|916)[^0-9]{0,120}" + PRICE,
-                   r"Gold\s*Rate\s*(?:in\s*)?(?:Tamil\s*Nadu|Chennai)[^0-9]{0,80}" + PRICE])],
-    "gold_24k": [("https://www.ibjarates.com/",
-                  [r"24\s*(?:K|Carat|Karat|999)(?:\s*\(\s*(?:916|999|925)\s*\))?[^0-9]{0,80}" + PRICE + GOLD_UNIT,
-                   r"Gold\s*Rate\s*24K[^0-9]{0,40}" + PRICE]),
-                 ("https://www.bankbazaar.com/gold-rate-tamil-nadu.html",
-                  [r"24\s*(?:K|Carat|Karat|999)[^0-9]{0,120}" + PRICE,
-                   r"Gold\s*Rate\s*(?:in\s*)?(?:Tamil\s*Nadu|Chennai)[^0-9]{0,80}" + PRICE])],
-    "silver": [("https://www.ibjarates.com/",
-                [r"Silver[^0-9]{0,60}" + PRICE + GOLD_UNIT,
-                 r"Silver\s*Rate[^0-9]{0,40}" + PRICE]),
-               ("https://www.bankbazaar.com/silver-rate-tamil-nadu.html",
-                [r"Silver\s*Rate\s*(?:in\s*)?(?:Tamil\s*Nadu|Chennai)[^0-9]{0,120}" + PRICE,
-                 r"Silver[^0-9]{0,60}" + PRICE])],
-    "rice": [("https://fcainfoweb.nic.in/", [r"Rice[^0-9<]{0,60}" + PRICE])],
-    "dal": [("https://fcainfoweb.nic.in/", [r"(?:Tur|Arhar|Toor)?\s*Dal[^0-9<]{0,60}" + PRICE])],
-    "oil": [("https://fcainfoweb.nic.in/", [r"(?:Cooking\s*)?Oil[^0-9<]{0,60}" + PRICE])],
-    "onion": [
-        ("https://fcainfoweb.nic.in/", [r"Onion[^0-9<]{0,60}" + PRICE]),
-        ("https://vegetablemarketprice.com/market/koyambedu/today",
-         [r">\s*Onion\s*<[^0-9]{0,40}" + PRICE, r"Onion[^0-9<]{0,40}" + PRICE]),
+    "gold_22k": [
+        (BANKB_GOLD_TN,
+         [PRICE + r"\s*/\s*1\s*gram\s*\(\s*22\s*K\s*\)",
+          r"22\s*Carat\s*Gold Rate in Tamil Nadu[^0-9]{0,80}1\s*gram[^0-9]{0,20}" + PRICE]),
     ],
-    # Small onion is the one item that had exactly one page and two spellings, and it came back
-    # null. Koyambedu lists it as "Small Onion", "Mini Onion", "Sambar Onion" or "Chinna Onion"
-    # depending on the mandi entry, so all four are tried, the row-form pattern goes first, and
-    # Live Chennai's vegetable table is a second source rather than a second guess.
-    "small_onion": [
-        ("https://vegetablemarketprice.com/market/koyambedu/today",
-         [r">\s*(?:Small|Mini|Sambar|Chinna)\s*Onion\s*<[^0-9]{0,40}" + PRICE,
-          r"(?:Small|Mini|Sambar|Chinna)\s*Onion[^0-9<]{0,40}" + PRICE,
-          r"Onion\s*\((?:Small|Sambar|Mini)\)[^0-9<]{0,40}" + PRICE]),
-        ("https://www.livechennai.com/Vegetable_price_chennai.asp",
-         [r"(?:Small|Sambar|Chinna)\s*Onion[^0-9<]{0,60}" + PRICE,
-          r"Onion\s*\((?:Small|Sambar)\)[^0-9<]{0,60}" + PRICE]),
+    "gold_24k": [
+        (BANKB_GOLD_TN,
+         [PRICE + r"\s*/\s*1\s*gram\s*\(\s*24\s*K\s*\)",
+          r"24\s*Carat\s*Gold Rate in Tamil Nadu[^0-9]{0,80}1\s*gram[^0-9]{0,20}" + PRICE]),
     ],
-    "potato": [("https://fcainfoweb.nic.in/", [r"Potato[^0-9<]{0,60}" + PRICE]),
-               ("https://vegetablemarketprice.com/market/koyambedu/today",
-                [r">\s*Potato\s*<[^0-9]{0,40}" + PRICE, r"Potato[^0-9<]{0,40}" + PRICE])],
-    "tomato": [("https://fcainfoweb.nic.in/", [r"Tomato[^0-9<]{0,60}" + PRICE]),
-               ("https://vegetablemarketprice.com/market/koyambedu/today",
-                [r">\s*Tomato\s*<[^0-9]{0,40}" + PRICE, r"Tomato[^0-9<]{0,40}" + PRICE])],
+    "silver": [
+        (BANKB_SILVER_TN,
+         [r"Silver Rate,?\s*Tamil Nadu[^0-9]{0,40}" + PRICE + r"\s*/\s*1\s*gram\b",
+          r"Silver Rate in Tamil Nadu[^0-9]{0,80}" + PRICE + r"\s*/\s*1\s*gram\b"]),
+    ],
 }
 
 # The pages above are fetched at most once each per run, however many keys read them.
@@ -252,7 +309,12 @@ def strip_tags(text: str) -> str:
 
 
 def read_price(key: str, page: str, patterns: list[str]) -> float | None:
-    """First pattern that yields a plausible price for this key, in this file's own unit."""
+    """First pattern that yields a plausible price for this key, in this file's own unit.
+
+    Loose/headline pages only (fuel, BankBazaar TN bullion). Table pages must go through
+    `table_price()`/`parse_ibja_price()` instead: a pattern here can step over a row boundary,
+    which is exactly how an unrelated cell became the published silver price.
+    """
     flattened = strip_tags(page)
     for pattern in patterns:
         for match in re.finditer(pattern, page, flags=re.IGNORECASE | re.DOTALL):
@@ -266,17 +328,305 @@ def read_price(key: str, page: str, patterns: list[str]) -> float | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Structured HTML table parsing (stdlib `html.parser` only — no new dependencies).
+# ---------------------------------------------------------------------------
+
+class _TableRowParser(HTMLParser):
+    """Collects `<tr>` rows as lists of cell texts, tolerating unclosed cells/rows.
+
+    `colspan` is expanded by repeating the cell text, so a header row's column indexes still line
+    up with its data rows when a label cell spans columns. Text inside `<script>`/`<style>` is
+    dropped: a number in a script blob is not a table cell and must never become a price.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[str]] = []
+        self._row: list[str] | None = None
+        self._cell: list[str] | None = None
+        self._colspan = 1
+        self._skip = 0
+
+    def _flush_cell(self) -> None:
+        if self._cell is not None and self._row is not None:
+            text = re.sub(r"\s+", " ", "".join(self._cell)).strip()
+            self._row.extend([text] * max(1, self._colspan))
+        self._cell = None
+        self._colspan = 1
+
+    def _flush_row(self) -> None:
+        self._flush_cell()
+        if self._row:
+            self.rows.append(self._row)
+        self._row = None
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        tag = tag.lower()
+        if tag in ("script", "style"):
+            self._skip += 1
+        elif tag == "tr":
+            self._flush_row()
+            self._row = []
+        elif tag in ("td", "th"):
+            if self._row is None:
+                self._row = []
+            self._flush_cell()
+            self._cell = []
+            for name, value in attrs:
+                if name.lower() == "colspan" and value and value.isdigit():
+                    self._colspan = int(value)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in ("script", "style"):
+            self._skip = max(0, self._skip - 1)
+        elif tag in ("td", "th"):
+            self._flush_cell()
+        elif tag in ("tr", "table"):
+            self._flush_row()
+
+    def handle_data(self, data: str) -> None:
+        if self._skip == 0 and self._cell is not None:
+            self._cell.append(data)
+
+    def close(self) -> None:
+        super().close()
+        self._flush_row()
+
+
+def parse_table_rows(page: str) -> list[list[str]]:
+    """Every `<tr>` in the page as a list of cell texts, in document order."""
+    parser = _TableRowParser()
+    try:
+        parser.feed(page or "")
+        parser.close()
+    except Exception:  # a malformed page yields whatever rows were collected, never a crash
+        pass
+    return parser.rows
+
+
+_TAMIL = re.compile(r"[\u0b80-\u0bff]+")
+
+
+def normalize_label(text: str) -> str:
+    """A cell/alias reduced to comparable words: lower-case, punctuation and Tamil glosses dropped.
+
+    Brackets are unwrapped, not deleted — `Onion (Small) (Chinna Vengayam)` must stay distinct
+    from `Onion (Vengayam)`, while the Tamil gloss in VMP's `Onion Small (சின்ன வெங்காயம்)`
+    carries no English distinction and is dropped. `Tur/Arhar Dal` -> `tur arhar dal`.
+    """
+    cleaned = _TAMIL.sub(" ", (text or "").lower())
+    cleaned = re.sub(r"[^a-z0-9]+", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+# A following word that turns a generic label into a different variant. A plain `onion` alias must
+# never prefix-match an `onion small`/`onion green` row; a `small onion` alias legitimately may
+# prefix-match `onion small chinna vengayam` (its own last word is already the qualifier).
+_VARIANT_QUALIFIERS = {"big", "small", "green", "mini", "sambar", "chinna", "red"}
+
+
+def _cell_numbers(text: str) -> list[float]:
+    values = []
+    for match in re.finditer(PRICE, text or "", flags=re.IGNORECASE):
+        value = to_number(match.group(1))
+        if value is not None:
+            values.append(value)
+    return values
+
+
+def _price_from_cells(key: str, cells: list[str]) -> float | None:
+    """First sane number in these cells (per-gram converted for bullion), or None."""
+    for cell in cells:
+        for number in _cell_numbers(cell):
+            value = per_gram(key, number)
+            if sane(key, value):
+                return value
+    return None
+
+
+def table_price(key: str, page: str, aliases: list[str] | None = None,
+                prefer_retail: bool = False) -> float | None:
+    """Read `key`'s price from the table row whose own label cell names it — same row only.
+
+    Matching is two-pass: exact label-cell equality across all aliases first (so FCAI's `Onion`
+    and VMP's `Onion Big` each find their own row), then prefix matches guarded so a generic
+    alias cannot steal a qualified variant's row. The price is the first sane number in a cell
+    after the label cell in that same row — the mandi `Price` column on pages without a retail
+    column, a `1 Kg` quantity cell being rejected by the range check on the way. When the table
+    has a `Retail Price` header and `prefer_retail` is set, that column's first printed number
+    (the range's lower bound) is taken first; an empty/insane retail cell falls back to the
+    row's other cells rather than to another row.
+    """
+    rows = parse_table_rows(page)
+    if not rows:
+        return None
+    wanted = [normalize_label(alias) for alias in (aliases or TABLE_LABELS.get(key, []))]
+    wanted = [alias for alias in wanted if alias]
+    if not wanted:
+        return None
+    normalized = [[normalize_label(cell) for cell in row] for row in rows]
+
+    retail_idx: int | None = None
+    if prefer_retail:
+        for norm_row in normalized:
+            if "retail price" in norm_row:
+                retail_idx = norm_row.index("retail price")
+                break
+
+    def row_price(row: list[str], label_idx: int) -> float | None:
+        if (retail_idx is not None and retail_idx > label_idx and retail_idx < len(row)):
+            retail_value = _price_from_cells(key, [row[retail_idx]])
+            if retail_value is not None:
+                return retail_value
+            rest = [cell for idx, cell in enumerate(row)
+                    if idx > label_idx and idx != retail_idx]
+            return _price_from_cells(key, rest)
+        return _price_from_cells(key, row[label_idx + 1:])
+
+    for prefix_only in (False, True):
+        for alias in wanted:
+            alias_words = alias.split()
+            for row, norm_row in zip(rows, normalized):
+                for idx, norm_cell in enumerate(norm_row):
+                    if norm_cell == alias:
+                        matched = True
+                    elif prefix_only and norm_cell.startswith(alias + " "):
+                        remainder = norm_cell[len(alias):].split()
+                        matched = not (remainder and remainder[0] in _VARIANT_QUALIFIERS
+                                       and alias_words[-1] not in _VARIANT_QUALIFIERS)
+                    else:
+                        matched = False
+                    if matched:
+                        value = row_price(row, idx)
+                        if value is not None:
+                            return value
+    return None
+
+
+# ---------------------------------------------------------------------------
+# IBJA: purity rows/columns only. No loose fallback exists for this page at all.
+# ---------------------------------------------------------------------------
+
+_IBJA_ROW_LABELS = {
+    "gold_22k": {"gold 916", "916 purity", "gold 22k"},
+    "gold_24k": {"gold 999", "999 purity", "gold 24k"},
+    "silver": {"silver 999"},
+}
+_IBJA_HEADER_LABELS = {
+    "gold_22k": {"916"},
+    "gold_24k": {"999"},
+    "silver": {"silver 999"},
+}
+_PURE_NUMBER = re.compile(r"^₹?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*$")
+_DATE_DMY = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$")
+_DATE_YMD = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
+
+
+def _parse_row_date(text: str) -> _dt.date | None:
+    cleaned = re.sub(r"\s+", " ", text or "").strip()
+    match = _DATE_DMY.match(cleaned)
+    if match:
+        day, month, year = (int(part) for part in match.groups())
+        if year < 100:
+            year += 2000
+    else:
+        match = _DATE_YMD.match(cleaned)
+        if not match:
+            return None
+        year, month, day = (int(part) for part in match.groups())
+    try:
+        return _dt.date(year, month, day)
+    except ValueError:
+        return None
+
+
+def parse_ibja_price(key: str, page: str) -> float | None:
+    """IBJA's rate for `key`, from its purity table row or its newest dated historical row.
+
+    Pass 1 — the current AM/PM table: a row whose own label cell is `Gold 916`/`Gold 999`/
+    `Silver 999` (IBJA's printed purities; `916` is 22K and `999` is 24K), priced by the first
+    following *pure-number* cell in that same row. A header cell like `Platinum 999` is not a
+    pure number, so a historical header row can never masquerade as a price row here.
+    Pass 2 — the previous-dates tables: find the header cell naming the purity (`916`, `999`,
+    `Silver 999`), then read that column from the newest dated row of that table (tables whose
+    header and data row lengths disagree — a spanned header — are skipped, never guessed at).
+    Nothing outside a table row/column is ever consulted, so an unrelated `230420` anywhere else
+    on the page, or in an older dated row, cannot become silver's price.
+    """
+    if key not in _IBJA_ROW_LABELS:
+        return None
+    rows = parse_table_rows(page)
+    if not rows:
+        return None
+    normalized = [[normalize_label(cell) for cell in row] for row in rows]
+
+    # Pass 1: label row -> first pure-number cell after it in the same row.
+    for row, norm_row in zip(rows, normalized):
+        for idx, norm_cell in enumerate(norm_row):
+            if norm_cell not in _IBJA_ROW_LABELS[key]:
+                continue
+            for cell in row[idx + 1:]:
+                if not _PURE_NUMBER.match(cell.strip()):
+                    break
+                value = per_gram(key, to_number(cell.replace("₹", "").strip()))
+                if sane(key, value):
+                    return value
+                break  # the row's first quoted figure is out of range; the next cell is a different quote
+
+    # Pass 2: purity column of the previous-dates table, newest dated row only.
+    best: tuple[_dt.date, float] | None = None
+    for header_idx, norm_row in enumerate(normalized):
+        for col_idx, norm_cell in enumerate(norm_row):
+            if norm_cell not in _IBJA_HEADER_LABELS[key]:
+                continue
+            for data_row in rows[header_idx + 1:]:
+                # Stop at the next table's header row rather than reading across tables.
+                if any(normalize_label(cell) in _IBJA_HEADER_LABELS["silver"]
+                       or normalize_label(cell) in ("999", "916", "995", "750", "585")
+                       for cell in data_row):
+                    break
+                if len(data_row) != len(norm_row) or col_idx >= len(data_row):
+                    continue
+                when = _parse_row_date(data_row[0]) if data_row else None
+                if when is None:
+                    continue
+                cell = data_row[col_idx].strip()
+                if not _PURE_NUMBER.match(cell):
+                    continue
+                value = per_gram(key, to_number(cell.replace("₹", "").strip()))
+                if sane(key, value) and (best is None or when > best[0]):
+                    best = (when, value)
+    return best[1] if best else None
+
+
+def _endpoints(key: str):
+    """Ordered (url, mode, payload) chain for one key: TN-retail loose before IBJA for bullion,
+    structured tables before any loose pattern for everything else."""
+    loose = [(url, "loose", patterns) for url, patterns in SOURCES.get(key, [])]
+    tables = [(url, "ibja" if "ibjarates.com" in urllib.parse.urlparse(url).hostname else "table",
+               prefer_retail)
+              for url, prefer_retail in TABLE_SOURCES.get(key, [])]
+    return loose + tables if key in BULLION_KEYS else tables + loose
+
+
 def collect(observed: dict[str, tuple[float, str]] | None = None) -> dict[str, tuple[float, str]]:
     """{key: (price, source name)} for what could be read today. Missing keys are simply absent."""
     found: dict[str, tuple[float, str]] = dict(observed or {})
     if observed is not None:
         return found
-    for key, endpoints in SOURCES.items():
-        for url, patterns in endpoints:
+    for key in CATALOG:
+        for url, mode, payload in _endpoints(key):
             page = fetch(url)
             if not page:
                 continue
-            price = read_price(key, page, patterns)
+            if mode == "table":
+                price = table_price(key, page, prefer_retail=bool(payload))
+            elif mode == "ibja":
+                price = parse_ibja_price(key, page)
+            else:
+                price = read_price(key, page, payload)
             if price is not None:
                 found[key] = (price, urllib.parse.urlparse(url).hostname or url)
                 break
@@ -366,8 +716,8 @@ def validate(document: dict) -> list[str]:
         problems.append("items is missing or empty")
         return problems
     seen = set()
-    # {source, price} -> grocery keys read as exactly that today. See the note above `SOURCES`:
-    # three items sharing one number is a table read wrong, not a market.
+    # {source, price} -> grocery/produce keys read as exactly that today. See the note on the
+    # structured parsers above: three items sharing one number is a table read wrong, not a market.
     shared: dict = {}
     for row in items:
         key = row.get("key") if isinstance(row, dict) else None
@@ -386,7 +736,7 @@ def validate(document: dict) -> list[str]:
                 problems.append(f"{key}: {field} is {value!r}, not a number or null")
         price, prior = row.get("price"), row.get("prev_price")
         meta = CATALOG.get(key)
-        if (meta and meta["category"] == "grocery" and isinstance(price, (int, float))
+        if (meta and meta["category"] in ("grocery", "produce") and isinstance(price, (int, float))
                 and stamp == today):
             shared.setdefault((row.get("source"), price), []).append(key)
         if isinstance(price, (int, float)) and isinstance(prior, (int, float)) and prior:
