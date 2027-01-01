@@ -2,6 +2,7 @@ package com.universalrp.cleansweep.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalLayoutApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -57,9 +57,9 @@ import kotlinx.coroutines.withContext
  * does not have is shown as unavailable rather than as yesterday's figure wearing today's label,
  * which is the same rule the news and weather paths follow.
  */
-// The category chips use foundation.layout's FlowRow, whose opt-in marker is a different class from
-// material3's, so both are named here (HomeScreen does the same at its own FlowRow).
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+// The chip row uses foundation.layout's FlowRow, which is the API carrying this marker (the same one
+// HomeScreen names at its own FlowRow); material3 has no ExperimentalLayoutApi.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DailyPricesSheet(onDismiss: () -> Unit) {
     val c = LocalContext.current
