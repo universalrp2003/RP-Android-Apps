@@ -138,7 +138,7 @@ class ReleaseGateTests(unittest.TestCase):
         # price / forecast cases: +73 cases over the 3.22 gate. Same numbers as
         # tools/verify_cleaner_next_update_source.py, which is the point of pinning them twice.
         self.assertEqual(1071, sum(expected.values()))
-        self.assertEqual(102, len(expected))
+        self.assertEqual(103, len(expected))
         self.assertNotIn('assembleRelease', s)
 
     def test_candidate_gate_keeps_installed_bytes_before_instrumentation(self):

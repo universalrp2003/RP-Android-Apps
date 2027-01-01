@@ -55,7 +55,10 @@ EXPECTED = {
     # a backoff that survives a restart, a bulletin you can skip to the next story, a replay of
     # what was read today, a price sentence built only from numbers dated today, and home-place
     # ordering inside the state bucket rather than across the whole bulletin.
-    "com.universalrp.cleansweep.data.FeedBackoffPolicyTest": 15,
+    # The gate counts one suite per class, so the feed-list cases that used to sit in this file
+    # now live in TamilInfoStripFeedsTest.kt beside its own number.
+    "com.universalrp.cleansweep.data.FeedBackoffPolicyTest": 10,
+    "com.universalrp.cleansweep.data.TamilInfoStripFeedsTest": 5,
     "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 15,
     "com.universalrp.cleansweep.data.TamilNaduDistrictsPolicyTest": 10,
     "com.universalrp.cleansweep.voice.NewsPlaybackProgressTest": 9,
