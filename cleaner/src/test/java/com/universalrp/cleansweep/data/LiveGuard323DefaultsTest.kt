@@ -1,8 +1,6 @@
 package com.universalrp.cleansweep.data
 
 import android.content.Context
-import com.universalrp.cleansweep.notify.FloatingLensControl
-import com.universalrp.cleansweep.notify.LensProjectionService
 import com.universalrp.cleansweep.voice.Briefings
 import com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher
 import org.junit.Assert.assertEquals
@@ -19,9 +17,9 @@ import org.robolectric.annotation.Config
  *
  * The v3.23 review asked for these defaults to be decided rather than drifted into: the briefing
  * sections an owner asked for are on, the price alerts are on but mute until a number actually moves,
- * automatic news does not require headphones, and the one feature that can see the screen is off and
- * captures nothing until the owner taps a handle. Defaults are a promise, so they belong in a test and
- * not in a comment.
+ * and automatic news does not require headphones. Defaults are a promise, so they belong in a test and
+ * not in a comment. The last case is the promise about what is *not* in the build: no part of Live
+ * Guard can see the screen, which is the shape the magnifier lens left behind when it was removed.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -81,13 +79,28 @@ class LiveGuard323DefaultsTest {
         }
     }
 
-    @Test fun theMagnifierLensIsOffAndIsCapturingNothing() {
-        // The switch is the owner's, the capture consent is Android's, and neither of them happens by
-        // itself. A fresh install has no handle and no projection.
-        assertFalse(FloatingLensControl.enabled(app))
-        assertFalse(LensProjectionService.isRunning())
-        assertFalse(LensProjectionService.isCapturing())
-        // And when it is switched on, the lens still opens at the reviewed magnification.
-        assertEquals(2.5f, FloatingLensControl.zoom(app), 0.0001f)
+    @Test fun nothingInTheBuildCanSeeTheScreen() {
+        // The floating magnifier lens was taken out before release. Android 16 hands a MediaProjection
+        // client a per-session "share one app" chooser, which is the wrong shape for a reading aid
+        // that has to follow a finger across another app's text: it would mean answering a system
+        // dialog every single time the owner wanted to read a small font.
+        //
+        // What replaces the feature is the stronger promise, asserted rather than documented — these
+        // classes are not in the build, so no code path in it can capture the screen at all, and the
+        // switch's stored preference is honoured by nothing that survived.
+        listOf(
+            "com.universalrp.cleansweep.notify.LensProjectionService",
+            "com.universalrp.cleansweep.notify.FloatingLensControl",
+            "com.universalrp.cleansweep.notify.LensGeometry",
+            "com.universalrp.cleansweep.ui.LensPermissionActivity",
+        ).forEach { name ->
+            val stillThere = runCatching { Class.forName(name) }.isSuccess
+            assertFalse("screen-capture class is still in the build: $name", stillThere)
+        }
+        assertFalse(
+            "the lens switch's preference key is still read",
+            app.getSharedPreferences("cleansweep_state", Context.MODE_PRIVATE)
+                .contains("floating_lens_button"),
+        )
     }
 }

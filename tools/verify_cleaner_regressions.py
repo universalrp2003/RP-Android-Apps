@@ -62,15 +62,15 @@ EXPECTED = {
     # v3.23 review: +3 cases for the saved Home Place's own search feed — that it is added, that no
     # saved place adds nothing, and that it sits in the same list the six-hour backoff reads.
     "com.universalrp.cleansweep.data.TamilInfoStripFeedsTest": 8,
-    # v3.23 review: the saved place mapped to its district and turned into a query, and the floating
-    # magnifier lens's zoom/crop arithmetic. Both are pure, both are promises.
+    # v3.23 review: the saved place mapped to its district and turned into a query. Pure arithmetic
+    # over a table, and the whole reason a local story can be called local.
     "com.universalrp.cleansweep.data.NewsLocalPlaceTest": 11,
-    "com.universalrp.cleansweep.notify.LensGeometryTest": 12,
     # v3.23: the ASN is stored as digits so the Mobile screen's own "AS" label cannot double it.
     "com.universalrp.cleansweep.data.MobileAsnIdentityTest": 4,
     # v3.23 review: the shipped defaults, decided rather than drifted into - which briefing sections
     # speak on a fresh install, that price alerts are on but mute on a quiet day, that automatic news
-    # does not wait for headphones, and that the magnifier lens is off and capturing nothing.
+    # does not wait for headphones, and that nothing in the build can capture the screen at all — the
+    # magnifier lens was removed before release, and its absence is what is asserted now.
     "com.universalrp.cleansweep.data.LiveGuard323DefaultsTest": 7,
     "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 15,
     "com.universalrp.cleansweep.data.TamilNaduDistrictsPolicyTest": 10,

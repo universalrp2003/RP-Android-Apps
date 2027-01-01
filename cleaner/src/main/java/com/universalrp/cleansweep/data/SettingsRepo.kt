@@ -54,10 +54,6 @@ class SettingsRepo(context: Context) {
         val DEFAULT_SELECTED = stringSetPreferencesKey("default_selected_kinds")
         val STATUS_PILL = booleanPreferencesKey("status_pill")
         val FLOATING_VOLUME_BUTTON = booleanPreferencesKey("floating_volume_button")
-        // v3.23: the floating magnifier lens. Its key name is the same one FloatingLensControl reads
-        // out of the "cleansweep_state" preferences file, because BootReceiver has to be able to
-        // re-attach the overlay without a DataStore first-read.
-        val FLOATING_LENS_BUTTON = booleanPreferencesKey("floating_lens_button")
         val LANG = stringPreferencesKey("app_lang")
         val SPEED_MB = intPreferencesKey("speed_size_mb")
     }
@@ -148,17 +144,6 @@ class SettingsRepo(context: Context) {
 
     suspend fun setFloatingVolumeButton(value: Boolean) =
         store.edit { it[Keys.FLOATING_VOLUME_BUTTON] = value }
-
-    /**
-     * The optional floating magnifier lens; off by default, and drawing it additionally waits for
-     * Android's "Display over other apps" grant. The screen capture itself is consented to separately,
-     * per session, when the owner first taps the handle.
-     */
-    val floatingLensButton: Flow<Boolean> =
-        store.data.map { p -> p[Keys.FLOATING_LENS_BUTTON] ?: false }
-
-    suspend fun setFloatingLensButton(value: Boolean) =
-        store.edit { it[Keys.FLOATING_LENS_BUTTON] = value }
 
     /** Menu language: "en" or "ta". */
     val lang: Flow<String> = store.data.map { p -> p[Keys.LANG] ?: "en" }

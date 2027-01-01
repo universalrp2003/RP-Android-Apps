@@ -1,13 +1,23 @@
 """v3.23 review — the contracts the follow-up changes are held to.
 
-The lens is the first Live Guard feature that can see the whole screen. That makes the manifest the
-security boundary, and a manifest is exactly the kind of file a later edit changes without anyone
-noticing: dropping the foreground-service type means Android throws at the moment the owner taps the
-handle, and re-adding an Accessibility service would silently widen what the app was allowed to read.
-The repo has been promise-verified at this level before (see test_backup_policy.py), so the same
-approach applies here.
+Two things are pinned here, chosen because a later edit can undo either of them without anybody
+noticing.
 
-Source-level gate, no build required.
+The first is the app's boundary. Live Guard reads the sensors and the notification records it owns,
+fetches weather and news over HTTPS, and draws overlays; it cannot see what is on the rest of the
+screen. The floating magnifier lens was the one v3.23 feature that could have, and it was removed
+before release: Android 16 hands a MediaProjection client a per-session "share one app" chooser, so a
+reading aid that has to follow a finger across another app's text would mean answering a system dialog
+every single time the owner wanted it. That makes the manifest the security boundary rather than the
+settings screen, and a manifest is exactly the kind of file that gets edited back. A screen-capture
+permission, a `mediaProjection` foreground-service type, or any of the lens's classes reappearing is a
+regression, and it fails here. (The repo has been promise-verified at this level before — see
+test_backup_policy.py.)
+
+The second is copy: the morning briefing does not read the battery out loud, the switch that once
+offered it is gone rather than dead, and the bulletin says nothing between two stories.
+
+Source-level gate. No build, no device, no network.
 """
 
 import pathlib
@@ -15,137 +25,128 @@ import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "cleaner" / "src" / "main" / "AndroidManifest.xml"
-NOTIFY = ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" / "cleansweep" / "notify"
-UI = ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" / "cleansweep" / "ui"
-DATA = ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" / "cleansweep" / "data"
+CLEANER = ROOT / "cleaner" / "src"
+MAIN = CLEANER / "main"
+MANIFEST = MAIN / "AndroidManifest.xml"
+DATA = MAIN / "java" / "com" / "universalrp" / "cleansweep" / "data"
+UI = MAIN / "java" / "com" / "universalrp" / "cleansweep" / "ui"
+NOTIFY = MAIN / "java" / "com" / "universalrp" / "cleansweep" / "notify"
+VOICE = MAIN / "java" / "com" / "universalrp" / "cleansweep" / "voice"
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 
+# Every name the feature used, so a resurrected half of it cannot hide behind a rename of the other.
+LENS_IDENTIFIERS = (
+    "FloatingLensControl",
+    "LensProjectionService",
+    "LensPermissionActivity",
+    "LensGeometry",
+    "floating_lens",
+    "setFloatingLens",
+    "floatingLens",
+    "createScreenCaptureIntent",
+    "getMediaProjection",
+)
 
-class LensManifestContract(unittest.TestCase):
+
+class ScreenCanNotBeSeenContract(unittest.TestCase):
+    """Live Guard cannot see the screen. Nothing in this build may give it a way to."""
+
     @classmethod
     def setUpClass(cls):
-        cls.tree = ET.parse(MANIFEST)
-        cls.root = cls.tree.getroot()
         cls.xml = MANIFEST.read_text(encoding="utf-8")
-        cls.service = (NOTIFY / "LensProjectionService.kt").read_text(encoding="utf-8")
-        cls.control = (NOTIFY / "FloatingLensControl.kt").read_text(encoding="utf-8")
-        cls.geometry = (NOTIFY / "LensGeometry.kt").read_text(encoding="utf-8")
-        cls.activity = (UI / "LensPermissionActivity.kt").read_text(encoding="utf-8")
-        cls.repo = (DATA / "SettingsRepo.kt").read_text(encoding="utf-8")
-        cls.boot = (NOTIFY / "BootReceiver.kt").read_text(encoding="utf-8")
+        cls.root = ET.fromstring(cls.xml)
+        cls.main_sources = "\n".join(
+            path.read_text(encoding="utf-8") for path in sorted(MAIN.rglob("*.kt"))
+        )
 
     def permissions(self):
-        return {
-            node.get(ANDROID_NS + "name")
-            for node in self.root.findall("uses-permission")
-        }
+        return {node.get(ANDROID_NS + "name") for node in self.root.findall("uses-permission")}
 
     def components(self, tag):
         return {node.get(ANDROID_NS + "name"): node for node in self.root.findall("application/" + tag)}
 
-    def test_screen_capture_foreground_permission_is_declared(self):
-        # Android 14+ refuses a mediaProjection foreground service without this exact permission.
-        self.assertIn("android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION", self.permissions())
+    def test_no_screen_capture_permission_is_declared(self):
+        # FOREGROUND_SERVICE_MEDIA_PROJECTION is only ever needed by a mediaProjection service. Both
+        # belong to the lens; neither may come back with a future "while we are in there" edit.
+        self.assertNotIn("android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION", self.permissions())
+        self.assertNotIn("android.permission.MEDIA_PROJECTION", self.permissions())
 
-    def test_lens_service_declares_the_media_projection_type(self):
-        node = self.components("service").get(".notify.LensProjectionService")
-        self.assertIsNotNone(node, "LensProjectionService is not declared in the manifest")
-        self.assertEqual("mediaProjection", node.get(ANDROID_NS + "foregroundServiceType"))
-        # Exported would let another app start the capture with a stolen consent token.
-        self.assertEqual("false", node.get(ANDROID_NS + "exported"))
+    def test_no_foreground_service_declares_a_capture_type(self):
+        for tag in ("service", "activity"):
+            for name, node in self.components(tag).items():
+                declared = node.get(ANDROID_NS + "foregroundServiceType") or ""
+                self.assertNotIn("mediaProjection", declared, f"{name} declares a screen-capture service type")
+        self.assertNotIn("mediaProjection", self.xml)
 
-    def test_consent_activity_is_not_exported(self):
-        node = self.components("activity").get(".ui.LensPermissionActivity")
-        self.assertIsNotNone(node, "LensPermissionActivity is not declared in the manifest")
-        self.assertEqual("false", node.get(ANDROID_NS + "exported"))
-        self.assertEqual("true", node.get(ANDROID_NS + "excludeFromRecents"))
+    def test_the_lens_components_are_not_declared(self):
+        declared = set(self.components("service")) | set(self.components("activity"))
+        for name in (".notify.LensProjectionService", ".ui.LensPermissionActivity"):
+            self.assertNotIn(name, declared, f"{name} is still in the manifest")
+
+    def test_the_lens_sources_are_gone(self):
+        for path in (
+            NOTIFY / "FloatingLensControl.kt",
+            NOTIFY / "LensGeometry.kt",
+            NOTIFY / "LensProjectionService.kt",
+            UI / "LensPermissionActivity.kt",
+            MAIN / "res" / "drawable" / "ic_stat_lens.xml",
+            CLEANER / "test" / "java" / "com" / "universalrp" / "cleansweep" / "notify" / "LensGeometryTest.kt",
+        ):
+            self.assertFalse(path.exists(), f"the removed feature left a file behind: {path.name}")
+
+    def test_no_code_in_the_app_can_capture_the_screen(self):
+        # Stronger than deleting the files: no surviving source mentions the API or the pref key, so
+        # there is no call path that could be re-enabled by flipping a constant.
+        for needle in LENS_IDENTIFIERS:
+            self.assertNotIn(needle, self.main_sources, f"{needle} is still referenced in cleaner/src/main")
+
+    def test_the_settings_switch_for_it_is_really_gone(self):
+        # A row that renders a state nobody sets is the classic leftover of a feature removal.
+        settings = (UI / "SettingsScreen.kt").read_text(encoding="utf-8")
+        model = (MAIN / "java" / "com" / "universalrp" / "cleansweep" / "MainViewModel.kt").read_text(encoding="utf-8")
+        repo = (DATA / "SettingsRepo.kt").read_text(encoding="utf-8")
+        boot = (NOTIFY / "BootReceiver.kt").read_text(encoding="utf-8")
+        for text, where in ((settings, "SettingsScreen.kt"), (model, "MainViewModel.kt"),
+                            (repo, "SettingsRepo.kt"), (boot, "BootReceiver.kt")):
+            for needle in LENS_IDENTIFIERS:
+                self.assertNotIn(needle, text, f"{needle} still appears in {where}")
+        # The overlay that did survive, and its switch, are untouched by the removal.
+        self.assertIn("FloatingVolumeControl", boot)
+        self.assertIn("floating_volume_button", repo)
 
     def test_still_no_accessibility_service_anywhere(self):
-        # The lens must not become the reason an Accessibility service comes back. It magnifies pixels
-        # off the display; it never reads other apps' windows or automates their taps.
-        combined = self.xml + self.service + self.control
+        combined = self.xml + self.main_sources
         self.assertNotIn("accessibilityservice", combined.lower())
-        self.assertNotIn("AccessibilityService", combined)
-        self.assertNotIn("android.intent.action.BIND_ACCESSIBILITY_SERVICE", combined)
-        for receiver in self.root.findall("application/service"):
-            for filter_node in receiver.findall("intent-filter"):
+        self.assertNotIn("BIND_ACCESSIBILITY_SERVICE", combined)
+        for service in self.root.findall("application/service"):
+            for filter_node in service.findall("intent-filter"):
                 for action in filter_node.findall("action"):
                     self.assertNotEqual(
                         "android.accessibilityservice.AccessibilityService",
                         action.get(ANDROID_NS + "name"),
                     )
 
-    def test_lens_is_off_until_the_owner_turns_it_on(self):
-        # A feature that can see the screen cannot default on, whatever the other defaults became.
-        self.assertIn('getBoolean(KEY_ENABLED, false)', self.control)
-        self.assertRegex(self.repo, r"FLOATING_LENS_BUTTON\] \?: false")
-
-    def test_boot_reattaches_the_handle_but_never_the_capture(self):
-        # Boot may add the handle. Starting MediaProjection without a fresh consent is both impossible
-        # on Android 14+ and exactly what the owner is not agreeing to by rebooting.
-        self.assertIn("FloatingLensControl.sync(", self.boot)
-        self.assertNotIn("LensProjectionService", self.boot)
-
-    def test_the_lens_writes_nothing_to_disk(self):
-        # No file, no cache, no upload: the crop lives in a Bitmap in this process and dies with it.
-        for needle in ("openFileOutput", "File(", "getExternalFilesDir", "HttpURLConnection", "OkHttp",
-                       "putString(", "Bitmap.createBitmap(", "MediaStore"):
-            found = needle in self.service
-            if needle == "Bitmap.createBitmap(":
-                self.assertTrue(found, "the lens must allocate its own in-memory bitmap")
-                continue
-            self.assertFalse(found, f"LensProjectionService touches {needle!r}")
-        self.assertNotIn("getExternalCacheDir", self.control)
-
-    def test_foreground_service_type_is_passed_to_startforeground(self):
-        # Android 14+ checks the runtime type against the manifest, not just the declaration.
-        self.assertIn("ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION", self.service)
-        self.assertIn("ServiceCompat.startForeground(", self.service)
-
-    def test_consent_is_requested_per_session(self):
-        # The consent intent comes from the activity, and the service is started from that result only.
-        self.assertIn("createScreenCaptureIntent()", self.activity)
-        self.assertIn("LensProjectionService.open(", self.activity)
-        self.assertNotIn("getMediaProjection", self.control)
-        self.assertIn("startForegroundService", self.service)
-
-    def test_lens_touches_are_not_swallowed(self):
-        # The lens window must be FLAG_NOT_TOUCHABLE, or the owner cannot scroll the text they are
-        # trying to magnify. The handle window keeps its own touches so it can still be dragged.
-        self.assertIn("FLAG_NOT_TOUCHABLE", self.service)
-        self.assertNotIn("FLAG_NOT_TOUCHABLE", self.control)
-
-    def test_documented_sizes(self):
-        # The review asked for these numbers specifically; a silent change to them is a change to the
-        # promise made in the release notes.
-        self.assertIn("LENS_WIDTH_DP = 220", self.geometry)
-        self.assertIn("LENS_HEIGHT_DP = 140", self.geometry)
-        self.assertIn("DEFAULT_ZOOM = 2.5f", self.geometry)
-        self.assertIn("ZOOM_LEVELS = listOf(2.0f, 3.0f, 4.0f)", self.geometry)
-        self.assertIn("HANDLE_DP = 42", self.geometry)
-
-    def test_privacy_policy_tells_the_truth_about_it(self):
+    def test_privacy_policy_makes_no_claim_about_a_lens(self):
         privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
         section = privacy.split("### Ramesh Radio")[0]
-        self.assertIn("magnifier", section.lower(), "the lens is not explained in the Live Guard privacy section")
-        self.assertIn("screen capture", section.lower(), "the privacy copy must say the lens captures the screen")
-        self.assertIn("not saved", section.lower(), "the privacy copy must say the captured pixels are not saved")
-        # The sentence that made this app trustworthy is the one about not being an Accessibility
-        # service. The lens must not be the reason it disappears.
+        lowered = section.lower()
+        self.assertNotIn("magnifier", lowered, "the privacy policy still describes a removed feature")
+        self.assertNotIn("screen capture", lowered, "the privacy policy still claims a screen-capture path")
+        self.assertNotIn("mediaprojection", lowered, "the privacy policy still names MediaProjection")
+        # The sentence that made this app trustworthy predates the lens and must outlive it.
         self.assertRegex(section, r"(?i)does not use an accessibility service")
 
-    def test_release_notes_describe_what_ships(self):
+    def test_release_notes_do_not_announce_it(self):
         notes = (ROOT / "releases" / "live-guard-v3.23.md").read_text(encoding="utf-8")
-        self.assertIn("magnifier", notes.lower(), "the lens is not in the release notes")
-        self.assertIn("பூதக்கண்ணாடி", notes, "the lens is not in the Tamil release notes")
-        # v3.23 review took the section cues back out, so the notes may not promise them any more.
+        self.assertNotIn("magnifier", notes.lower(), "the release notes still promise a magnifier lens")
+        self.assertNotIn("பூதக்கண்ணாடி", notes, "the Tamil release notes still promise a magnifier lens")
+        # v3.23 took the spoken section cues back out, so the notes may not promise those either.
         self.assertNotIn("அடுத்து", notes, "the release notes still promise spoken section cues")
         self.assertNotIn("announces itself", notes, "the release notes still promise spoken section cues")
-
-
-if __name__ == "__main__":
-    unittest.main()
+        # And what does ship is still in there, in both languages.
+        self.assertIn("price-change alerts", notes)
+        self.assertIn("தினசரி விலை", notes)
+        self.assertIn("Home Place", notes)
 
 
 class BriefingCopyContract(unittest.TestCase):
@@ -153,12 +154,9 @@ class BriefingCopyContract(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.briefings = (ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" /
-                         "cleansweep" / "voice" / "Briefings.kt").read_text(encoding="utf-8")
-        cls.window = (ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" /
-                      "cleansweep" / "ui" / "BriefingWindow.kt").read_text(encoding="utf-8")
-        cls.plan = (ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" /
-                    "cleansweep" / "voice" / "NewsPlaybackPlan.kt").read_text(encoding="utf-8")
+        cls.briefings = (VOICE / "Briefings.kt").read_text(encoding="utf-8")
+        cls.window = (UI / "BriefingWindow.kt").read_text(encoding="utf-8")
+        cls.plan = (VOICE / "NewsPlaybackPlan.kt").read_text(encoding="utf-8")
 
     def test_morning_has_no_battery_line_but_evening_keeps_it(self):
         morning = self.briefings.split("fun morning(")[1].split("fun morningNow")[0]
@@ -189,3 +187,7 @@ class BriefingCopyContract(unittest.TestCase):
         self.assertNotIn("category", code.replace("BalancedNewsPolicy.category", ""))
         # The humour warning is not a section label and stays.
         self.assertIn("உண்மைச் செய்தியல்ல", code)
+
+
+if __name__ == "__main__":
+    unittest.main()

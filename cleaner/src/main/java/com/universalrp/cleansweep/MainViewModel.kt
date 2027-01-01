@@ -207,9 +207,6 @@ data class UiState(
     val statusPillAllowed: Boolean = false,
     /** Independent, optional button that opens Android's native media-volume panel. */
     val floatingVolumeButton: Boolean = false,
-    // v3.23: the floating magnifier lens. A separate switch because the two overlays are separate
-    // features; sharing one would mean the owner cannot have either one alone.
-    val floatingLens: Boolean = false,
     // True while the user is placing the status-bar reading with their finger
     val pillDragging: Boolean = false,
     // Wi-Fi permission (Nearby-devices on Android 13+, Location below)
@@ -506,11 +503,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            settingsRepo.floatingLensButton.collect { on ->
-                // The overlay follows the switch, and switching off stops the capture service with it.
-                com.universalrp.cleansweep.notify.FloatingLensControl.sync(ctx, on)
-                mutate { it.copy(floatingLens = on) }
-            }
             settingsRepo.floatingVolumeButton.collect { on ->
                 prefs.edit().putBoolean(FloatingVolumeControl.KEY_ENABLED, on).apply()
                 mutate { it.copy(floatingVolumeButton = on, statusPillAllowed = FloatingVolumeControl.canDraw(ctx)) }
@@ -1964,31 +1956,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openOverlaySettings()
         } else if (enabled) {
             mutate { it.copy(message = "Status pill on — watts only while connected; normal data/meter view with background monitoring.") }
-        }
-    }
-
-    /**
-     * Turns the floating magnifier lens on or off.
-     *
-     * Two stores, on purpose: the DataStore is what Settings renders, and "cleansweep_state" is what
-     * [com.universalrp.cleansweep.notify.FloatingLensControl] and [com.universalrp.cleansweep.notify.BootReceiver]
-     * read without suspending. The same pairing the floating volume button already uses.
-     *
-     * The switch does not grant anything. Drawing waits for "Display over other apps", and the first
-     * tap on the handle asks Android for screen-capture consent — which the owner can refuse, and the
-     * lens simply does not open.
-     */
-    fun setFloatingLens(enabled: Boolean) {
-        viewModelScope.launch { settingsRepo.setFloatingLensButton(enabled) }
-        prefs.edit().putBoolean(com.universalrp.cleansweep.notify.FloatingLensControl.KEY_ENABLED, enabled).apply()
-        val allowed = com.universalrp.cleansweep.notify.FloatingLensControl.canDraw(ctx)
-        mutate { it.copy(floatingLens = enabled, statusPillAllowed = allowed) }
-        com.universalrp.cleansweep.notify.FloatingLensControl.sync(ctx, enabled)
-        if (enabled && !allowed) {
-            mutate { it.copy(message = "Allow “Display over other apps” to show the magnifier lens handle.") }
-            openOverlaySettings()
-        } else if (enabled) {
-            mutate { it.copy(message = "Magnifier lens on. Tap the round handle to open it; the first tap asks for screen-capture permission.") }
         }
     }
 

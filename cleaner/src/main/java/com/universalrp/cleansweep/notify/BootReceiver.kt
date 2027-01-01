@@ -28,15 +28,6 @@ class BootReceiver : BroadcastReceiver() {
             app.getSharedPreferences(FloatingVolumeControl.PREFS, Context.MODE_PRIVATE)
                 .getBoolean(FloatingVolumeControl.KEY_ENABLED, false),
         )
-        // v3.23: the floating magnifier lens, on its own key under its own switch. Boot may re-attach
-        // the handle, and nothing more: the screen capture itself never restarts here, because Android
-        // hands out that consent one session at a time and a reboot is not the owner's agreement to
-        // watch the screen again. The lens opens only when the handle is tapped.
-        FloatingLensControl.sync(
-            app,
-            app.getSharedPreferences(FloatingLensControl.PREFS, Context.MODE_PRIVATE)
-                .getBoolean(FloatingLensControl.KEY_ENABLED, false),
-        )
 
         // 1. Refresh widget immediately on startup
         try {

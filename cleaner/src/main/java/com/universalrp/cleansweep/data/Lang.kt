@@ -530,25 +530,6 @@ object Lang {
         "Charging watts beside the clock" to "கடிகாரம் அருகே சார்ஜ் வாட்",
         "Allow overlay" to "ஓவர்லே யை அனுமதி",
         "Floating volume button" to "மிதக்கும் ஒலி கட்டுப்பாட்டு பொத்தான்",
-        // v3.23 — the floating magnifier lens. The switch, the two hints under it, and every line the
-        // overlay itself can show: an accessibility aid whose own labels are only in English would be
-        // the worst possible place to leave Tamil speakers out.
-        "Floating magnifier lens" to "மிதக்கும் பூதக்கண்ணாடி லென்ஸ்",
-        "A draggable round handle that magnifies the screen just above it. The first tap asks Android for permission to capture the screen. Nothing is saved or sent." to "இழுத்து நகர்த்தக்கூடிய வட்டப் பிடி; அதற்கு மேலே உள்ள திரையைப் பெரிதாக்கிக் காட்டும். முதல் முறை தட்டும்போது திரையைப் பதிவு செய்ய அனுமதி கேட்கப்படும். எதுவும் சேமிக்கப்படாது; எதுவும் அனுப்பப்படாது.",
-        "The lens handle needs the same overlay permission as the volume button. Screen capture is asked for separately, when you tap the handle." to "லென்ஸ் பிடிக்கு, ஒலிப் பொத்தனுக்குத் தேவையான அதே ஓவர்லே அனுமதி தேவை. திரைப் பதிவு எனும் அனுமதி, நீங்கள் பிடியைத் தட்டும்போது தனியாகக் கேட்கப்படும்.",
-        "Tap the handle to open the lens and drag it to move. The 2x, 3x and 4x buttons sit beside it, and Close stops the capture completely." to "லென்ஸைத் திறக்க பிடியைத் தட்டுங்கள்; நகர்த்த அதை இழுத்துச் செல்லுங்கள். 2x, 3x, 4x பொத்தானங்கள் அதன் அருகே உள்ளன; \u201cமூடு\u201d பதிவை முழுமையாக நிறுத்தும்.",
-        "Tap to open the magnifier lens; drag to move it" to "பூதக்கண்ணாடி லென்ஸைத் திறக்க தட்டுங்கள்; நகர்த்த இழுங்கள்",
-        "Close the magnifier lens" to "பூதக்கண்ணாடி லென்ஸை மூடு",
-        "Magnified part of the screen" to "பெரிதாக்கிக் காட்டப்படும் திரைப் பகுதி",
-        // The zoom buttons announce themselves as "Magnify 2×" and so on: the handle builds that
-        // string from the level, so each spelling is a key of its own rather than a template.
-        "Magnify 2×" to "2× பெரிதாக்கு",
-        "Magnify 3×" to "3× பெரிதாக்கு",
-        "Magnify 4×" to "4× பெரிதாக்கு",
-        "Magnifier lens" to "பூதக்கண்ணாடி லென்ஸ்",
-        "Shown while the floating magnifier lens is open" to "மிதக்கும் பூதக்கண்ணாடி லென்ஸ் திறந்திருக்கும்போது காட்டப்படும்",
-        "Magnifier lens is on" to "பூதக்கண்ணாடி லென்ஸ் இயக்கத்தில் உள்ளது",
-        "Live Guard can see the screen while this is running. Close the lens to stop." to "இது இயங்கும்போது Live Guard திரையைப் பார்க்கும். நிறுத்த லென்ஸை மூடுங்கள்.",
         "Optional separate overlay button. Tap it to open Android's native media-volume panel; it does not change volume by itself." to
             "விருப்பமான தனி மேலடுக்கு பொத்தான். Android மீடியா ஒலி கட்டுப்பாட்டைத் திறக்க தட்டவும்; இது தானாக ஒலியளவை மாற்றாது.",
         "This button is separate from the charging/data pill but uses the same Android overlay permission." to
