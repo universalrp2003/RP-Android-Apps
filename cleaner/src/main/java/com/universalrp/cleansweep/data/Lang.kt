@@ -540,6 +540,11 @@ object Lang {
         "Tap to open the magnifier lens; drag to move it" to "பூதக்கண்ணாடி லென்ஸைத் திறக்க தட்டுங்கள்; நகர்த்த இழுங்கள்",
         "Close the magnifier lens" to "பூதக்கண்ணாடி லென்ஸை மூடு",
         "Magnified part of the screen" to "பெரிதாக்கிக் காட்டப்படும் திரைப் பகுதி",
+        // The zoom buttons announce themselves as "Magnify 2×" and so on: the handle builds that
+        // string from the level, so each spelling is a key of its own rather than a template.
+        "Magnify 2×" to "2× பெரிதாக்கு",
+        "Magnify 3×" to "3× பெரிதாக்கு",
+        "Magnify 4×" to "4× பெரிதாக்கு",
         "Magnifier lens" to "பூதக்கண்ணாடி லென்ஸ்",
         "Shown while the floating magnifier lens is open" to "மிதக்கும் பூதக்கண்ணாடி லென்ஸ் திறந்திருக்கும்போது காட்டப்படும்",
         "Magnifier lens is on" to "பூதக்கண்ணாடி லென்ஸ் இயக்கத்தில் உள்ளது",

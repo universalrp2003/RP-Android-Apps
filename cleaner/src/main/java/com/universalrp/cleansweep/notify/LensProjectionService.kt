@@ -103,10 +103,11 @@ class LensProjectionService : Service() {
         // Android 14+: the notification must be up before the capture starts, and a mediaProjection
         // service may only be started from a visible context — which is the consent activity.
         startForegroundCompat(buildNotification())
-        val code = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
-        val data = readResultData(intent)
-        if (intent?.getBooleanExtra(EXTRA_SET_ZOOM, false) == true) {
-            zoom = LensGeometry.sanitizeZoom(intent.getFloatExtra(EXTRA_ZOOM, zoom))
+        val extras = intent
+        val code = extras?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
+        val data = readResultData(extras)
+        if (extras != null && extras.getBooleanExtra(EXTRA_SET_ZOOM, false)) {
+            zoom = LensGeometry.sanitizeZoom(extras.getFloatExtra(EXTRA_ZOOM, zoom))
         }
         if (data == null || code != Activity.RESULT_OK) {
             stopEverything()
@@ -144,7 +145,9 @@ class LensProjectionService : Service() {
         val view = ImageView(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12 * resources.displayMetrics.density
+                // Named receiver, not the implicit one: this line sits inside two nested apply blocks
+                // (the ImageView's and this GradientDrawable's), and the density wanted is the device's.
+                cornerRadius = 12 * this@LensProjectionService.resources.displayMetrics.density
                 setColor(0xF00F172A.toInt())
                 setStroke(1, 0x66FFFFFF)
             }
@@ -358,7 +361,10 @@ class LensProjectionService : Service() {
                         Lang.forContext(this, "Magnifier lens"),
                         NotificationManager.IMPORTANCE_LOW,
                     ).apply {
-                        description = Lang.forContext(this, "Shown while the floating magnifier lens is open")
+                        description = Lang.forContext(
+                            this@LensProjectionService,
+                            "Shown while the floating magnifier lens is open",
+                        )
                     },
                 )
             }
