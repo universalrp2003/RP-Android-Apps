@@ -67,7 +67,10 @@ internal object Briefings {
             else (if (ta) "கிடைத்த நேரக் கணிப்பில் மழை இல்லை." else "no rain in the available forecast hours.")
         val temp = temperatureC?.takeIf { !tomorrow && it.isFinite() }
             ?.let { if (ta) "வெப்பநிலை ${it.toInt()} டிகிரி. " else "Temperature ${it.toInt()} degrees Celsius. " }.orEmpty()
-        return "$temp$prefix, $rain"
+        // Day first, then the rain outlook, then the temperature: "இன்று, மழை வாய்ப்பு உள்ளது.
+        // வெப்பநிலை 31 டிகிரி." A bulletin that opened with a bare number sounded like a read-out
+        // of a sensor rather than a sentence about the day ahead.
+        return ("$prefix, $rain $temp").trimEnd()
     }
 
     fun forecast(c:Context,ta:Boolean,tomorrow:Boolean,prefixAsToday:Boolean=false):String {

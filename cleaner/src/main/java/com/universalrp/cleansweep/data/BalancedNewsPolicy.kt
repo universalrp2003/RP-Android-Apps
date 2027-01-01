@@ -209,7 +209,11 @@ object BalancedNewsPolicy {
 
     /** Words of a saved place that can identify a local headline. */
     private val placeNoise = setOf("taluk", "taluka", "tehsil", "district", "dist", "dt", "city", "town",
-        "village", "pin", "code", "india", "தமிழ்நாடு", "தமிழக", "மாவட்டம்", "வட்டம்", "நகரம்", "கிராமம்")
+        "village", "pin", "code", "india", "தமிழ்நாடு", "தமிழக", "மாவட்டம்", "வட்டம்", "நகரம்", "கிராமம்",
+        // "Tamil Nadu" arrives as two words once the place string is split, and a saved place of
+        // `"Madurai, Tamil Nadu 625001"` must boost Madurai — not every story in the state, which is
+        // what a `tamil` / `nadu` term would have matched.
+        "tamil", "nadu", "tamilnadu", "bharat")
 
     /**
      * Locality words from the user's saved Home Place, e.g. `"Madurai, Tamil Nadu 625001"` →

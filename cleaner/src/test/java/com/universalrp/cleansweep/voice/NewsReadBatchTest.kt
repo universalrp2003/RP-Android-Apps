@@ -1,6 +1,9 @@
 package com.universalrp.cleansweep.voice
 
 import android.content.Context
+import androidx.work.Configuration
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.universalrp.cleansweep.data.NewsHeadline
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +32,9 @@ class NewsReadBatchTest {
     @Before fun clean() {
         c.getSharedPreferences("cleansweep_news_voice", Context.MODE_PRIVATE).edit().clear().commit()
         NewsHeadlinesVoiceWatcher.clockMs = { morning }
+        // Saving the earphones-only switch reschedules the due-check worker, so the test runtime has
+        // to provide one (the app disables the default WorkManager initializer in its manifest).
+        WorkManagerTestInitHelper.initializeTestWorkManager(c, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
     }
 
     @Test fun nothingIsOfferedBeforeTheFirstRead() {
