@@ -71,9 +71,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
 
     def test_replacement_releases_have_unique_version_codes_and_migration_notes(self):
         modules = {
-            # 3.14 is published; 3.15 is the owner-authorized next candidate (Tamil date line,
-            # rain graph scaling, storm rows only when the saved place is threatened).
-            'cleaner': ('3.22', '127', 'live-guard-v3.22'),
+            # 3.22 is published; 3.23 is the next candidate (feed repair with per-feed backoff,
+            # bulletin skip/replay controls, daily price-change alerts, 38-district state coverage
+            # and home-place ordering). Not yet built, installed on a phone, or published.
+            'cleaner': ('3.23', '128', 'live-guard-v3.23'),
             'radio': ('1.35', '35', 'ramesh-radio-v1.35'),
             # 1.15 is the owner-authorized candidate (audio focus and headphone-unplug
             # handling, player-listener and device-effect race fixes, foreground-service

@@ -73,7 +73,8 @@ object NewsAutoSchedule {
         val place = TamilDayPreamble.placeFor(c)
         val date = place.localDateOf(requested)
         val morning = if (requested >= place.dayStartUtcMillis(date) + 22 * 3600000L) date.plusDays(1) else date
-        val at = maxOf(requested, TamilDayPreamble.firstNewsAt(place, morning))
+        // v3.23 — the chosen earliest morning hour (0 = after sunrise) is honoured, never undershot.
+        val at = maxOf(requested, TamilDayPreamble.firstNewsAt(place, morning, Briefings.morningEarliestHour(c)))
         prefs(c).edit().putLong(NEXT, at).apply()
         val alarms = c.getSystemService(AlarmManager::class.java)
         try {

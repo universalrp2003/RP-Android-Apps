@@ -213,8 +213,11 @@ USER_CONTENT = {
 CLIENT_IP_VISIBLE = {
     "huggingface.co": "SMS Guard revision-pinned Tamil voice downloads with size and SHA-256 checks: IP, model path and request metadata, not speech text.",
     "api.ipify.org": "Public-IP display / network tools: the requester's IP address is the answer.",
-    "ipapi.co": "Public-IP plus approximate locality lookup.",
     "ipinfo.io": "Public-IP plus approximate locality lookup.",
+    "ipwho.is": "Public-IP plus approximate locality lookup; Live Guard's middle IP-echo fallback "
+        "after ipinfo.io and before api.ipify.org. Added in v3.23 when ipapi.co and "
+        "speed.cloudflare.com/meta were dropped: both answer HTTP 403 to a plain app request, so the "
+        "chain never reached a usable answer.",
     "stun.cloudflare.com": "Phone-to-Phone Wi-Fi test STUN server "
         "(ConnectionDiagram.STUN_SERVERS). A STUN binding response tells the server the device's public "
         "IP and port mapping. No call content and no credentials, but the address is the disclosure.",
@@ -304,27 +307,38 @@ NOT_A_REQUEST = {
         "(FamilyRepository.kt and oorarivippu/build.gradle.kts). The deployed host itself is "
         "tiered as a build-time configured endpoint — see BUILD_TIME_HOSTS.",
     "rsmcnewdelhi": "Short form of the IMD RSMC host inside a constructed URL string.",
+    # v3.23 feed repair: Live Guard keeps the dead feed URLs in one named list
+    # (TamilInfoStripRepo.RETIRED_FEED_URLS) so a reader can see what was removed and why instead of
+    # the list silently shrinking. Naming a dead feed in a comment-grade constant is not fetching it.
+    "www.dailythanthi.com": "Retired Thanthi Tamil Nadu feed URL, kept only as text in the retirement "
+        "list; the feed returned 404.",
+    "www.dinamani.com": "Retired Dinamani Tamil Nadu and India feed URLs, kept only as text in the "
+        "retirement list; both returned 404.",
+    "www.puthiyathalaimurai.com": "Retired Puthiya Thalaimurai feed URL, kept only as text in the "
+        "retirement list; it returned 404.",
+    "tamil.gizbot.com": "Retired Gizbot Tamil science/technology feed URL, kept only as text in the "
+        "retirement list; it no longer answers.",
+    "www.newindianexpress.com": "Retired New Indian Express Tamil Nadu collection URL, kept only as "
+        "text in the retirement list; the .rss collection returned 404.",
+    "www.cisa.gov": "Retired CISA alerts feed URL, kept only as text in the retirement list; the app "
+        "request was refused with 403, and the same advisories are reachable through the security "
+        "feeds that were kept.",
 }
 
 # Public-data lookups: feeds, station directories, station streams, alert bulletins.
 PUBLIC_DATA = {
     "feeds.bbci.co.uk": "BBC Tamil / science RSS.",
-    "tamil.news18.com": "News18 Tamil RSS.",
+    "tamil.news18.com": "News18 Tamil RSS, requested by Ramesh Radio's station screen. Live Guard "
+        "retired its two News18 feeds in v3.23 because both stopped answering.",
     "tamil.oneindia.com": "Oneindia Tamil RSS.",
-    "tamil.gizbot.com": "Tamil science/technology feed.",
     "www.thehindu.com": "The Hindu science RSS.",
     "news.google.com": "Google News RSS.",
     "feeds.feedburner.com": "Feedburner-hosted publisher feeds (NDTV and others).",
-    "www.dinamani.com": "Tamil Nadu news feed.",
-    "www.dailythanthi.com": "Tamil Nadu news feed.",
-    "www.puthiyathalaimurai.com": "Tamil news feed.",
-    "www.newindianexpress.com": "Tamil Nadu news feed.",
     "indianexpress.com": "Referenced alongside the New Indian Express feed.",
     "www.gdacs.org": "GDACS disaster alerts.",
     "rsmcnewdelhi.imd.gov.in": "IMD RSMC cyclone advisories.",
     "sachet.ndma.gov.in": "NDMA Sachet alert endpoint.",
     "www.metoc.navy.mil": "Naval METOC tropical cyclone products.",
-    "www.cisa.gov": "CISA advisories feed.",
     "www.bleepingcomputer.com": "Security news feed.",
     "india.mongabay.com": "Environment news feed.",
     "www.nasa.gov": "Science news feed.",
@@ -336,6 +350,15 @@ PUBLIC_DATA = {
         "is shown in the same screen.",
     "sbs-ondemand.streamguys1.com": "SBS Tamil stream URL in the station seed.",
     "stream.rcast.net": "Legacy station stream URL in the station seed.",
+    "www.vikatan.com": "Vikatan Tamil news feed, added in the v3.23 feed repair (live-checked 200 OK).",
+    "pib.gov.in": "Press Information Bureau press-release feed in Tamil and English, used for "
+        "government announcements and fraud advisories.",
+    "raw.githubusercontent.com": "Live Guard's daily essential-price file, published by GitHub Actions "
+        "to this repository's own orphan daily-prices branch. Static public JSON: the request carries "
+        "no account, device identifier or location, and GitHub sees the device IP address and normal "
+        "request metadata. Deliberately NOT in integrity_protected_downloads - the file is parsed "
+        "defensively and every number in it is date-stamped, but it carries no checksum or signature, "
+        "so calling it integrity-protected would be false.",
 }
 
 # The app does not fetch these; it builds a URL containing user-typed text and hands it to the

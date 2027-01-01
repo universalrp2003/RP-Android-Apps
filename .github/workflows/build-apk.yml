@@ -424,9 +424,37 @@ jobs:
             gradle "${tasks[@]}" --no-daemon 2>&1 | tee build.log
           fi
 
+      - name: Report the build errors as annotations
+        if: failure()
+        # Nothing in the environment that pushes to this repo can compile it — an agent sandbox has no
+        # JDK and no Android SDK — so this step's failure is the only compiler anyone here ever sees.
+        # The raw log is served from a host sandboxes cannot reach (and the artifacts come from
+        # another one), so the lines that explain the failure are copied into check-run annotations,
+        # which the checks API can read. Diagnostic only: it never changes the job's exit status.
+        continue-on-error: true
+        run: |
+          if [ ! -f build.log ]; then
+            echo '::error::build.log was never written: Gradle died before it produced any output'
+            exit 0
+          fi
+          {
+            # Kotlin's own errors, then whatever the task/Java/AAPT/R8 layer said, then the failing tests.
+            grep -E '^e: ' build.log
+            grep -E -A 3 'What went wrong|Compilation error|FAILURE: Build|> Task .* FAILED' build.log
+            grep -E '^[A-Za-z0-9_.]+ > .*FAILED|Test.*> .* FAILED' build.log
+          } 2>/dev/null | sed 's/[[:space:]]*$//; s/%/%25/g' | cut -c 1-380 | awk 'NF && $0 != "--" && !seen[$0]++' | head -n 30 | while IFS= read -r line; do
+            printf '::error::%s\n' "$line"
+          done
+
       - name: Verify required CleanSweep regression suites
         if: ${{ steps.scope.outputs.cleaner == 'true' }}
-        run: python3 tools/verify_cleaner_regressions.py
+        # tee'd so the reason survives into this run's annotations: the gate prints one FAIL line per
+        # problem, and without the copy the owner had to open the raw log to read any of them.
+        # `set -o pipefail` because the job has no shell defaults, and a pipeline would otherwise
+        # report tee's exit status and turn a failed gate green.
+        run: |
+          set -o pipefail
+          python3 tools/verify_cleaner_regressions.py 2>&1 | tee regressions.log
 
       - name: Verify Vocal Remover recovery and export regression suites
         if: ${{ steps.scope.outputs.vocalremover == 'true' }}
@@ -1871,6 +1899,13 @@ jobs:
               tail -40 verify.log
               echo '```'
             fi
+            if [ -f regressions.log ]; then
+              echo ""
+              echo "### CleanSweep regression gate"
+              echo '```'
+              tail -30 regressions.log
+              echo '```'
+            fi
             # The store-art step has its own log; without this, an icon or font failure
             # showed only "exit code 1" with no reason anywhere the owner could read.
             if [ -f store-art.log ]; then
@@ -1891,13 +1926,25 @@ jobs:
               echo "::error title=APK verification::$line"
             done
           fi
+          if [ -f regressions.log ]; then
+            grep '^FAIL:' regressions.log | head -12 | while IFS= read -r line; do
+              echo "::error title=CleanSweep regressions::$line"
+            done
+          fi
           if [ -f source-check.log ]; then
             grep -E '^(FAIL(:| CLOSED:)|ERROR:)' source-check.log | head -8 | while IFS= read -r line; do
               echo "::error title=Source validation::$line"
             done
           fi
           if [ -f build.log ]; then
-            grep -E 'Execution failed for task|> Task :[A-Za-z0-9:_-]+ FAILED|there were failing tests|^e: ' build.log | cut -c1-400 | head -12 | while IFS= read -r line; do
+            grep -E 'Execution failed for task|> Task :[A-Za-z0-9:_-]+ FAILED|there were failing tests' build.log | cut -c1-400 | head -6 | while IFS= read -r line; do
+              echo "::error title=Gradle build::$line"
+            done || true
+            # One grep put the task line and the compiler lines under the same 12-line cap, so a
+            # build with two broken files showed the owner a fragment of the first file only.
+            # Kotlin repeats an identical error per compilation (debug + release + unit test),
+            # so deduplicate before listing: every distinct problem is visible in one pass.
+            grep -E '^e: ' build.log | sort -u | cut -c1-300 | head -40 | while IFS= read -r line; do
               echo "::error title=Gradle build::$line"
             done || true
             python3 tools/report_failing_tests.py 2>/dev/null | head -10 | while IFS= read -r line; do
@@ -1918,6 +1965,7 @@ jobs:
             source-check.log
             build.log
             verify.log
+            regressions.log
             store-art.log
           if-no-files-found: warn
 

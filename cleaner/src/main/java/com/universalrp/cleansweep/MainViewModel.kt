@@ -318,6 +318,10 @@ data class UiState(
     val newsVoiceEnabled: Boolean = true,
     val newsVoiceIntervalMin: Int = 180,
     val newsVoiceBusy: Boolean = false,
+    /** v3.23 — "Auto-news only on earphones / Bluetooth", default OFF. */
+    val newsVoiceHeadphonesOnly: Boolean = false,
+    /** v3.23 — true when today's bulletin already read stories that can be replayed. */
+    val newsReplayAvailable: Boolean = false,
     val autoWifiScanOnOpen: Boolean = true,
     val bgWifiScanEnabled: Boolean = false,
     val verifiedWifiMacs: Set<String> = emptySet(),
@@ -418,6 +422,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             voiceOn = Announcer.enabled(ctx),
             newsVoiceEnabled = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.isEnabled(ctx),
             newsVoiceIntervalMin = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.intervalMinutes(ctx),
+            newsVoiceHeadphonesOnly = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.headphonesOnly(ctx),
+            newsReplayAvailable = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.canReplayToday(ctx),
             includeSystemApps = prefs.getBoolean("cache_include_system", MonitorDefaultsPolicy.CACHE_INCLUDE_SYSTEM),
             securityIncludeSystemApps = prefs.getBoolean("security_include_system", MonitorDefaultsPolicy.SECURITY_INCLUDE_SYSTEM)) }
         viewModelScope.launch {
@@ -3355,6 +3361,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mutate { it.copy(newsVoiceIntervalMin = norm) }
     }
 
+    /** v3.23 — the earphones/Bluetooth guard for automatic bulletins only. */
+    fun setNewsVoiceHeadphonesOnly(enabled: Boolean) {
+        com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.setHeadphonesOnly(ctx, enabled)
+        mutate { it.copy(newsVoiceHeadphonesOnly = enabled) }
+    }
+
+    /** v3.23 — replays the stories today's bulletins already read. */
+    fun replayTodaysNewsNow() {
+        if (newsReadingJob?.isActive == true) return
+        newsReadingJob = viewModelScope.launch {
+            mutate { it.copy(newsVoiceBusy = true) }
+            try {
+                val count = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.replayTodayHeadlines(ctx)
+                if (count < 0) mutate {
+                    it.copy(
+                        message = if (Lang.isTamil) {
+                            "HD குரல் சேவை மீட்டமைத்த செய்திகளை முழுமையாகப் படிக்க முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்."
+                        } else {
+                            "The HD voice service could not finish the replayed bulletin. Please try again later."
+                        },
+                    )
+                }
+            } finally {
+                mutate {
+                    it.copy(
+                        newsVoiceBusy = false,
+                        newsReplayAvailable = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.canReplayToday(ctx),
+                    )
+                }
+            }
+        }
+    }
+
     fun readTodaysNewsNow() {
         if (newsReadingJob?.isActive == true) return
         newsReadingJob = viewModelScope.launch {
@@ -3373,16 +3412,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     count == 0 -> mutate {
                         it.copy(
+                            // v3.23 — old stories are still never recycled into a new read, but the
+                            // ones today's own bulletin actually spoke can be replayed on request.
+                            newsReplayAvailable = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.canReplayToday(ctx),
                             message = if (Lang.isTamil) {
-                                "இன்றைய புதிய, தெளிவான செய்திகள் தற்போது இல்லை. ஏற்கனவே படித்த அல்லது பழைய செய்திகள் மீண்டும் படிக்கப்படாது."
+                                "இன்றைய புதிய, தெளிவான செய்திகள் தற்போது இல்லை. பழைய செய்திகள் மீண்டும் படிக்கப்படாது. கீழுள்ள “இன்று படித்த செய்திகளை மீண்டும் கேள்” வழியாக இன்று படித்தவற்றைத் திரும்பக் கேட்கலாம்."
                             } else {
-                                "No new, clean headlines from today are available. Already-read or old stories will not be replayed."
+                                "No new, clean headlines from today are available. Old stories will not be substituted. Use “Replay today's read news” below to hear again what today's bulletin already spoke."
                             },
                         )
                     }
                 }
             } finally {
-                mutate { it.copy(newsVoiceBusy = false) }
+                mutate {
+                    it.copy(
+                        newsVoiceBusy = false,
+                        newsReplayAvailable = com.universalrp.cleansweep.voice.NewsHeadlinesVoiceWatcher.canReplayToday(ctx),
+                    )
+                }
             }
         }
     }

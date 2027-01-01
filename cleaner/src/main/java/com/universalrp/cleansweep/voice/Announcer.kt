@@ -251,6 +251,12 @@ object Announcer {
         // shared engine's per-request text cap cannot silently truncate the eighth headline.
         @Volatile var parts: List<String> = newsParts.toList()
         @Volatile var partIndex = 0
+        /**
+         * v3.23 "Skip next" — the current clip was cut on purpose so the bulletin can resume at a
+         * later clip. An interruption with this flag set is a user action, not a failed read, so the
+         * playback loop must continue instead of finishing the request as CANCELLED.
+         */
+        @Volatile var skipRequested = false
         // 2.77 — news is fully prepared before playback. These are local HD MP3 files, not
         // promises that a later network request will succeed between headlines.
         val prepTimes = mutableListOf<Long>()
@@ -1170,6 +1176,20 @@ object Announcer {
                         }
                         return@submit
                     }
+                    // v3.23 "Skip next": the clip was cut by the listener, not by a fault. Resume the
+                    // same bulletin at the clip the watcher selected, with the same voice, instead of
+                    // finishing the request. The skipped story never reaches onPartCompleted, so it
+                    // stays unread and the bulletin's completion accounting is untouched.
+                    if (request.skipRequested && active?.id == requestId && !newsExpired(request) &&
+                        !com.universalrp.updates.CallGuard.inCall(context)) {
+                        request.skipRequested = false
+                        main.post {
+                            if (active?.id != requestId) return@post
+                            speakingState.value = true
+                            startStudioOnlineUtterance(context, request)
+                        }
+                        return@submit
+                    }
                     if (active?.id != requestId || Thread.currentThread().isInterrupted || newsExpired(request) ||
                                 (request.event == Event.NEWS_HEADLINES && !request.manual &&
                                     NewsHeadlinesVoiceWatcher.automaticBlockReason(context, checkMedia = false) != null) || com.universalrp.updates.CallGuard.inCall(context)) {
@@ -1357,6 +1377,23 @@ object Announcer {
             pending.remove(it); prefsContext?.let { ctx -> record(ctx, it, stage) }; it.done?.complete(false)
         }
     }
+
+    /**
+     * v3.23 — jumps an in-progress news bulletin forward to [clipIndex] without ending the read.
+     *
+     * Only the active NEWS_HEADLINES request can be skipped, only forward, and only to a clip that
+     * exists. Everything already completed stays completed; the skipped story is not marked as read,
+     * because it was not heard. The prepared HD clips are reused, so a skip costs no new synthesis.
+     */
+    fun skipNewsForwardTo(clipIndex: Int) { main.post {
+        val request = active ?: return@post
+        if (request.event != Event.NEWS_HEADLINES) return@post
+        if (request.parts.isEmpty() || clipIndex <= request.partIndex || clipIndex > request.parts.lastIndex) return@post
+        request.skipRequested = true
+        request.partIndex = clipIndex
+        request.text = request.parts[clipIndex]
+        interruptPlayback()
+    } }
 
     fun stop() { main.post {
         queueEpoch++

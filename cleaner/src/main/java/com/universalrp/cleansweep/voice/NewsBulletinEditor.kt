@@ -75,8 +75,13 @@ object NewsBulletinEditor {
                 )
                 if (reply.ok) {
                     val checked = validated(reply.text, items, tamil)
-                    if (checked != null) status.value = "AI-assisted source selection: ${config.provider.label} / ஆதாரத் தேர்வுக்கு AI உதவி"
-                    else status.value = "Local fallback: invalid AI response / உள்ளூர் மாற்று: தவறான AI பதில்"
+                    // One language per line. These two used to print both at once, which reads as a bug.
+                    if (checked != null) status.value = if (tamil)
+                        "ஆதாரத் தேர்வுக்கு AI உதவி: ${config.provider.label}"
+                    else "AI-assisted source selection: ${config.provider.label}"
+                    else status.value = if (tamil)
+                        "உள்ளூர் மாற்று: தவறான AI பதில்"
+                    else "Local fallback: invalid AI response"
                     checked ?: items
                 } else items
             } ?: items

@@ -114,7 +114,9 @@ fun AnnouncementVolumePanel(
                     "இது எச்சரிக்கை ஒலி அளவு",
                     Announcer.Event.TEST,
                 )
-            }) { Text(tr("Test / சோதனை")) }
+                // tr("Test"), not a bilingual label: in an English menu the old key printed
+                // "Test / சோதனை", which is the same leak the review found on the chip rows.
+            }) { Text(tr("Test")) }
             Spacer(Modifier.weight(1f))
             Text(
                 if (volume == 0f) tr("Voice alerts are muted")
