@@ -104,16 +104,18 @@ class SheetContrastTest(unittest.TestCase):
         self.assertIn("ON_DARK_LABEL", body)
         self.assertNotIn("Modifier.fillMaxWidth().clickable { onPick(place) }", body)
 
-    def test_sheet_buttons_do_not_use_the_light_theme_bronze(self):
+    def test_dialog_buttons_do_not_use_the_light_theme_bronze(self):
         # TextButton defaults to colorScheme.primary: #9A6200 in the light
-        # theme, i.e. 2.9:1 on the sheet.
+        # theme, i.e. 2.9:1 on the dialogs.
         sky = code(LIVE_SKY)
-        # 0.8.19 adds "Open Chart for This Time" to the sheet: 4 buttons.
-        self.assertEqual(4, len(re.findall(r"TextButton\(", sky)), "use-coordinates, cancel, apply, open-chart")
+        # Owner 0.8.23 split the sheet into two small dialogs: date/time
+        # (Cancel, OK) + place (custom-coordinates toggle, use-coordinates,
+        # Cancel, OK) = 6 buttons, every one on the sheet colours.
+        self.assertEqual(6, len(re.findall(r"TextButton\(", sky)), "dialog cancel/ok + place custom/use/cancel/ok")
         self.assertEqual(
-            4,
+            6,
             sky.count("colors = skyTextButtonColors()"),
-            "every sheet button must carry the sheet colours",
+            "every dialog button must carry the sheet colours",
         )
         self.assertIn("fun skyTextButtonColors()", code(COLORS))
 

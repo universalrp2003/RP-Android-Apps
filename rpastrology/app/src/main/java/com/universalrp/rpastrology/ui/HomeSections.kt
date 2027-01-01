@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -1073,6 +1076,60 @@ private fun StellarCountRow(
 }
 
 @Composable
+private fun StatusPill(
+    text: String,
+    bg: Color,
+    fontSizeSp: Float = 11f,
+    singleLine: Boolean = false
+) {
+    Text(
+        text,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        color = Color.White,
+        fontSize = fontSizeSp.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        softWrap = !singleLine
+    )
+}
+
+@Composable
+private fun ScoreChip(text: String) {
+    Text(
+        text,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        color = MaterialTheme.colorScheme.onSurface,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        softWrap = false
+    )
+}
+
+@Composable
+private fun ExplainText(text: String, topPadding: Int = 2) {
+    if (text.isBlank()) return
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = topPadding.dp)
+    )
+}
+
+/** Solid verdict/status colours (0.8.23): white text clears contrast on all. */
+private val PILL_GREEN = Color(0xFF1B5E20)
+private val PILL_AMBER = Color(0xFF9A5200)
+private val PILL_RED = Color(0xFF8C1D18)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1183,6 +1240,117 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
         if (mc != null && fc != null && st != null) {
             val maleLagnaSign = Nakshatra.signIndexOf(mc.ascendantSidereal)
             val femaleLagnaSign = Nakshatra.signIndexOf(fc.ascendantSidereal)
+            val overall = tenReport?.let { PoruthamEngine.overallSummary(it, st, kpReport) }
+            val stellarExp = PoruthamEngine.stellarExplanation(st)
+            val relExp = PoruthamEngine.relationshipExplanation(st)
+            if (overall != null) {
+                val verdictBg = when (overall.verdict) {
+                    PoruthamEngine.OverallVerdictKind.STRONG -> PILL_GREEN
+                    PoruthamEngine.OverallVerdictKind.MODERATE -> PILL_AMBER
+                    PoruthamEngine.OverallVerdictKind.CAUTION -> PILL_RED
+                }
+                val verdictTint = when (overall.verdict) {
+                    PoruthamEngine.OverallVerdictKind.STRONG -> Color(0xFF2E7D32)
+                    PoruthamEngine.OverallVerdictKind.MODERATE -> Color(0xFFEF6C00)
+                    PoruthamEngine.OverallVerdictKind.CAUTION -> Color(0xFFC62828)
+                }
+                SectionHeader(
+                    if (tamil) "ஒட்டுமொத்த பொருத்தம்" else "Overall Porutham"
+                )
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = verdictTint.copy(alpha = 0.13f)
+                    )
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StatusPill(overall.verdict(tamil), verdictBg)
+                        // At-a-glance scorecard chips (0.8.23).
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ScoreChip(
+                                (if (tamil) "10-பொருத்தம்" else "10-Porutham") +
+                                    " (" + "%.1f".format(Locale.ENGLISH, overall.score) + " / 10)"
+                            )
+                            ScoreChip(PoruthamEngine.rajjuLabel(overall.rajjuMet, tamil))
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ScoreChip(PoruthamEngine.vedhaLabel(overall.vedhaMet, tamil))
+                            ScoreChip(
+                                if (tamil) {
+                                    "புனர்பூ: " + when {
+                                        overall.punarpuMale && overall.punarpuFemale -> "பரஸ்பரம் உண்டு"
+                                        overall.punarpuMale || overall.punarpuFemale -> "ஒருபக்கம் உண்டு"
+                                        else -> "இல்லை"
+                                    }
+                                } else {
+                                    "Punarpu: " + when {
+                                        overall.punarpuMale && overall.punarpuFemale -> "Mutual"
+                                        overall.punarpuMale || overall.punarpuFemale -> "One-sided"
+                                        else -> "Absent"
+                                    }
+                                }
+                            )
+                        }
+                        Text(
+                            if (tamil) {
+                                "KP லக்னம் & நட்சத்திரம்: ${overall.stellarFavourableCount}/4 சாதகம்"
+                            } else {
+                                "KP Lagna & Star: ${overall.stellarFavourableCount}/4 favourable"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            if (tamil) "சாதகமான அம்சங்கள்" else "Strengths",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = warnGreen()
+                        )
+                        overall.strengths(tamil).forEach { line ->
+                            Text(
+                                "✓ $line",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            if (tamil) "கவனிக்க வேண்டியவை" else "Watch-outs",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = warnAmber()
+                        )
+                        overall.watchouts(tamil).forEach { line ->
+                            Text(
+                                "• $line",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            if (tamil) {
+                                "ஒட்டுமொத்த விளக்கம்"
+                            } else {
+                                "Overall Practical Interpretation"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            overall.interpretation(tamil),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
             SectionHeader(stringResource(R.string.stellar_title))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -1190,6 +1358,15 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                         stringResource(R.string.lagna_matching_title),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                    ExplainText(
+                        if (tamil) {
+                            "1/5/9 திரிகோணம் · 4/10 கேந்திரம் · 3/11 உபசயம் = ஆதரவு; " +
+                                "6/8 ஷடாஷ்டகம் · 2/12 = சரிசெய்தல் தேவை (மனப்பான்மை உராய்வு)."
+                        } else {
+                            "1/5/9 trine · 4/10 kendra · 3/11 upachaya = supportive; " +
+                                "6/8 shadashtaka · 2/12 = adjustment friction (temperament)."
+                        }
                     )
                     PanchLine(
                         "${stringResource(R.string.porutham_male)} ${stringResource(R.string.lagna)}",
@@ -1242,6 +1419,20 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                         } else {
                             MaterialTheme.colorScheme.error
                         }
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகன்→மணமகள் லக்னம்: " else "Groom→Bride Lagna: ") +
+                            if (tamil) stellarExp.lagnaMaleToFemaleTa else stellarExp.lagnaMaleToFemaleEn
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகள்→மணமகன் லக்னம்: " else "Bride→Groom Lagna: ") +
+                            if (tamil) stellarExp.lagnaFemaleToMaleTa else stellarExp.lagnaFemaleToMaleEn
+                    )
+                    ExplainText(
+                        (if (tamil) "லக்ன தத்துவம்: " else "Lagna element: ") +
+                            "${PanchangamEngine.tatwaOfSign(st.maleLagnaSign).name(tamil)} / " +
+                            "${PanchangamEngine.tatwaOfSign(st.femaleLagnaSign).name(tamil)} — " +
+                            if (tamil) stellarExp.lagnaElementTa else stellarExp.lagnaElementEn
                     )
                     Text(
                         stringResource(R.string.star_matching_title),
@@ -1303,6 +1494,27 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                             MaterialTheme.colorScheme.error
                         }
                     )
+                    ExplainText(
+                        (if (tamil) "மணமகன்→மணமகள் நட்சத்திரம்: " else "Groom→Bride Star: ") +
+                            if (tamil) stellarExp.starMaleToFemaleTa else stellarExp.starMaleToFemaleEn
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகள்→மணமகன் நட்சத்திரம்: " else "Bride→Groom Star: ") +
+                            if (tamil) stellarExp.starFemaleToMaleTa else stellarExp.starFemaleToMaleEn
+                    )
+                    ExplainText(
+                        (if (tamil) "சந்திர தத்துவம்: " else "Moon element: ") +
+                            "${PanchangamEngine.tatwaOfSign(st.maleMoonSign).name(tamil)} / " +
+                            "${PanchangamEngine.tatwaOfSign(st.femaleMoonSign).name(tamil)} — " +
+                            if (tamil) stellarExp.moonElementTa else stellarExp.moonElementEn
+                    )
+                    Text(
+                        if (tamil) stellarExp.summaryTa else stellarExp.summaryEn,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
                 }
             }
 
@@ -1333,33 +1545,57 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                         )
                     }
                     st.blessings.forEach { row ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                            Text(
-                                if (tamil) row.nameTa else row.nameEn,
-                                Modifier.weight(0.34f),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                row.maleHouses,
-                                Modifier.weight(0.33f),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                row.femaleHouses,
-                                Modifier.weight(0.33f),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                        Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    if (tamil) row.nameTa else row.nameEn,
+                                    Modifier.weight(0.34f),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    row.maleHouses,
+                                    Modifier.weight(0.33f),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    row.femaleHouses,
+                                    Modifier.weight(0.33f),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (row.meaning(tamil).isNotBlank()) {
+                                Text(
+                                    row.meaning(tamil),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 2.dp, top = 1.dp)
+                                )
+                            }
                         }
                     }
+                    Text(
+                        PoruthamEngine.blessingsTakeaway(st, tamil),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
                 }
             }
 
             SectionHeader(stringResource(R.string.relationships_title))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
+                    Text(
+                        relExp.header(tamil),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
                     PanchLine(
                         "${stringResource(R.string.rel_579_label)} (${stringResource(R.string.porutham_male)})",
                         st.rel579Male.joinToString(", ") { it.name(tamil) }.ifBlank { "–" }
@@ -1375,6 +1611,41 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     PanchLine(
                         "${stringResource(R.string.rel_6812_label)} (${stringResource(R.string.porutham_female)})",
                         st.rel6812Female.joinToString(", ") { it.name(tamil) }.ifBlank { "–" }
+                    )
+                    if (relExp.mixedMale.isNotEmpty() || relExp.mixedFemale.isNotEmpty()) {
+                        val mixedText = buildString {
+                            if (relExp.mixedMale.isNotEmpty()) {
+                                append(
+                                    (if (tamil) "மணமகன்" else "Groom") + ": " +
+                                        relExp.mixedMale.joinToString(", ") { it.name(tamil) }
+                                )
+                            }
+                            if (relExp.mixedMale.isNotEmpty() && relExp.mixedFemale.isNotEmpty()) append(" · ")
+                            if (relExp.mixedFemale.isNotEmpty()) {
+                                append(
+                                    (if (tamil) "மணமகள்" else "Bride") + ": " +
+                                        relExp.mixedFemale.joinToString(", ") { it.name(tamil) }
+                                )
+                            }
+                        }
+                        Text(
+                            "⚠ " + (if (tamil) "கலவை (இரு தொகுதிகளிலும்): " else "Mixed (in both sets): ") + mixedText +
+                                if (tamil) " — பலன் கலவையாக இருக்கும்." else " — results will be mixed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = warnAmber(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Text(
+                        relExp.takeaway(tamil),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -1409,6 +1680,37 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                         "${stringResource(R.string.porutham_female)} ${if (tamil) "11ஆம் பாவ உபநாதன்" else "11th CSL"}",
                         kpr.femaleCsl11.name(tamil)
                     )
+                    // CSL roles + signified-houses assessment (0.8.23).
+                    ExplainText(
+                        (if (tamil) "மணமகன் " else "Groom ") +
+                            "${PoruthamEngine.cslRole(7, tamil)}: ${kpr.maleCsl7.name(tamil)} — " +
+                            PoruthamEngine.cslAssessment(kpr.maleCsl7Houses, tamil)
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகள் " else "Bride ") +
+                            "${PoruthamEngine.cslRole(7, tamil)}: ${kpr.femaleCsl7.name(tamil)} — " +
+                            PoruthamEngine.cslAssessment(kpr.femaleCsl7Houses, tamil)
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகன் " else "Groom ") +
+                            "${PoruthamEngine.cslRole(5, tamil)}: ${kpr.maleCsl5.name(tamil)} — " +
+                            PoruthamEngine.cslAssessment(kpr.maleCsl5Houses, tamil)
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகள் " else "Bride ") +
+                            "${PoruthamEngine.cslRole(5, tamil)}: ${kpr.femaleCsl5.name(tamil)} — " +
+                            PoruthamEngine.cslAssessment(kpr.femaleCsl5Houses, tamil)
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகன் " else "Groom ") +
+                            "${PoruthamEngine.cslRole(11, tamil)}: ${kpr.maleCsl11.name(tamil)} — " +
+                            PoruthamEngine.cslAssessment(kpr.maleCsl11Houses, tamil)
+                    )
+                    ExplainText(
+                        (if (tamil) "மணமகள் " else "Bride ") +
+                            "${PoruthamEngine.cslRole(11, tamil)}: ${kpr.femaleCsl11.name(tamil)} — " +
+                            PoruthamEngine.cslAssessment(kpr.femaleCsl11Houses, tamil)
+                    )
                     PanchLine(
                         if (tamil) "புனர்பூ தோஷம் (ஆண்)" else "Punarpu Dosha (Male)",
                         if (kpr.punarpuMale) (if (tamil) "உள்ளது" else "Present") else (if (tamil) "இல்லை" else "Absent")
@@ -1416,6 +1718,18 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     PanchLine(
                         if (tamil) "புனர்பூ தோஷம் (பெண்)" else "Punarpu Dosha (Female)",
                         if (kpr.punarpuFemale) (if (tamil) "உள்ளது" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                    )
+                    Text(
+                        if (kpr.punarpuNote(tamil).isNotBlank()) {
+                            kpr.punarpuNote(tamil)
+                        } else {
+                            PoruthamEngine.punarpuExplanation(
+                                kpr.punarpuMale, kpr.punarpuFemale, kpr.syncWindowsEn.isNotEmpty()
+                            ).let { if (tamil) it.second else it.first }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                     Text(
                         if (tamil) kpr.verdictTa else kpr.verdictEn,
@@ -1431,24 +1745,84 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
             SectionHeader(stringResource(R.string.tab_porutham))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    PanchLine(
+                    Text(
                         stringResource(
                             R.string.porutham_score,
                             "%.1f".format(Locale.ENGLISH, rep.totalScore)
                         ),
-                        ""
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    PanchLine(
-                        stringResource(
-                            R.string.porutham_gates,
-                            stringResource(if (rep.rajjuMet) R.string.match_yes else R.string.match_no),
-                            stringResource(if (rep.vedhaMet) R.string.match_yes else R.string.match_no)
-                        ),
-                        ""
-                    )
-                    rep.rows.forEach { row ->
-                        PanchLine(row.name(tamil), "${row.status.label(tamil)} · ${row.detail(tamil)}")
+                    // Unambiguous critical-gate labels (0.8.23): never a
+                    // bare yes/no beside "Vedha".
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusPill(
+                            PoruthamEngine.rajjuLabel(rep.rajjuMet, tamil),
+                            if (rep.rajjuMet) PILL_GREEN else PILL_RED,
+                            fontSizeSp = 12f, singleLine = true
+                        )
+                        StatusPill(
+                            PoruthamEngine.vedhaLabel(rep.vedhaMet, tamil),
+                            if (rep.vedhaMet) PILL_GREEN else PILL_RED,
+                            fontSizeSp = 12f, singleLine = true
+                        )
                     }
+                    rep.rows.forEachIndexed { index, row ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                Modifier.padding(vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                            )
+                        }
+                        // Stacked block per porutham (0.8.23): name + pill,
+                        // full-width technical detail, plain explanation.
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    row.name(tamil),
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                StatusPill(
+                                    row.status.label(tamil),
+                                    when (row.status) {
+                                        PoruthamEngine.Status.MATCH -> PILL_GREEN
+                                        PoruthamEngine.Status.PARTIAL -> PILL_AMBER
+                                        PoruthamEngine.Status.MISMATCH -> PILL_RED
+                                    }
+                                )
+                            }
+                            Text(
+                                row.detail(tamil),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (row.explanation(tamil).isNotBlank()) {
+                                Text(
+                                    row.explanation(tamil),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        PoruthamEngine.tenPoruthamPracticalNote(rep, tamil),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
                 }
             }
             val mc = maleChart

@@ -142,8 +142,8 @@ fun DateTimeButtons(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
             ) {
                 Text(
-                    "${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}",
-                    fontSize = 12.sp, maxLines = 1,
+                    dateFormatter(tamil).format(date),
+                    fontSize = 12.sp, maxLines = 1, softWrap = false,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
@@ -157,8 +157,8 @@ fun DateTimeButtons(
                     "hh:mm a", if (tamil) Locale("ta") else Locale.ENGLISH
                 )
                 Text(
-                    "${stringResource(R.string.time)}: ${tf.format(time)}",
-                    fontSize = 12.sp, maxLines = 1,
+                    tf.format(time),
+                    fontSize = 12.sp, maxLines = 1, softWrap = false,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
@@ -250,7 +250,7 @@ private fun RulingRow(subject: String, levels: FiveLevels, alt: Boolean, tamil: 
     Row(
         Modifier
             .background(if (alt) Color.Transparent else scheme.surfaceVariant.copy(alpha = 0.35f))
-            .padding(vertical = 5.dp)
+            .padding(vertical = 2.dp)
     ) {
         Box(Modifier.width(RULING_WIDTHS[0]).padding(horizontal = 6.dp)) {
             Text(
@@ -293,7 +293,7 @@ fun RulingPlanetsTable(ascLon: Double, moonLon: Double, dayLord: Graha, tamil: B
         Row(
             Modifier
                 .background(scheme.surfaceVariant)
-                .padding(vertical = 5.dp)
+                .padding(vertical = 2.dp)
         ) {
             headers.forEachIndexed { i, h ->
                 Box(Modifier.width(RULING_WIDTHS[i]).padding(horizontal = 4.dp)) {
@@ -310,7 +310,7 @@ fun RulingPlanetsTable(ascLon: Double, moonLon: Double, dayLord: Graha, tamil: B
         RulingRow(stringResource(R.string.lagna), RulingPlanets.levelsOf(ascLon), alt = false, tamil = tamil)
         RulingRow(Graha.MOON.name(tamil), RulingPlanets.levelsOf(moonLon), alt = true, tamil = tamil)
     }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
         Text(
             stringResource(R.string.day_lord),
             color = scheme.onSurfaceVariant,
@@ -441,39 +441,37 @@ fun LiveRulingCard(tamil: Boolean, lat: Double?, lon: Double?, zone: ZoneId) {
     }
 
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Header row (owner 0.8.5): title + Now button top-right,
-            // no orphan button row under the date/time fields.
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Title may wrap; the Now button never does (owner
-                // 0.8.6 fix: இப்போது must stay on one line).
-                Text(
-                    stringResource(R.string.ruling_now),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                FilledTonalButton(
-                    onClick = {
-                        val now = LocalDateTime.now(zone)
-                        date = now.toLocalDate()
-                        time = now.toLocalTime().withSecond(0).withNano(0)
-                    },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.now_button),
-                        maxLines = 1,
-                        softWrap = false
-                    )
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Compact header (0.8.23): slim title, then Date | இப்போது |
+            // Time on ONE 36dp row (the compact centerAction mode).
+            Text(
+                stringResource(R.string.ruling_now),
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall
+            )
+            DateTimeButtons(
+                date, time, tamil,
+                onDate = { date = it }, onTime = { time = it },
+                centerAction = {
+                    FilledTonalButton(
+                        onClick = {
+                            val now = LocalDateTime.now(zone)
+                            date = now.toLocalDate()
+                            time = now.toLocalTime().withSecond(0).withNano(0)
+                        },
+                        modifier = Modifier.height(36.dp),
+                        colors = warmTonalButtonColors(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.now_button),
+                            fontSize = 12.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
                 }
-            }
-            DateTimeButtons(date, time, tamil, onDate = { date = it }, onTime = { time = it })
+            )
             val current = calc
             when {
                 lat == null || lon == null -> Text(

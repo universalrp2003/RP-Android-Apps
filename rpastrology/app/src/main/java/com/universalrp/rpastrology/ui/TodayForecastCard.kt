@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -163,7 +164,7 @@ fun TodayForecastCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = verdictColor.copy(alpha = 0.13f))
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -188,39 +189,74 @@ fun TodayForecastCard(
                     )
                 }
             }
-            Text(
-                "★ ${defaultProfile.name.ifBlank { defaultProfile.placeLabel }}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            f.summary(tamil).forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                "★ " + (if (tamil) "சிறந்த நேரம்: " else "Best time: ") + f.bestWindowText(zone, tamil),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium
-            )
-            if (f.avoidWindows.isNotEmpty()) {
+            // Name + running period on ONE slim line (0.8.23).
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "⚠ " + (if (tamil) "தவிர்க்கவும்: " else "Avoid: ") + f.avoidWindowText(zone, tamil) +
-                        if (f.chandrashtamam) {
-                            if (tamil) " · சந்திராஷ்டமம்" else " · Chandrashtamam"
-                        } else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    "★ ${defaultProfile.name.ifBlank { defaultProfile.placeLabel }}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-            }
-            Text(
-                (if (tamil) "தசா–புக்தி–அந்தரம்: " else "Dasa–Bhukti–Antara: ") +
+                Text(
                     f.chain.joinToString("–") { it.name(tamil) },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(onClick = onOpenTodayForecast, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    if (tamil) "இன்றைய முழு பலன் பார்" else "View Today's Full Prediction"
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
+            }
+            // Concise 2-line advice (full text is one tap away).
+            f.summary(tamil).take(2).forEach { line ->
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            // Tight 2-column strip: best window | avoid windows.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "★ " + (if (tamil) "சிறந்த நேரம்: " else "Best: ") + f.bestWindowText(zone, tamil),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (f.avoidWindows.isNotEmpty()) {
+                    Text(
+                        "⚠ " + (if (tamil) "தவிர்க்கவும்: " else "Avoid: ") + f.avoidWindowText(zone, tamil) +
+                            if (f.chandrashtamam) {
+                                if (tamil) " · சந்திராஷ்டமம்" else " · Chandrashtamam"
+                            } else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = warnCoral(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            // Sleek compact link instead of a heavy full-width block.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = onOpenTodayForecast,
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        if (tamil) "இன்றைய முழு பலன் →" else "Today's Full Prediction →",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }

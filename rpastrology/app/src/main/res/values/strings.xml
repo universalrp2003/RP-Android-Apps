@@ -112,7 +112,7 @@
     <string name="maps_pick_hint">Tip: In Google Maps search the place, long-press the exact spot, tap Share → RP Astrology. Coordinates (even Plus Codes like WQ6Q+84X) fill here automatically.</string>
     <string name="maps_not_found">Google Maps not found on this phone</string>
     <string name="saved_profiles">Saved profiles</string>
-    <string name="save_profile">Save profile</string>
+    <string name="save_profile">Save</string>
     <string name="profile_saved">Profile saved</string>
     <string name="no_profiles">No saved profiles yet.</string>
     <string name="load_profile">Load</string>
@@ -141,7 +141,7 @@
     <string name="porutham_partner_star">Partner birth star</string>
     <string name="porutham_partner_sign">Partner Moon sign</string>
     <string name="porutham_score">Poruthams matched: %1$s / 10</string>
-    <string name="porutham_gates">Rajju %1$s · Vedha %2$s</string>
+    <string name="porutham_gates">Rajju &amp; Vedha gates: %1$s · %2$s</string>
     <string name="porutham_roles">The native chart is taken as the groom side and the partner as the bride side (counts run bride → groom).</string>
     <string name="porutham_partner_ready">Partner</string>
     <string name="tithi_lord">Tithi lord</string>
@@ -303,8 +303,8 @@
     <string name="snapshot_no_convergence">No strong DBAS–transit convergence on this date.</string>
     <string name="monthly_good_days">Monthly Good Days</string>
     <string name="monthly_good_days_hint">Tap any day for its Tithi, Tara and best Hora. Green = favourable, amber = Janma (neutral), red = avoid.</string>
-    <string name="json_export">Export JSON Backup</string>
-    <string name="json_import">Import JSON Backup</string>
+    <string name="json_export">Export JSON</string>
+    <string name="json_import">Import JSON</string>
     <string name="json_exported_toast">Backup exported</string>
     <string name="json_imported_toast">Backup imported — charts restored</string>
     <string name="json_import_failed">Could not read that backup file</string>
