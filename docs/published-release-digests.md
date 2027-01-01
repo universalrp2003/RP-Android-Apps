@@ -1,3 +1,7 @@
+## Site Ledger 1.0 · 1 January 2027
+
+`Site-Ledger-v1.0.apk` · 11,713,875 bytes · SHA-256 `43c3b56bad3ad22c02601a6587d8750cf81c3b30312a6eb0824e333e76b5340a` · [release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/site-ledger-v1.0) · [verified publication](site-ledger-1.0-publication-receipt.json) · exact signed candidate (run 53122552131, artifact 18395041347) promoted without rebuilding by [run 53123103789](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/53123103789); no physical-phone installation or Play Protect clearance is claimed.
+
 ## RP Astrology 0.8.22
 
 - [RP-Astrology-v0.8.22.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk): 12,353,214 bytes; SHA-256 `7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88`; code 49. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22) · notes: `releases/rp-astrology-v0.8.22.md`
