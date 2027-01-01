@@ -11,9 +11,12 @@ The fix was structural, so these tests pin the structure rather than the crash:
 
   * no platform date/time dialog anywhere in the module (Compose dialogs own
     their own window and cannot hit a dead token);
-  * the sky has exactly ONE editor for date, time and place — a Compose
-    `ModalBottomSheet` fed by the shared dd/MM/yyyy and hh:mm:ss fields —
-    instead of a separate place dialog and a separate time bar;
+  * the sky has exactly TWO small editors (owner 0.8.23 split): a compact
+    date/time `AlertDialog` (shared dd/MM/yyyy + hh:mm fields, AM/PM toggle,
+    Now reset) and a compact place `AlertDialog` (search, saved/frequent
+    places, collapsed custom coordinates) — replacing the one giant
+    combined sheet, which buried every control under the Panchangam Pulse
+    card and quick-action chips;
   * the old duplicated bottom controls stay gone (four camera pills,
     Live/Now, 1h/s, 1d/s, a second Play/Pause and a clouds row), and the dome
     is centred from the measured header/dock insets instead of a screen
@@ -49,14 +52,17 @@ class SkyUiContractTest(unittest.TestCase):
                     offenders.append(f"{path.relative_to(ROOT)}: {needle}")
         self.assertEqual([], offenders, "platform date/time dialogs crash without an Activity token")
 
-    def test_live_sky_has_a_single_compose_sheet(self):
+    def test_live_sky_uses_two_small_compose_dialogs(self):
         body = LIVE_SKY.read_text(encoding="utf-8")
         code = strip_comments(body)
-        self.assertIn("ModalBottomSheet(", code)
-        self.assertEqual(1, code.count("ModalBottomSheet("), "one sheet owns date + time + place")
+        # Owner 0.8.23: the giant combined sheet is gone; two small dialogs.
+        self.assertNotIn("ModalBottomSheet(", code)
+        self.assertNotIn("fun SkyDateTimePlaceSheet(", code)
+        self.assertEqual(2, code.count("AlertDialog("), "one date/time dialog + one place dialog")
+        self.assertIn("fun SkyDateTimeDialog(", code)
+        self.assertIn("fun SkyPlaceDialog(", code)
         self.assertIn("AutoSlashDateField(", code, "dd/MM/yyyy field must be reused")
-        self.assertIn("ClockTimeField(", code, "hh:mm:ss field must be reused")
-        # The place editor lives in the same sheet, not in a second dialog.
+        self.assertIn("ClockTimeField(", code, "hh:mm field must be reused")
         self.assertNotIn("fun SkyPlacePicker(", code)
         self.assertNotIn("fun SkyTimePlaceBar(", code)
 
@@ -81,7 +87,7 @@ class SkyUiContractTest(unittest.TestCase):
         code = strip_comments(raw)
         self.assertIn("SkyIconToggle(", code)
         self.assertEqual(1, code.count("SlashClock.stampText("), "one date/time pill")
-        # Coordinates belong to the sheet only; the header never prints them.
+        # Coordinates belong to the place dialog only; the header never prints them.
         header = raw.split("Slim glass top header", 1)[1].split("Floating bottom HUD", 1)[0]
         self.assertNotIn("%.4f", header)
         self.assertNotIn("%.2f", header)
