@@ -1,9 +1,14 @@
 name: Site Ledger signed release (manual)
 
-# This workflow is deliberately dispatch-only. A branch push can build and test Site Ledger,
-# but cannot create a tag or public release. The publish mode downloads the signed candidate
-# from the run named in candidate_run; it never rebuilds the APK.
+# Both release jobs are deliberately dispatch-only. A branch push can register or test Site
+# Ledger, but cannot create a tag or public release. The publish mode downloads the signed
+# candidate from the run named in candidate_run; it never rebuilds the APK.
 on:
+  # Register this workflow when Site Ledger source changes. Both jobs below are
+  # dispatch-only, so these pushes never build or publish a signed release.
+  push:
+    branches: [main, "arena/**"]
+    paths: ["sitekanakku/**"]
   workflow_dispatch:
     inputs:
       publish:
@@ -26,7 +31,7 @@ concurrency:
 
 jobs:
   build-signed-candidate:
-    if: ${{ inputs.publish == false }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == false }}
     name: Build and verify the signed Site Ledger candidate
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -163,7 +168,7 @@ jobs:
           PY
 
   publish-verified-candidate:
-    if: ${{ inputs.publish == true }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
     name: Publish the exact verified Site Ledger candidate
     runs-on: ubuntu-latest
     timeout-minutes: 35
