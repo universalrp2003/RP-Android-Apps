@@ -367,15 +367,15 @@
       "name": "RP Astrology",
       "tamilName": "ஆர்.பி. ஜோதிடம்",
       "packageName": "com.universalrp.rpastrology",
-      "version": "0.8.22",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk",
-      "size": 12353214,
-      "sha256": "7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22",
+      "version": "0.8.23",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.23/RP-Astrology-v0.8.23.apk",
+      "size": 12385938,
+      "sha256": "96d09f24ca28b1ae776e898aa93b2d062b8aa1a8bf34cdf751b237868733e6ec",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.23",
       "category": "tamil",
       "offlineOnly": false,
-      "whatsNewEn": "Famous Charts (10 read-only references with milestones). Find Best Wedding Dates on Porutham matches. Edit saved profiles in place. Save Rectified Time from BTR. Sky View sound removed. Pre-1900 dates open. Tamil PDF file names and PDF fixes. Still 100% offline.",
-      "whatsNewTa": "பிரபல ஜாதகங்கள் (10, படிக்க மட்டும்). பொருத்தத்தில் திருமண முகூர்த்தம் தேடு. சுயவிவரம் நேரடித் திருத்தம். சரிசெய்த நேரம் சேமி. வான் ஒலி நீக்கம். 1900-க்கு முந்தைய தேதிகள். இணையமற்றது."
+      "whatsNewEn": "Porutham explained: all 10 poruthams, stellar counts, CSL houses and Punarpu in plain Tamil/English, plus an Overall Verdict card and unambiguous Rajju/Vedha gates. Compact warm Home with RP Now, Today's Forecast and quick tools. Live Sky gets two small dialogs for date/time and place. Still 100% offline.",
+      "whatsNewTa": "பொருத்த விளக்கம்: 10 பொருத்தங்கள், லக்ன/நட்சத்திர எண்ணிக்கை, CSL பாவங்கள் மற்றும் புனர்பூ — தமிழ்/ஆங்கிலம். ஒட்டுமொத்த தீர்ப்பு அட்டை, தெளிவான ரஜ்ஜு/வேத வாயில்கள். சுருக்கமான வெப்பமான முகப்பு. நேரலை வானத்தில் தனி தேதி/நேரம் மற்றும் இட உரையாடல்கள். இன்னும் 100% இணையமின்றி."
     },
     {
       "id": "sitekanakku",

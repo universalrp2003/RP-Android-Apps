@@ -114,7 +114,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         self.assertEqual(len(ids), 26)
         localization.verify_newest_first(site, ids)
         # Live Guard 3.24 (1 Jan 2027, 10:36 UTC) is the newest release, so its card leads.
-        self.assertEqual(ids[:15], ['app-live-guard', 'app-site-ledger', 'app-rpastrology', 'app-rp-vocal-remover-studio', 'app-voice-notes', 'app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio'])
+        self.assertEqual(ids[:15], ['app-rpastrology', 'app-live-guard', 'app-site-ledger', 'app-rp-vocal-remover-studio', 'app-voice-notes', 'app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
