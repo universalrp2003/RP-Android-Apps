@@ -196,8 +196,10 @@ object TamilInfoStripRepo {
      *
      * Nothing special happens around it on purpose: it is a normal entry in the same feed list, so it
      * inherits the six-hour backoff when it starts answering 403 or 5xx, the shared eighteen-second
-     * deadline, the clean-headline filter, and the today-only date gate. With no saved place it returns
-     * an empty list and the fetch looks exactly like it did before.
+     * deadline, the clean-headline filter, and the today-only date gate. With no saved place — or with
+     * one this district table does not recognise, because a place outside Tamil Nadu has no business
+     * being fetched as a Tamil Nadu source — it returns an empty list and the fetch looks exactly the
+     * way it did before.
      */
     internal fun localPlaceFeeds(context: Context, tamil: Boolean): List<Triple<String, String, String>> =
         localPlaceFeeds(WeatherAlertStore.savedPlace(context), tamil)

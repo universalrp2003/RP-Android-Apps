@@ -112,7 +112,7 @@ class NewsLocalPlaceTest {
         // Tamil characters are percent-encoded, never pasted raw into a URL.
         assertFalse(feed.third.substringAfter("q=").substringBefore("&").any { it.code in 0x0B80..0x0BFF })
         assertEquals("மதுரை when:2d", URLDecoder.decode(feed.third.substringAfter("q=").substringBefore("&"), "UTF-8"))
-        assertNull(NewsLocalPlace.feed("   "))
+        assertNull(NewsLocalPlace.feed("   ", tamil = false))
         assertTrue(NewsLocalPlace.feedsFor("", "", 0.0, 0.0, true).isEmpty())
     }
 

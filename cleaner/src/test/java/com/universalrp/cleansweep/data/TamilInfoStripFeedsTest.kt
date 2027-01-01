@@ -1,5 +1,6 @@
 package com.universalrp.cleansweep.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import com.universalrp.weather.WeatherPlaceCandidate

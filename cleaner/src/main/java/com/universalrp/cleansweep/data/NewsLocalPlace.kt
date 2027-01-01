@@ -214,10 +214,20 @@ object NewsLocalPlace {
     internal fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20").replace("*", "%2A")
 
-    /** Same feed shape as every other source: category, publisher, URL. */
+    /**
+     * The feed for a saved place, or nothing at all when the place is not in Tamil Nadu.
+     *
+     * A district is required, not optional, because the feed is filed under Tamil Nadu's own category
+     * label: a search for a place this table does not know would fill the STATE quota with stories from
+     * some other state and call them local. A saved place whose district cannot be worked out simply
+     * keeps ordering the statewide feeds through [queryFor], which is what it did before, and asks
+     * Google News for nothing extra.
+     */
     fun feedsFor(name: String, details: String, latitude: Double?, longitude: Double?, tamil: Boolean):
-        List<Triple<String, String, String>> =
-        listOfNotNull(feed(queryFor(name, details, latitude, longitude, tamil), tamil))
+        List<Triple<String, String, String>> {
+        val district = districtFor(name, details, latitude, longitude) ?: return emptyList()
+        return listOfNotNull(feed(searchQuery(name, district, tamil), tamil))
+    }
 
     private fun greatCircleKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val radius = 6371.0
