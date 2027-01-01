@@ -78,8 +78,12 @@ class NewsReadBatchTest {
     }
 
     @Test fun aCorruptRecordReadsAsNoBatchInsteadOfCrashingTheCard() {
+        // The day scope must be the one the watcher computes for the pinned clock, so this exercises
+        // decoding a damaged item list rather than accidentally passing on a date mismatch.
+        val zone = java.time.ZoneId.systemDefault()
+        val scope = zone.id + "|" + java.time.Instant.ofEpochMilli(morning).atZone(zone).toLocalDate()
         c.getSharedPreferences("cleansweep_news_voice", Context.MODE_PRIVATE).edit()
-            .putString("news_read_day_ta", "${java.time.ZoneId.systemDefault()}|$java.time.LocalDate.now()")
+            .putString("news_read_day_ta", scope)
             .putString("news_read_items_ta", "]]not json").commit()
         assertTrue(NewsHeadlinesVoiceWatcher.readBatchToday(c, tamil = true).isEmpty())
         assertFalse(NewsHeadlinesVoiceWatcher.canReplayToday(c, tamil = true))

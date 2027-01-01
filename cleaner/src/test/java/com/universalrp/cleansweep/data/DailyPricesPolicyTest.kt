@@ -13,7 +13,7 @@ import org.junit.Test
 class DailyPricesPolicyTest {
     private val today = "2027-01-15"
 
-    private fun item(key: String, price: Double?, prev: Double?, date: String = today, unit: String = "₹/L", source: String = "test") =
+    private fun item(key: String, price: Double?, prev: Double?, date: String? = today, unit: String = "₹/L", source: String = "test") =
         DailyPricesPolicy.Item(key, unit, price, prev, date, source)
 
     // -------------------------------------------------------------- fuel
