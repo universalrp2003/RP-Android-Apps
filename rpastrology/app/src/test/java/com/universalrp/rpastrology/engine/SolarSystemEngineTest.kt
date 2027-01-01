@@ -137,4 +137,55 @@ class SolarSystemEngineTest {
         close(14.95978707, SolarSystemEngine.croreKm(1.0), 1e-6, "crore km per AU")
         close(7.779, SolarSystemEngine.croreKm(0.52), 0.001, "0.52 AU in crore km")
     }
+
+    @Test
+    fun labelVisibilityGates() {
+        val compact = SolarSystemEngine.ScaleMode.COMPACT
+        val trueMode = SolarSystemEngine.ScaleMode.TRUE
+        // Compact: the Moon label waits for zoom 1.6 (or selection).
+        assertFalse(SolarSystemEngine.labelVisible(SolarBody.MOON, null, compact, 1.0f))
+        assertFalse(SolarSystemEngine.labelVisible(SolarBody.MOON, null, compact, 1.59f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.MOON, null, compact, 1.6f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.MOON, SolarBody.MOON, compact, 0.8f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.MERCURY, null, compact, 1.0f))
+        // True scale: inner planets hidden below zoom 1.8 unless selected;
+        // Jupiter and Saturn always labelled; the Moon follows 1.8 here.
+        assertFalse(SolarSystemEngine.labelVisible(SolarBody.MERCURY, null, trueMode, 1.0f))
+        assertFalse(SolarSystemEngine.labelVisible(SolarBody.MARS, null, trueMode, 1.79f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.MARS, null, trueMode, 1.8f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.EARTH, SolarBody.EARTH, trueMode, 1.0f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.JUPITER, null, trueMode, 1.0f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.SATURN, null, trueMode, 1.0f))
+        assertFalse(SolarSystemEngine.labelVisible(SolarBody.MOON, null, trueMode, 1.7f))
+        assertTrue(SolarSystemEngine.labelVisible(SolarBody.MOON, null, trueMode, 1.8f))
+    }
+
+    @Test
+    fun compactNudgeAlternation() {
+        // Venus 20° from Mercury flips inward; Mars 10° past Venus flips
+        // back outward (alternation); far-away Earth is untouched.
+        val crowd = mapOf(
+            SolarBody.MERCURY to 10.0, SolarBody.VENUS to 30.0,
+            SolarBody.MARS to 40.0, SolarBody.EARTH to 220.0
+        )
+        assertEquals(setOf(SolarBody.VENUS), SolarSystemEngine.compactNudgedLabels(crowd))
+        // A chain of three close planets: outward / inward / outward.
+        val chain = mapOf(
+            SolarBody.MERCURY to 0.0, SolarBody.VENUS to 20.0, SolarBody.EARTH to 40.0
+        )
+        assertEquals(setOf(SolarBody.VENUS), SolarSystemEngine.compactNudgedLabels(chain))
+        // Wrap-around across 0°: sorted order is Venus(10), Mercury(350);
+        // the later one (Mercury) flips inward.
+        val wrap = mapOf(SolarBody.MERCURY to 350.0, SolarBody.VENUS to 10.0)
+        assertEquals(setOf(SolarBody.MERCURY), SolarSystemEngine.compactNudgedLabels(wrap))
+        // Evenly spread planets: nobody nudged.
+        val spread = mapOf(
+            SolarBody.MERCURY to 0.0, SolarBody.VENUS to 90.0,
+            SolarBody.EARTH to 180.0, SolarBody.MARS to 270.0
+        )
+        assertTrue(SolarSystemEngine.compactNudgedLabels(spread).isEmpty())
+        // Exactly 25° apart is NOT closer than 25°: no nudge.
+        val edge = mapOf(SolarBody.MERCURY to 0.0, SolarBody.VENUS to 25.0)
+        assertTrue(SolarSystemEngine.compactNudgedLabels(edge).isEmpty())
+    }
 }

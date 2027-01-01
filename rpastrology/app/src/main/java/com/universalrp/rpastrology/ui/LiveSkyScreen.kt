@@ -784,27 +784,27 @@ internal fun LiveSkyScreen(
                 )
             }
 
-            // ---- Full-screen top HUD: one slim translucent row --------
-            // View switch | clock chip | place chip | Exit, all in a
-            // single row that respects the status-bar inset; the classic
-            // dialogs open from the same chips as in the normal screen.
+            // ---- Full-screen top HUD: two slim translucent rows -------
+            // Row 1: view switch (left) + Exit (right). Row 2: the full
+            // date/time and place chips side by side over a subtle scrim,
+            // so zoomed planets never clash with the text and the whole
+            // year stays readable during playback. The classic dialogs
+            // open from the same chips as in the normal screen.
             Column(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .onSizeChanged { fsTopPx = it.height }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF0B1633).copy(alpha = 0.78f))
-                        .padding(horizontal = 6.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         Modifier.clip(RoundedCornerShape(50))
-                            .background(Color(0xFF16223F).copy(alpha = 0.9f))
+                            .background(Color(0xFF0B1633).copy(alpha = 0.78f))
                             .padding(3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -815,31 +815,12 @@ internal fun LiveSkyScreen(
                             fsSolarView = true
                         }
                     }
-                    Text(
-                        fsClockText(shownDate, shownTime),
-                        Modifier.weight(1.12f).clip(RoundedCornerShape(50))
-                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
-                            .clickable { dateDialogOpen = true }
-                            .padding(horizontal = 9.dp, vertical = 6.dp),
-                        color = if (isLive) SSKY else GOLD,
-                        fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "📍 " + place.name(tamil) + " ▾",
-                        Modifier.weight(0.92f).clip(RoundedCornerShape(50))
-                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
-                            .clickable { placeDialogOpen = true }
-                            .padding(horizontal = 9.dp, vertical = 6.dp),
-                        color = GOLD, fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
                     // Exit full-screen → the classic sky screen (all cards,
                     // planet list, options). A bare ✕ stays legible at any
                     // screen width in both languages.
                     Box(
                         Modifier.clip(RoundedCornerShape(50))
-                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                            .background(Color(0xFF0B1633).copy(alpha = 0.78f))
                             .clickable { fullScreen = false }
                             .padding(horizontal = 11.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
@@ -849,6 +830,34 @@ internal fun LiveSkyScreen(
                             fontWeight = FontWeight.Bold, maxLines = 1
                         )
                     }
+                }
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF0B1633).copy(alpha = 0.55f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        skyClockChipText(shownDate, shownTime),
+                        Modifier.weight(1f).clip(RoundedCornerShape(50))
+                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                            .clickable { dateDialogOpen = true }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        color = if (isLive) SSKY else GOLD,
+                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "📍 " + place.name(tamil) + " ▾",
+                        Modifier.weight(1f).clip(RoundedCornerShape(50))
+                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                            .clickable { placeDialogOpen = true }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -1030,7 +1039,7 @@ internal fun LiveSkyScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "🕒 " + SlashClock.stampText(shownDate, shownTime),
+                    skyClockChipText(shownDate, shownTime),
                     Modifier.weight(1.05f).clip(RoundedCornerShape(50))
                         .background(Color(0xFF16223F).copy(alpha = 0.92f))
                         .clickable { dateDialogOpen = true }
@@ -2581,9 +2590,12 @@ private fun LagnaInspector(
 // screen above keeps its exact behaviour, dialogs and gestures.
 // ---------------------------------------------------------------------
 
-/** "🕒 01/01/2027 03:34 PM" for the full-screen clock chip (no seconds,
- *  so the one-row HUD fits portrait phones without truncation). */
-private fun fsClockText(date: LocalDate, time: LocalTime): String =
+/**
+ * "🕒 02/01/2027 05:20 AM" — dd/MM/yyyy hh:mm a with NO seconds, shared by
+ * the classic header pill and the full-screen HUD chip so AM/PM can never
+ * ellipsize (owner 0.8.24 polish; the old pill carried :ss via stampText).
+ */
+private fun skyClockChipText(date: LocalDate, time: LocalTime): String =
     String.format(
         Locale.US, "🕒 %02d/%02d/%04d %02d:%02d %s",
         date.dayOfMonth, date.monthValue, date.year,
@@ -2818,8 +2830,12 @@ private fun SolarCanvas(
         val bandBottom = (h - bottomInsetPx).coerceAtLeast(bandTop)
         val cy = (bandTop + bandBottom) / 2f
         val baseR = minOf(w / 2f, (bandBottom - bandTop) / 2f).coerceAtLeast(10f)
-        // 0.80 leaves room for the zodiac ring + labels outside Saturn.
-        val orbitMax = baseR * 0.80f * zoom
+        // Saturn's aphelion (≈0.987 × orbitMax) sits at ~0.84 × the ring's
+        // inner radius, leaving a clean margin inside the ring so neither
+        // the planet nor its (inward) label touches the rasi text.
+        val ringInnerR = baseR * 0.86f * zoom
+        val ringOuterR = ringInnerR * 1.09f
+        val orbitMax = ringInnerR * 0.851f
         val mode = if (compactScale) {
             SolarSystemEngine.ScaleMode.COMPACT
         } else {
@@ -2843,8 +2859,8 @@ private fun SolarCanvas(
 
         // ---- Outer KP sidereal zodiac ring -----------------------------
         if (ringOn) {
-            val rIn = orbitMax * 1.04f
-            val rOut = orbitMax * 1.13f
+            val rIn = ringInnerR
+            val rOut = ringOuterR
             val rMid = (rIn + rOut) / 2f
             val centre = Offset(cx, cy)
             drawCircle(
@@ -2922,11 +2938,13 @@ private fun SolarCanvas(
 
         // ---- Body screen positions (hit-test + sightline) --------------
         val bodyPos = HashMap<SolarBody, Offset>()
+        val lons = HashMap<SolarBody, Double>()
         for (body in SolarBody.entries) {
             val st = f.state(body)
             val pos = polar(st.distanceAu, st.siderealLonDeg)
             bodyPos[body] = pos
             screenPos[body] = pos
+            lons[body] = st.siderealLonDeg
         }
 
         // ---- Earth → planet sightline to the ring ----------------------
@@ -2941,7 +2959,7 @@ private fun SolarCanvas(
                 dx /= len
                 dy /= len
                 // Far intersection of the ray with the ring circle.
-                val ringR = orbitMax * if (ringOn) 1.085f else 1.16f
+                val ringR = if (ringOn) (ringInnerR + ringOuterR) / 2f else ringInnerR * 1.06f
                 val ex = earthP.x - cx
                 val ey = earthP.y - cy
                 val b = ex * dx + ey * dy
@@ -3052,11 +3070,22 @@ private fun SolarCanvas(
         }
 
         // ---- Planet labels (radially outward, haloed) -------------------
+        // Collision polish (owner 0.8.24): the Moon's label waits for
+        // zoom/selection; in True Distance the inner planets stay
+        // unlabelled at low zoom (selected, Jupiter and Saturn always
+        // labelled); in Compact Scale close inner neighbours alternate
+        // outward/inward; Saturn's label sits inward, clear of the ring.
+        val nudges = if (mode == SolarSystemEngine.ScaleMode.COMPACT) {
+            SolarSystemEngine.compactNudgedLabels(lons)
+        } else {
+            emptySet()
+        }
         labelPaint.textSize = 10.sp.toPx()
         for (body in listOf(
             SolarBody.MERCURY, SolarBody.VENUS, SolarBody.EARTH, SolarBody.MARS,
             SolarBody.JUPITER, SolarBody.SATURN, SolarBody.MOON
         )) {
+            if (!SolarSystemEngine.labelVisible(body, selected, mode, zoom)) continue
             val p = bodyPos[body] ?: continue
             var dirX = p.x - cx
             var dirY = p.y - cy
@@ -3072,6 +3101,12 @@ private fun SolarCanvas(
                         dirY = -dirY
                     }
                 }
+            }
+            val inward = body == SolarBody.SATURN ||
+                (body in nudges && selected != body)
+            if (inward) {
+                dirX = -dirX
+                dirY = -dirY
             }
             val off = bodyRadiusDp(body).dp.toPx() + 9.dp.toPx()
             val lx = p.x + dirX * off

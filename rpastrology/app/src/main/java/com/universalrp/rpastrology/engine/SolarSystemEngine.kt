@@ -3,8 +3,10 @@ package com.universalrp.rpastrology.engine
 import com.universalrp.rpastrology.kp.Graha
 import kotlin.math.PI
 import kotlin.math.asin
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -130,6 +132,66 @@ object SolarSystemEngine {
             ScaleMode.TRUE -> frac * maxRadiusPx
             ScaleMode.COMPACT -> maxRadiusPx * frac.toDouble().pow(COMPACT_EXPONENT).toFloat()
         }
+    }
+
+    /** Inner-system bodies whose labels can crowd near the Sun. */
+    val INNER_LABEL_BODIES: List<SolarBody> =
+        listOf(SolarBody.MERCURY, SolarBody.VENUS, SolarBody.EARTH, SolarBody.MARS)
+
+    /**
+     * Zoom gate for planetarium labels (owner 0.8.24 polish): the Moon's
+     * label appears at zoom >= 1.6 (compact) / >= 1.8 (true) or on
+     * selection; at true scale below 1.8 the inner planets stay unlabelled
+     * so they cannot pile onto the Sun — Jupiter, Saturn and the selected
+     * body are always labelled. The Moon's dot is always drawn.
+     */
+    fun labelVisible(
+        body: SolarBody,
+        selected: SolarBody?,
+        mode: ScaleMode,
+        zoom: Float
+    ): Boolean {
+        if (selected == body) return true
+        if (body == SolarBody.MOON) {
+            return zoom >= if (mode == ScaleMode.TRUE) 1.8f else 1.6f
+        }
+        if (mode == ScaleMode.TRUE && zoom < 1.8f &&
+            body != SolarBody.JUPITER && body != SolarBody.SATURN
+        ) {
+            return false
+        }
+        return true
+    }
+
+    /**
+     * Compact-scale label nudge set: inner planets sorted by sidereal
+     * longitude; whenever neighbours sit closer than 25° the later label
+     * flips inward, alternating back outward for the next close neighbour,
+     * so crowded inner labels separate instead of stacking on each other.
+     */
+    fun compactNudgedLabels(siderealLons: Map<SolarBody, Double>): Set<SolarBody> {
+        val sorted = INNER_LABEL_BODIES
+            .filter { it in siderealLons }
+            .sortedBy { AstroMath.normalize360(siderealLons.getValue(it)) }
+        val nudged = mutableSetOf<SolarBody>()
+        var flipNext = false
+        for (i in 1 until sorted.size) {
+            val a = AstroMath.normalize360(siderealLons.getValue(sorted[i - 1]))
+            val b = AstroMath.normalize360(siderealLons.getValue(sorted[i]))
+            val diff = abs(b - a)
+            val circular = minOf(diff, 360.0 - diff)
+            if (circular < 25.0) {
+                if (flipNext) {
+                    flipNext = false
+                } else {
+                    nudged.add(sorted[i])
+                    flipNext = true
+                }
+            } else {
+                flipNext = false
+            }
+        }
+        return nudged
     }
 
     /**

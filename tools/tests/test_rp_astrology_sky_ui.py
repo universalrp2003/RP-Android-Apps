@@ -86,7 +86,13 @@ class SkyUiContractTest(unittest.TestCase):
         raw = LIVE_SKY.read_text(encoding="utf-8")
         code = strip_comments(raw)
         self.assertIn("SkyIconToggle(", code)
-        self.assertEqual(1, code.count("SlashClock.stampText("), "one date/time pill")
+        # Owner 0.8.24 polish: seconds dropped from BOTH clock chips
+        # (dd/MM/yyyy hh:mm a) so AM/PM never ellipsizes; one shared
+        # no-seconds formatter feeds the normal + full-screen pills.
+        self.assertEqual(0, code.count("SlashClock.stampText("))
+        self.assertEqual(2, code.count("skyClockChipText(shownDate, shownTime)"))
+        self.assertIn("%02d:%02d %s", code)
+        self.assertNotIn("%02d:%02d:%02d", code)
         # Coordinates belong to the place dialog only; the header never prints them.
         header = raw.split("Slim glass top header", 1)[1].split("Floating bottom HUD", 1)[0]
         self.assertNotIn("%.4f", header)
@@ -101,6 +107,33 @@ class SkyUiContractTest(unittest.TestCase):
         self.assertIn("SkyProjectionEngine.skyViewport(", code)
         self.assertIn("SkyProjectionEngine.domeScalePx(", code)
         self.assertNotIn("h * 0.48f", code, "raw screen-height centring must not come back")
+
+    def test_fullscreen_top_hud_is_two_rows(self):
+        # Owner 0.8.24 polish: the full-screen HUD stopped cramming five
+        # items onto one row (the date/place chips ellipsized). Row 1 =
+        # view switch left + Exit right; row 2 = clock + place chips
+        # full-width over a subtle scrim.
+        raw = LIVE_SKY.read_text(encoding="utf-8")
+        hud = raw.split("Full-screen top HUD", 1)[1].split("Full-screen bottom HUD", 1)[0]
+        self.assertIn("SpaceBetween", hud, "row 1: switch left, Exit right")
+        self.assertGreaterEqual(hud.count("Row("), 3, "row 1 + switch segment + row 2")
+        self.assertIn("skyClockChipText(shownDate, shownTime)", hud)
+        self.assertIn('"✕"', hud)
+
+    def test_solar_label_collision_gates_are_pinned(self):
+        # Owner 0.8.24 polish: Moon label zoom gate (1.6 compact / 1.8
+        # true), true-scale inner labels hidden below 1.8, compact 25°
+        # nudge alternation — the rules live in the pure engine (covered
+        # by SolarSystemEngineTest); the canvas must call them. Saturn's
+        # orbit sits ~0.84 inside the ring-inner radius, label inward.
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        self.assertIn("SolarSystemEngine.labelVisible(", code)
+        self.assertIn("SolarSystemEngine.compactNudgedLabels(", code)
+        engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("fun labelVisible(", engine)
+        self.assertIn("fun compactNudgedLabels(", engine)
+        self.assertIn("ringInnerR * 0.851f", code)
+        self.assertIn("body == SolarBody.SATURN ||", code)
 
     def test_clock_field_reuses_the_shared_parsers(self):
         field = (MODULE / "ui" / "ClockTimeField.kt").read_text(encoding="utf-8")
