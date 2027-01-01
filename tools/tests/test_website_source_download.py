@@ -54,6 +54,7 @@ class SourceDownloadTest(unittest.TestCase):
             'pulseeq': 'equalizer', 'smart-file-manager': 'filemanager',
             'secret-message': 'secretmessage', 'phone-to-phone': 'secretmessage/phone-to-phone', 'tamilan-store': 'tamilanstore',
             'rpastrology': 'rpastrology',
+            'site-ledger': 'sitekanakku',
         }
         cards = re.findall(r'<article\b[^>]*class="card"[^>]*>.*?</article>', html, re.S)
         self.assertEqual(len(directories), len(cards))
@@ -84,8 +85,8 @@ class SourceDownloadTest(unittest.TestCase):
             self.assertIsNotNone(source, app_id)
             card_sources[app_id] = source.group(1)
         rows = re.findall(r'<tr>\s*<td class="lname"><a href="#(app-[^"]+)">.*?</a> <a class="table-source" href="https://github\.com/universalrp2003/RP-Android-Apps/tree/main/([^"]+)"', html, re.S)
-        self.assertEqual(len(rows), 26)
-        self.assertEqual(len({app_id for app_id, _ in rows}), 26)
+        self.assertEqual(len(rows), 27)
+        self.assertEqual(len({app_id for app_id, _ in rows}), 27)
         for app_id, path in rows:
             self.assertEqual(path, card_sources[app_id])
 

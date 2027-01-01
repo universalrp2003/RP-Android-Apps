@@ -1012,11 +1012,11 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    # RP Astrology (published at 0.8.6) is listed above but deliberately stays out
-    # of RELEASE_TAG_PREFIX: it is a zero-network offline app with no self-update
-    # check (see EXCLUDED_FROM_SELF_UPDATE in test_shared_update_maps). Count it
-    # explicitly with the legacy-covered apps.
-    expected = len(RELEASE_TAG_PREFIX) + 13 + 1
+    # Derive the regular-app total from the shared directory rather than another
+    # hand-maintained number. The optional Store is listed in its own section.
+    sister_source = (ROOT / "shared/src/main/java/com/universalrp/updates/SisterApps.kt").read_text(encoding="utf-8")
+    sister_ids = re.findall(r'SisterApp\(\s*id = "([^"]+)"', sister_source)
+    expected = len([app_id for app_id in sister_ids if app_id != "tamilanstore"])
     if not any("Smart Gallery" in n for n in names):
         raise ValueError("README must include Smart Gallery.")
     if len(names) != expected:

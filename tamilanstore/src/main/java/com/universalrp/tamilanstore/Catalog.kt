@@ -21,9 +21,9 @@ object Catalog {
     fun signerFor(packageName: String): String = if (packageName == "com.rpideas.secretmessage")
         "58e370e417cf6f33234689acd5bf379474f5a8c55f79181d9e892a321bc04f08" else SIGNER
     const val WEBSITE = "https://universalrp2003.github.io/RP-Android-Apps/"
-    /** Apps bundled in this build's offline fallback (25 in Store 0.33). Display/about only:
+    /** Apps bundled in this build's offline fallback (26 with Site Ledger). Display/about only:
      *  neither the bundled parse nor the live feed is capped at this number any more. */
-    const val BUNDLED_APPS = 25
+    const val BUNDLED_APPS = 26
     /** Sanity ceiling for any parsed catalog: far above the real list, far below abuse. A live
      *  feed may legitimately list MORE apps than this build bundles (a newly released app joins
      *  the Store without a Store update); every entry is still validated field by field. */

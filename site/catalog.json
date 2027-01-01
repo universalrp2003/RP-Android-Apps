@@ -151,6 +151,21 @@
       "offlineOnly": true,
       "whatsNewEn": "Torch works without a camera permission and follows the real flashlight state; calls keep # and * intact; duplicate favourites collapse by digits.",
       "whatsNewTa": "விளக்கு கேமரா அனுமதி இல்லாமல் வேலை செய்யும், உண்மையான ஒளி நிலையைப் பின்பற்றும்; அழைப்புகளில் # மற்றும் * குறிகள் பாதுகாக்கப்படும்; நகல் விருப்பங்கள் இலக்கங்களால் நீங்கும்."
+    },
+    {
+      "id": "sitekanakku",
+      "name": "Site Ledger",
+      "tamilName": "சைட் கணக்கு",
+      "packageName": "com.universalrp.sitekanakku",
+      "version": "1.0",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/site-ledger-v1.0/Site-Ledger-v1.0.apk",
+      "size": 11713875,
+      "sha256": "43c3b56bad3ad22c02601a6587d8750cf81c3b30312a6eb0824e333e76b5340a",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/site-ledger-v1.0",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "Offline construction-site attendance and wage ledger with Tamil/English setup, settlements, PDF reports and manual JSON backup.",
+      "whatsNewTa": "கட்டுமான சைட் வருகை மற்றும் கூலி கணக்கு; தமிழ்/ஆங்கில அமைப்பு, கணக்குத் தீர்வு, PDF அறிக்கை மற்றும் கைமுறை JSON காப்பு."
     }
   ]
 }

@@ -40,7 +40,7 @@ SISTER_ID = re.compile(r'\bid\s*=\s*"([a-z]+)"')
 # sync without wiring the shared AppUpdates notice.
 EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney", "dailycollection", "rpastrology",
                              "announcer", "voiceengine", "speechengine", "smartgallery",
-                             "kurippu", "tamilkeyboard", "phonetophone"}
+                             "kurippu", "tamilkeyboard", "phonetophone", "sitekanakku"}
 
 
 def asset_prefixes():

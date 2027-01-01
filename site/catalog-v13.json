@@ -376,6 +376,21 @@
       "offlineOnly": false,
       "whatsNewEn": "Famous Charts (10 read-only references with milestones). Find Best Wedding Dates on Porutham matches. Edit saved profiles in place. Save Rectified Time from BTR. Sky View sound removed. Pre-1900 dates open. Tamil PDF file names and PDF fixes. Still 100% offline.",
       "whatsNewTa": "பிரபல ஜாதகங்கள் (10, படிக்க மட்டும்). பொருத்தத்தில் திருமண முகூர்த்தம் தேடு. சுயவிவரம் நேரடித் திருத்தம். சரிசெய்த நேரம் சேமி. வான் ஒலி நீக்கம். 1900-க்கு முந்தைய தேதிகள். இணையமற்றது."
+    },
+    {
+      "id": "sitekanakku",
+      "name": "Site Ledger",
+      "tamilName": "சைட் கணக்கு",
+      "packageName": "com.universalrp.sitekanakku",
+      "version": "1.0",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/site-ledger-v1.0/Site-Ledger-v1.0.apk",
+      "size": 11713875,
+      "sha256": "43c3b56bad3ad22c02601a6587d8750cf81c3b30312a6eb0824e333e76b5340a",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/site-ledger-v1.0",
+      "category": "daily",
+      "offlineOnly": true,
+      "whatsNewEn": "Offline construction-site attendance and wage ledger with Tamil/English setup, settlements, PDF reports and manual JSON backup.",
+      "whatsNewTa": "கட்டுமான சைட் வருகை மற்றும் கூலி கணக்கு; தமிழ்/ஆங்கில அமைப்பு, கணக்குத் தீர்வு, PDF அறிக்கை மற்றும் கைமுறை JSON காப்பு."
     }
   ]
 }

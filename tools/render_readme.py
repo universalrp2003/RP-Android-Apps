@@ -27,6 +27,7 @@ GROUPS = {
         'dailycollection': 'Record daily collections. This separate ledger cannot import Weekly Money backups.<br>தினசரி வசூலைப் பதிவிடலாம். வார வசூல் காப்புப் பிரதியைப் பயன்படுத்த முடியாது.',
         'weeklymoney': 'Track weekly collections offline. Keep both your master password and an external encrypted backup.<br>முதன்மைக் கடவுச்சொல்லையும் வெளிப்புறக் காப்புப் பிரதியையும் பாதுகாக்கவும்.',
         'dailyvault': 'Log spending and keep notes offline.<br>செலவுகளையும் குறிப்புகளையும் இணையமின்றிப் பதிவிடலாம்.',
+        'sitekanakku': 'Offline construction-site attendance and wage ledger with Tamil/English setup, settlements, PDF reports and manual JSON backup.<br>கட்டுமான சைட் வருகை மற்றும் கூலி கணக்கு; தமிழ்/ஆங்கில அமைப்பு, கணக்குத் தீர்வு, PDF அறிக்கை மற்றும் கைமுறை JSON காப்பு.',
     },
     'Music & sound · இசையும் ஒலியும்': {
         'radio': 'Listen to online radio stations.<br>இணைய வானொலி கேட்கலாம்.',

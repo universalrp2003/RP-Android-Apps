@@ -351,9 +351,10 @@ private fun AboutSection(versionLabel: String, context: Context) {
     }
 }
 
-/** The current 26-app website index; each card links its own guide and source where available. */
+/** The current 27-app website index; each card links its own guide and source where available. */
 private val OTHER_APPS = listOf(
     "Live Guard · கைபேசி காவலன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-live-guard",
+    "Site Ledger · சைட் கணக்கு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-site-ledger",
     "Tamilan Keyboard · தமிழன் விசைப்பலகை" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard",
     "Android TV Guard · டிவி காவலன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard",
     "Ramesh Radio · தமிழன் வானொலி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-ramesh-radio",

@@ -148,14 +148,16 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         # Served feeds advance from public releases without changing the APK's bundled fallback.
         served_current=json.loads((ROOT/'site/catalog-v2.json').read_text())
         served_legacy=json.loads((ROOT/'site/catalog.json').read_text())
-        self.assertEqual(10,len(served_legacy['apps']))
+        self.assertEqual(11,len(served_legacy['apps']))
         self.assertEqual(13,len(served_current['apps']))
         # The live generation date advances independently of the frozen APK fallback.
         dates = json.loads((ROOT/'site/release-dates.json').read_text())['releases']
         live = json.loads((ROOT/'site/catalog-v13.json').read_text())
         newest = max(dates[app['releaseUrl'].split('/')[-1]][:10] for app in live['apps'])
         self.assertEqual(max(snapshot['updated'], newest), served_current['updated'])
-        self.assertEqual(served_legacy,dict(served_current,updated=served_legacy['updated'],apps=[a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')]))
+        site_ledger = next(a for a in live['apps'] if a['id'] == 'sitekanakku')
+        legacy_apps = [a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')] + [site_ledger]
+        self.assertEqual(served_legacy,dict(served_current,updated=served_legacy['updated'],apps=legacy_apps))
         self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu','tamilkeyboard','phonetophone','dailycollection','filemanager')},{a['id'] for a in served_current['apps']})
         bundled={a['id']:a for a in snapshot['apps']}
         for app in served_current['apps']:
@@ -356,7 +358,8 @@ class GalleryCatalogTest(unittest.TestCase):
         import tempfile
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
-        expected = current["apps"][:-4]
+        live_ids = {a["id"] for a in live["apps"]}
+        expected = [a for a in current["apps"] if a["id"] in live_ids]
         # The served feed's bilingual what's-new is copied out of this bundled fallback by
         # build_store_catalog.generate(); versions, sizes and hashes are re-derived from the live
         # release feed, but this text is not. A lagging fallback therefore serves an older
@@ -483,9 +486,9 @@ class GalleryCatalogTest(unittest.TestCase):
         self.assertEqual(live["apps"][-1]["version"], "0.12")
         self.assertEqual(live["apps"][-1]["sha256"], "6840ea24867c975f201045eb4dce6237e61836b5a6b6acf11daeacaab39c05d7")
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual([a["version"] for a in current["apps"][-4:-2]], ["0.10", "0.7"])
+            self.assertEqual([next(a["version"] for a in current["apps"] if a["id"] == app_id) for app_id in ("announcer", "voiceengine")], ["0.10", "0.7"])
             latest = json.loads((ROOT/"site/catalog-v13.json").read_text())
-            self.assertEqual([a["version"] for a in latest["apps"][-4:-2]], ["0.15", "0.11"])
+            self.assertEqual([next(a["version"] for a in latest["apps"] if a["id"] == app_id) for app_id in ("announcer", "voiceengine")], ["0.15", "0.11"])
             module.write_catalogs(latest, directory)
             for v in (9, 10, 11, 12, 13):
                 name = f'catalog-v{v}.json'

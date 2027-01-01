@@ -43,6 +43,7 @@ public final class AboutActivity extends Activity {
         {"RP Speech Recognition Engine · குரல் தட்டச்சு", "speechengine"},
         {"RP Voice Engine · குரல்", "voiceengine"},
         {"RP Astrology · ஆர்.பி. ஜோதிடம்", "rpastrology"},
+        {"Site Ledger · சைட் கணக்கு", "site-ledger"},
         {"Tamilan Store · தமிழன் செயலி அங்காடி", "tamilan-store"}
     };
 

@@ -75,6 +75,7 @@ SOURCE_GRADLE: dict[str, str | None] = {
     "voiceengine": "voiceengine/build.gradle.kts",
     "speechengine": "speechengine/build.gradle.kts",
     "rpastrology": "rpastrology/app/build.gradle.kts",
+    "sitekanakku": "sitekanakku/app/build.gradle.kts",
     "tamilanstore": "tamilanstore/build.gradle.kts",
 }
 
