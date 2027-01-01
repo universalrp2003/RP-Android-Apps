@@ -78,3 +78,7 @@ include(":shared")
 include(":shared-voice")
 include(":dailycollection")
 project(":dailycollection").projectDir = file("dailycollection/app")
+
+// Offline-only count-based construction labor and wage ledger; not published.
+include(":sitekanakku")
+project(":sitekanakku").projectDir = file("sitekanakku/app")
