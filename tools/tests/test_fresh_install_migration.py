@@ -71,10 +71,11 @@ class FreshInstallMigrationTest(unittest.TestCase):
 
     def test_replacement_releases_have_unique_version_codes_and_migration_notes(self):
         modules = {
-            # 3.22 is published; 3.23 is the next candidate (feed repair with per-feed backoff,
-            # bulletin skip/replay controls, daily price-change alerts, 38-district state coverage
-            # and home-place ordering). Not yet built, installed on a phone, or published.
-            'cleaner': ('3.23', '128', 'live-guard-v3.23'),
+            # 3.23 is published; 3.24 is the next candidate (the Daily Prices repair: the published
+            # file parses on Android's own org.json, one rupee sign per row, an unread price stays
+            # unread, the sheet fetches on first open, and "Preview speech" checks every enabled
+            # category). Built on this branch, not yet installed on a phone or published.
+            'cleaner': ('3.24', '129', 'live-guard-v3.24'),
             'radio': ('1.35', '35', 'ramesh-radio-v1.35'),
             # 1.15 is the owner-authorized candidate (audio focus and headphone-unplug
             # handling, player-listener and device-effect race fixes, foreground-service

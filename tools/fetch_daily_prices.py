@@ -9,12 +9,23 @@ published. That last point is the whole design. The app's reader only speaks an 
 that item instead of a confident lie about "today's" gold price.
 
 Sources (all public, none of them ours):
-  * `ibjarates.com`             Gold 22K / 24K and silver, per gram. IBJA publishes on weekdays,
-                                so Saturday and Sunday are skipped by design and Friday's numbers
-                                simply stay in the file with Friday's date.
+  * `ibjarates.com`             Gold 22K / 24K and silver. IBJA publishes on trading weekdays and
+                                quotes gold per 10 g and silver per 1 kg, while this file publishes
+                                ₹ per gram; `per_gram` converts before the range check judges it.
+                                Saturday and Sunday are skipped by design, so Friday's numbers simply
+                                stay in the file with Friday's date.
+  * `bankbazaar.com`            Tamil Nadu gold and silver for the weekdays IBJA fails to answer
+                                (a holiday, a page redesign), and Chennai fuel. Consulted only when a
+                                market is open, so a fallback never puts a weekend date on a number
+                                nobody quoted this weekend.
   * `livemint.com`,
     `bankbazaar.com`            Petrol and diesel for Tamil Nadu / Chennai, ₹ per litre. Revised
                                 daily at 06:00 IST, hence the 06:30 IST schedule.
+  * `vegetablemarketprice.com`,
+    `fcainfoweb.nic.in`,
+    `livechennai.com`           Rice, dal, cooking oil and the vegetables. Two or three pages per item
+                                where the mandi spells the item more than one way (small onion has
+                                four spellings and now has a second page).
   * `fcainfoweb.nic.in`         Government of India (DOCA) retail prices for rice, dal, oil, onion,
                                 potato, tomato.
   * `vegetablemarketprice.com`  Koyambedu (Chennai) market vegetables: tomato, onion, small onion,
@@ -62,8 +73,8 @@ CATALOG: dict[str, dict[str, str]] = {
     "oil":         {"category": "grocery", "unit": "₹/kg", "label_en": "Cooking oil",             "label_ta": "சமையல் எண்ணெய்"},
     "tomato":      {"category": "grocery", "unit": "₹/kg", "label_en": "Tomato",                  "label_ta": "தக்காளி"},
     "onion":       {"category": "grocery", "unit": "₹/kg", "label_en": "Onion",                   "label_ta": "வெங்காயம்"},
-    "small_onion": {"category": "grocery", "unit": "₹/kg", "label_en": "Small onion",             "label_ta": "சிறிய வெங்காயம்"},
-    "potato":      {"category": "grocery", "unit": "₹/kg", "label_en": "Potato",                  "label_ta": "உருளிக்கிழங்கு"},
+    "small_onion": {"category": "grocery", "unit": "₹/kg", "label_en": "Small onion",             "label_ta": "சின்ன வெங்காயம்"},
+    "potato":      {"category": "grocery", "unit": "₹/kg", "label_en": "Potato",                  "label_ta": "உருளைக்கிழங்கு"},
 }
 
 # Plausible ranges for one unit, used only to reject a mis-parse. They are wide on purpose: a real
@@ -75,7 +86,44 @@ SANITY = {
     "tomato": (4.0, 400.0), "onion": (4.0, 300.0), "small_onion": (4.0, 400.0), "potato": (4.0, 300.0),
 }
 
-PRICE = r"(?:₹|Rs\.?|INR)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})|[0-9]+(?:\.[0-9]{1,2}))"
+# Bullion pages quote what a buyer actually trades, not what this file publishes. IBJA and its
+# mirrors print gold per 10 g (one பவுன் is 8 g, so 10 g is the wholesale step) and silver per
+# 1 kg, while `daily-prices.json` carries ₹ per gram — the unit the app speaks ("கிராமுக்கு") and
+# the sheet prints. Without this step a correct ₹73,000/10 g gold quote fell outside gold's
+# per-gram sanity window and was thrown away as a mis-parse, and gold and silver published as
+# null on days the market was genuinely open. The windows below are the *quoted* ranges: a number
+# inside one is divided down to per gram, and a number outside one is left alone, because it was
+# already per gram. Ranges are wide enough that no real price is rescaled twice or not at all.
+BULLION_QUOTED_AS = {
+    # key: ((lowest, highest) value as quoted on the page, divisor to reach ₹ per gram)
+    "gold_22k": ((20_000.0, 300_000.0), 10.0),
+    "gold_24k": ((20_000.0, 300_000.0), 10.0),
+    "silver":   ((20_000.0, 1_000_000.0), 1000.0),
+}
+
+
+def per_gram(key: str, value: float | None) -> float | None:
+    """Normalise a bullion figure to ₹ per gram, the unit this file publishes."""
+    quoted = BULLION_QUOTED_AS.get(key)
+    if value is None or quoted is None:
+        return value
+    (low, high), divisor = quoted
+    if low <= value <= high:
+        return round(value / divisor, 4)
+    return value
+
+
+# A number as these pages write it. v3.24: both branches used to make the decimal half mandatory, so a
+# price without cents — "₹45", "₹73,000" — matched nothing at all and the item published as null. That
+# is how a live, correct mandi row for small onion, and every whole-rupee bullion quote, were thrown
+# away. The group now reads `digit[,ddd…]` or `digit[.dd]`, bounded so a year or a phone number cannot
+# be read as a price, and `sane()` still has to accept whatever comes out of it.
+PRICE = r"(?:₹|Rs\.?|INR)?\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?!\d)"
+
+# The tail a bullion figure must be followed by, so a stray "22K" in a sentence cannot become a price.
+# v3.24 widened it: the old tail accepted only "per g", which rejected a page's correct per-10 g figure
+# before `per_gram` ever got the chance to convert it.
+GOLD_UNIT = r"\s*(?:per\s+|/|in\s+)?[0-9]{0,4}\s*(?:g|gm|grams?|kg|kilograms?)(?![a-z])"
 
 # (url, patterns) per key. Patterns are tried in order and the first sane capture wins, so a page
 # redesign costs one item and not the whole file.
@@ -93,15 +141,28 @@ SOURCES: dict[str, list[tuple[str, list[str]]]] = {
         ("https://www.livemint.com/fuel-prices/diesel-state-tamil_nadu",
          [r"Tamil Nadu[^0-9]{0,40}" + PRICE, r"Diesel Price in Chennai[^0-9]{0,40}" + PRICE]),
     ],
+    # IBJA is the authority, but it publishes on trading weekdays only and its page is the only
+    # thing these patterns have ever matched. BankBazaar quotes the same Chennai/Tamil Nadu rates
+    # every day, so it is a fallback rather than a substitute: when IBJA is shut or its markup moves,
+    # the item still gets a real number with today's date instead of a stale carried-forward row.
     "gold_22k": [("https://www.ibjarates.com/",
-                  [r"22\s*(?:K|Carat|Karat|916)[^0-9]{0,80}" + PRICE + r"\s*(?:per\s*g|/g|gram)",
-                   r"Gold\s*Rate\s*22K[^0-9]{0,40}" + PRICE])],
+                  [r"22\s*(?:K|Carat|Karat|916)(?:\s*\(\s*(?:916|999|925)\s*\))?[^0-9]{0,80}" + PRICE + GOLD_UNIT,
+                   r"Gold\s*Rate\s*22K[^0-9]{0,40}" + PRICE]),
+                 ("https://www.bankbazaar.com/gold-rate-tamil-nadu.html",
+                  [r"22\s*(?:K|Carat|Karat|916)[^0-9]{0,120}" + PRICE,
+                   r"Gold\s*Rate\s*(?:in\s*)?(?:Tamil\s*Nadu|Chennai)[^0-9]{0,80}" + PRICE])],
     "gold_24k": [("https://www.ibjarates.com/",
-                  [r"24\s*(?:K|Carat|Karat|999)[^0-9]{0,80}" + PRICE + r"\s*(?:per\s*g|/g|gram)",
-                   r"Gold\s*Rate\s*24K[^0-9]{0,40}" + PRICE])],
+                  [r"24\s*(?:K|Carat|Karat|999)(?:\s*\(\s*(?:916|999|925)\s*\))?[^0-9]{0,80}" + PRICE + GOLD_UNIT,
+                   r"Gold\s*Rate\s*24K[^0-9]{0,40}" + PRICE]),
+                 ("https://www.bankbazaar.com/gold-rate-tamil-nadu.html",
+                  [r"24\s*(?:K|Carat|Karat|999)[^0-9]{0,120}" + PRICE,
+                   r"Gold\s*Rate\s*(?:in\s*)?(?:Tamil\s*Nadu|Chennai)[^0-9]{0,80}" + PRICE])],
     "silver": [("https://www.ibjarates.com/",
-                [r"Silver[^0-9]{0,60}" + PRICE + r"\s*(?:per\s*g|/g|gram)",
-                 r"Silver\s*Rate[^0-9]{0,40}" + PRICE])],
+                [r"Silver[^0-9]{0,60}" + PRICE + GOLD_UNIT,
+                 r"Silver\s*Rate[^0-9]{0,40}" + PRICE]),
+               ("https://www.bankbazaar.com/silver-rate-tamil-nadu.html",
+                [r"Silver\s*Rate\s*(?:in\s*)?(?:Tamil\s*Nadu|Chennai)[^0-9]{0,120}" + PRICE,
+                 r"Silver[^0-9]{0,60}" + PRICE])],
     "rice": [("https://fcainfoweb.nic.in/", [r"Rice[^0-9<]{0,60}" + PRICE])],
     "dal": [("https://fcainfoweb.nic.in/", [r"(?:Tur|Arhar|Toor)?\s*Dal[^0-9<]{0,60}" + PRICE])],
     "oil": [("https://fcainfoweb.nic.in/", [r"(?:Cooking\s*)?Oil[^0-9<]{0,60}" + PRICE])],
@@ -110,8 +171,19 @@ SOURCES: dict[str, list[tuple[str, list[str]]]] = {
          [r">\s*Onion\s*<[^0-9]{0,40}" + PRICE, r"Onion[^0-9<]{0,40}" + PRICE]),
         ("https://fcainfoweb.nic.in/", [r"Onion[^0-9<]{0,60}" + PRICE]),
     ],
-    "small_onion": [("https://vegetablemarketprice.com/market/koyambedu/today",
-                     [r"Small\s*Onion[^0-9<]{0,40}" + PRICE, r"Mini\s*Onion[^0-9<]{0,40}" + PRICE])],
+    # Small onion is the one item that had exactly one page and two spellings, and it came back
+    # null. Koyambedu lists it as "Small Onion", "Mini Onion", "Sambar Onion" or "Chinna Onion"
+    # depending on the mandi entry, so all four are tried, the row-form pattern goes first, and
+    # Live Chennai's vegetable table is a second source rather than a second guess.
+    "small_onion": [
+        ("https://vegetablemarketprice.com/market/koyambedu/today",
+         [r">\s*(?:Small|Mini|Sambar|Chinna)\s*Onion\s*<[^0-9]{0,40}" + PRICE,
+          r"(?:Small|Mini|Sambar|Chinna)\s*Onion[^0-9<]{0,40}" + PRICE,
+          r"Onion\s*\((?:Small|Sambar|Mini)\)[^0-9<]{0,40}" + PRICE]),
+        ("https://www.livechennai.com/Vegetable_price_chennai.asp",
+         [r"(?:Small|Sambar|Chinna)\s*Onion[^0-9<]{0,60}" + PRICE,
+          r"Onion\s*\((?:Small|Sambar)\)[^0-9<]{0,60}" + PRICE]),
+    ],
     "potato": [("https://vegetablemarketprice.com/market/koyambedu/today",
                 [r"Potato[^0-9<]{0,40}" + PRICE]),
                ("https://fcainfoweb.nic.in/", [r"Potato[^0-9<]{0,60}" + PRICE])],
@@ -172,15 +244,15 @@ def strip_tags(text: str) -> str:
 
 
 def read_price(key: str, page: str, patterns: list[str]) -> float | None:
-    """First pattern that yields a plausible price for this key."""
+    """First pattern that yields a plausible price for this key, in this file's own unit."""
     flattened = strip_tags(page)
     for pattern in patterns:
         for match in re.finditer(pattern, page, flags=re.IGNORECASE | re.DOTALL):
-            value = to_number(match.group(1))
+            value = per_gram(key, to_number(match.group(1)))
             if sane(key, value):
                 return value
         for match in re.finditer(pattern, flattened, flags=re.IGNORECASE | re.DOTALL):
-            value = to_number(match.group(1))
+            value = per_gram(key, to_number(match.group(1)))
             if sane(key, value):
                 return value
     return None

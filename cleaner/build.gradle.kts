@@ -14,11 +14,12 @@ android {
     defaultConfig {
         applicationId = "com.universalrp.cleansweep"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // v3.23: feed repair with per-feed backoff, earphones-only bulletin guard, skip /
-        // replay controls, today's-read replay, daily price-change alerts, and district-aware
-        // local-first Tamil Nadu ordering.
-        versionCode = 128
-        versionName = "3.23"
+        // v3.24: Daily Prices repair - the published file now parses into items on Android's own
+        // org.json, one rupee sign per row, unknown prices stay unknown instead of reading "null",
+        // the sheet fetches on first open, "Preview speech" checks every enabled category, and the
+        // producer converts per-10g / per-1kg bullion quotes and reads whole-rupee prices.
+        versionCode = 129
+        versionName = "3.24"
     }
 
     // Keep every supported ABI. Compress/extract JNI libraries instead of putting

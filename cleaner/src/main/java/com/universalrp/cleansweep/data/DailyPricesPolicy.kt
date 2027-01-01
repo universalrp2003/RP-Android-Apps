@@ -196,8 +196,8 @@ object DailyPricesPolicy {
         "oil" -> "சமையல் எண்ணெய்"
         "tomato" -> "தக்காளி"
         "onion" -> "வெங்காயம்"
-        "small_onion" -> "சிறிய வெங்காயம்"
-        "potato" -> "உருளிக்கிழங்கு"
+        "small_onion" -> "சின்ன வெங்காயம்"
+        "potato" -> "உருளைக்கிழங்கு"
         else -> key
     }
 
@@ -221,6 +221,36 @@ object DailyPricesPolicy {
         speech(items.filter { it.key in EVENING_KEYS }, tamil, todayIstDate)
 
     // ------------------------------------------------------------------ sheet display
+    /**
+     * ₹11,630 / ₹102.34 — always US grouping, because this is the one formatter that both the sheet's
+     * rows and the spoken sentence use. Two files rounding prices their own way is how a screen and a
+     * voice start disagreeing about the same number.
+     */
+    fun rupee(value: Double): String = plainNumber(value)
+
+    /** A published unit that repeats the currency sign, e.g. "₹/L". */
+    private val CURRENCY_PREFIX = Regex("^(?:₹|Rs\\.?|INR|ரூபாய்)\\s*", RegexOption.IGNORE_CASE)
+
+    /**
+     * The part of a unit worth printing after a number that already carries its own ₹: "₹/L" -> "/L",
+     * "₹/kg" -> "/kg", "" -> "".
+     *
+     * v3.24: the sheet used to write "₹" + price + " " + unit, and the unit strings published in
+     * `daily-prices.json` begin with ₹ themselves, so every row read "₹107.74 ₹/L". The number owns
+     * the currency sign; the unit owns the quantity.
+     */
+    fun unitSuffix(unit: String): String {
+        var text = unit.trim()
+        while (true) {
+            val stripped = CURRENCY_PREFIX.replaceFirst(text, "").trim()
+            if (stripped == text) return stripped
+            text = stripped
+        }
+    }
+
+    /** One price line, e.g. "₹107.74 /L". Never two currency signs, and never a bare "₹107.74 ₹". */
+    fun priceText(price: Double, unit: String): String =
+        "₹" + plainNumber(price) + (unitSuffix(unit).takeIf { it.isNotBlank() }?.let { " $it" } ?: "")
 
     /** ▲ / ▼ / — for the price sheet. Unknown change is a dash, never a fake arrow. */
     fun arrow(item: Item): String = when {

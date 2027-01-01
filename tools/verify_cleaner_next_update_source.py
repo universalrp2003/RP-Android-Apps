@@ -89,7 +89,7 @@ def main():
             'libs.plugins.rp.application' in gradle
             and re.search(rf'{key} = {value}\b', plugin_source)),
             f'Release candidate version/API differs: {key} = {value}')
-    for rule in ('versionCode = 128', 'versionName = "3.23"'):
+    for rule in ('versionCode = 129', 'versionName = "3.24"'):
         require(rule in gradle, 'Release candidate version/API differs: ' + rule)
     for removed in ('com.google.mlkit:translate', 'com.google.mlkit:language-id'):
         require(removed not in gradle, 'Removed reader dependency is still declared: ' + removed)
@@ -227,7 +227,10 @@ def main():
     # 3.14: +7 Wi-Fi percentage cases and +5 Wi-Fi pill cases.
     # v3.23: +73 required cases (5 new sources, and the bulletin-plan and briefing suites grew with
     # the skip/replay/price work).
-    require(sum(expected.values()) == 1096 and len(expected) == 106, 'Future required regression gate count differs')
+    # v3.24: +12 required cases and a 107th suite. DailyPricesParseTest (10) parses the published
+    # price file through Android's own org.json - the reader that shipped empty items to every phone -
+    # and DailyPricesPolicyTest gained the single-rupee-sign row format and the two corrected names.
+    require(sum(expected.values()) == 1108 and len(expected) == 107, 'Future required regression gate count differs')
     for name, count in expected.items():
         path = ROOT/'cleaner/src/test/java'/Path(*name.split('.')).with_suffix('.kt')
         require(path.is_file() and len(re.findall(r'@Test\b', path.read_text())) == count, 'Required test source missing: ' + name)

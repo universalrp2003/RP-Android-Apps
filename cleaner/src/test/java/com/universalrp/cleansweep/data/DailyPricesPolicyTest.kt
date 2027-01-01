@@ -133,6 +133,32 @@ class DailyPricesPolicyTest {
         assertEquals("—", DailyPricesPolicy.arrow(item("petrol", 102.0, null)))
     }
 
+    @Test fun theRupeeSignIsPrintedOncePerRow() {
+        // v3.24: the published unit is "₹/L" and the sheet prefixed its own ₹, so every row on the
+        // price screen read "₹107.74 ₹/L". The number owns the sign; the unit owns the quantity.
+        assertEquals("/L", DailyPricesPolicy.unitSuffix("₹/L"))
+        assertEquals("/g", DailyPricesPolicy.unitSuffix("₹/g"))
+        assertEquals("/kg", DailyPricesPolicy.unitSuffix(" ₹/kg "))
+        assertEquals("", DailyPricesPolicy.unitSuffix("₹"))
+        assertEquals("", DailyPricesPolicy.unitSuffix(""))
+        assertEquals("/litre", DailyPricesPolicy.unitSuffix("Rs./litre"))
+        assertEquals("₹107.74 /L", DailyPricesPolicy.priceText(107.74, "₹/L"))
+        assertEquals("₹48.41 /kg", DailyPricesPolicy.priceText(48.41, "₹/kg"))
+        assertEquals("₹11,630 /g", DailyPricesPolicy.priceText(11630.0, "₹/g"))
+        assertEquals("₹99.55", DailyPricesPolicy.priceText(99.55, "₹"))
+        assertTrue(DailyPricesPolicy.priceText(107.74, "₹/L").indexOf('₹') ==
+            DailyPricesPolicy.priceText(107.74, "₹/L").lastIndexOf('₹'))
+    }
+
+    @Test fun theTamilLabelsAreSpelledTheWayTheyAreSaid() {
+        // v3.24: two rows were misspelled — "உருளிக்கிழங்கு" doubled the த and "சிறிய வெங்காயம்" is
+        // the textbook form, not what anyone in a Chennai market says. These strings are read aloud.
+        assertEquals("உருளைக்கிழங்கு", DailyPricesPolicy.labelTa("potato"))
+        assertEquals("சின்ன வெங்காயம்", DailyPricesPolicy.labelTa("small_onion"))
+        assertEquals("வெங்காயம்", DailyPricesPolicy.labelTa("onion"))
+        assertEquals("சமையல் எண்ணெய்", DailyPricesPolicy.labelTa("oil"))
+    }
+
     @Test fun istDateIsTheDateTheProducerWrites() {
         // 2027-01-15 00:30 UTC is already 06:00 IST on the same day; 19:00 UTC is the next IST morning.
         assertEquals("2027-01-15", DailyPricesPolicy.istDate(java.time.Instant.parse("2027-01-15T00:30:00Z").toEpochMilli()))

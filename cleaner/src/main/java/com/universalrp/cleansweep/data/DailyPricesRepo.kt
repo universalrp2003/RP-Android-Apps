@@ -1,7 +1,6 @@
 package com.universalrp.cleansweep.data
 
 import android.content.Context
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -35,23 +34,47 @@ object DailyPricesRepo {
 
     data class Snapshot(val items: List<DailyPricesPolicy.Item>, val fetchedAtMs: Long, val generatedAt: String, val stale: Boolean)
 
-    /** Parses one JSON document. Any damaged row is dropped on its own; the rest still loads. */
+    /**
+     * Parses one JSON document. Any damaged row is dropped on its own; the rest still loads.
+     *
+     * v3.24: the `items` array is read straight out of the document instead of being rebuilt through
+     * a second `JSONArray(...)` constructor. That wrapper was a needless copy on every parse, and
+     * which constructor it binds to is not stable: `org.json.JSONArray` is both a JSON type and a
+     * `java.util.List`, so the same call resolves to a copy constructor on one implementation and to
+     * the collection constructor on another, and a build that takes the wrong one ends up walking an
+     * empty array over a file that parsed perfectly on the JVM. To an owner that is not a type
+     * mismatch, it is "prices never load". Reading the array directly leaves nothing to resolve, and
+     * a document with no `items` array returns early instead of looping over an empty stand-in.
+     * `DailyPricesParseTest` runs the published payload through Android's own `org.json` so this
+     * cannot regress silently again.
+     */
     internal fun parse(raw: String?): List<DailyPricesPolicy.Item> = runCatching {
-        val items = JSONArray(JSONObject(raw ?: "{}").optJSONArray("items") ?: JSONArray())
+        val items = JSONObject(raw ?: "{}").optJSONArray("items") ?: return emptyList()
         (0 until items.length()).mapNotNull { index ->
             val row = items.optJSONObject(index) ?: return@mapNotNull null
-            val key = row.optString("key").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val key = text(row, "key").takeIf { it.isNotBlank() } ?: return@mapNotNull null
             if (key !in DailyPricesPolicy.SPEAKABLE_KEYS) return@mapNotNull null
             DailyPricesPolicy.Item(
                 key = key,
-                unit = row.optString("unit"),
+                unit = text(row, "unit"),
                 price = number(row, "price"),
                 prevPrice = number(row, "prev_price"),
-                date = row.optString("date").takeIf { it.isNotBlank() },
-                source = row.optString("source"),
+                date = text(row, "date").takeIf { it.isNotBlank() },
+                source = text(row, "source"),
             )
         }
     }.getOrDefault(emptyList())
+
+    /**
+     * A published string read as a string: never the four characters `null`. v3.24 — the producer
+     * writes a real JSON null into `date`, `source` and `generated_at_utc` for every row it could not
+     * read (a market holiday, a mandi that has not listed an item), and the platform's `optString`
+     * turns that null into the *word* "null". A bullion row therefore arrived in the sheet dated
+     * "null" instead of the em dash that means "no number today", which reads like a broken file
+     * rather than an honest unknown. The same helper serves the document header for the same reason.
+     */
+    private fun text(row: JSONObject, field: String): String =
+        if (row.isNull(field)) "" else row.optString(field).takeIf { it != "null" }.orEmpty()
 
     /** A published number, or null. A missing or non-numeric price is never read as zero. */
     private fun number(row: JSONObject, field: String): Double? =
@@ -59,7 +82,7 @@ object DailyPricesRepo {
         else row.optString(field).toDoubleOrNull() ?: row.optDouble(field).takeIf { it.isFinite() }
 
     private fun generatedAt(raw: String?): String = runCatching {
-        JSONObject(raw ?: "{}").optString("generated_at_utc")
+        text(JSONObject(raw ?: "{}"), "generated_at_utc")
     }.getOrDefault("")
 
     fun cached(c: Context): Snapshot {
@@ -188,21 +211,50 @@ object DailyPricesRepo {
      */
     fun briefingSpeech(c: Context, tamil: Boolean, morning: Boolean, nowMs: Long = System.currentTimeMillis(),
                        claim: Boolean = false): Pair<String, List<DailyPricesPolicy.Item>> {
+        val keys = if (morning) DailyPricesPolicy.MORNING_KEYS else DailyPricesPolicy.EVENING_KEYS
+        return speechFor(c, tamil, keys, nowMs, claim)
+    }
+
+    /**
+     * The body both entry points share: [keys] intersected with the owner's category switches, then
+     * [DailyPricesPolicy.pending], then one paragraph of speech.
+     *
+     * The window is a parameter rather than an `if (morning)` inside, because v3.24 added a caller
+     * that belongs to no window at all — the price sheet's preview. The sentences themselves are
+     * identical in every window ([DailyPricesPolicy.speech] says "Today's price change:" and names
+     * each item by its own label), so widening the key list is the only change a preview needs.
+     */
+    private fun speechFor(c: Context, tamil: Boolean, keys: List<String>, nowMs: Long,
+                          claim: Boolean): Pair<String, List<DailyPricesPolicy.Item>> {
         val app = c.applicationContext
         if (!alertsEnabled(app)) return "" to emptyList()
         val today = DailyPricesPolicy.istDate(nowMs)
-        val allowed = (if (morning) DailyPricesPolicy.MORNING_KEYS else DailyPricesPolicy.EVENING_KEYS)
-            .filter { key -> DailyPricesPolicy.category(key)?.let { categoryEnabled(app, it) } == true }.toSet()
+        val allowed = keys.filter { key -> DailyPricesPolicy.category(key)?.let { categoryEnabled(app, it) } == true }.toSet()
         val items = cached(app).items.filter { it.key in allowed }
         val crossing = DailyPricesPolicy.pending(items, announced(app), today)
-        val speech = if (morning) DailyPricesPolicy.morningSpeech(crossing, tamil, today)
-        else DailyPricesPolicy.eveningSpeech(crossing, tamil, today)
+        val speech = DailyPricesPolicy.speech(crossing, tamil, today)
         if (speech.isBlank()) return "" to emptyList()
         if (claim) markAnnounced(app, crossing, nowMs)
         return speech to crossing
     }
 
-    /** Preview only: what would be said right now, changing nothing. */
-    fun previewSpeech(c: Context, tamil: Boolean, morning: Boolean, nowMs: Long = System.currentTimeMillis()): String =
-        briefingSpeech(c, tamil, morning, nowMs, claim = false).first
+    /**
+     * Preview only: what would be said right now, changing nothing — `claim` stays false, so a
+     * preview never eats the announcement the next briefing would have made.
+     *
+     * v3.24: [allCategories] widens the check from one briefing window's keys to every key the owner
+     * left switched on. Before this, the sheet's "Preview speech" button asked for the evening window,
+     * which is gold and silver only, so on a morning when petrol crossed its line the button answered
+     * "no price change big enough to speak today" while the briefing had a sentence ready. A preview
+     * of the feature should show the feature, not one of its two schedules.
+     */
+    fun previewSpeech(c: Context, tamil: Boolean, morning: Boolean = false,
+                      nowMs: Long = System.currentTimeMillis(), allCategories: Boolean = false): String {
+        val keys = when {
+            allCategories -> DailyPricesPolicy.SPEAKABLE_KEYS
+            morning -> DailyPricesPolicy.MORNING_KEYS
+            else -> DailyPricesPolicy.EVENING_KEYS
+        }
+        return speechFor(c, tamil, keys, nowMs, claim = false).first
+    }
 }
