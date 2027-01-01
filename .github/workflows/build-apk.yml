@@ -424,6 +424,28 @@ jobs:
             gradle "${tasks[@]}" --no-daemon 2>&1 | tee build.log
           fi
 
+      - name: Report the build errors as annotations
+        if: failure()
+        # Nothing in the environment that pushes to this repo can compile it — an agent sandbox has no
+        # JDK and no Android SDK — so this step's failure is the only compiler anyone here ever sees.
+        # The raw log is served from a host sandboxes cannot reach (and the artifacts come from
+        # another one), so the lines that explain the failure are copied into check-run annotations,
+        # which the checks API can read. Diagnostic only: it never changes the job's exit status.
+        continue-on-error: true
+        run: |
+          if [ ! -f build.log ]; then
+            echo '::error::build.log was never written: Gradle died before it produced any output'
+            exit 0
+          fi
+          {
+            # Kotlin's own errors, then whatever the task/Java/AAPT/R8 layer said, then the failing tests.
+            grep -E '^e: ' build.log
+            grep -E -A 3 'What went wrong|Compilation error|FAILURE: Build|> Task .* FAILED' build.log
+            grep -E '^[A-Za-z0-9_.]+ > .*FAILED|Test.*> .* FAILED' build.log
+          } 2>/dev/null | sed 's/[[:space:]]*$//; s/%/%25/g' | cut -c 1-380 | awk 'NF && $0 != "--" && !seen[$0]++' | head -n 30 | while IFS= read -r line; do
+            printf '::error::%s\n' "$line"
+          done
+
       - name: Verify required CleanSweep regression suites
         if: ${{ steps.scope.outputs.cleaner == 'true' }}
         # tee'd so the reason survives into this run's annotations: the gate prints one FAIL line per
