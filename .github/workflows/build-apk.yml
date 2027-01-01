@@ -59,6 +59,10 @@ on:
       - "CHANGELOG.md"
       - "PUBLISHING.md"
       - "docs/published-release-digests.md"
+      # The candidate digest ledger is written BY this workflow's own record step. Ignoring it
+      # keeps that bot push from triggering another Build APK run, which would append another
+      # section, push again, and never settle. Not version-bearing, so the INVARIANT above holds.
+      - "docs/candidate-build-digests.md"
       - "docs/live-guard-2.42-device-evidence.md"
       # Release NOTES only — `releases/latest-tag.txt` is deliberately NOT ignored:
       # the Live Guard permission-delta gate reads it as the previous-release baseline.
@@ -1227,6 +1231,12 @@ jobs:
       # Candidate evidence: the exact bytes this run produced, so a device test can be tied to
       # one APK digest instead of "roughly this version". The record is committed only on
       # candidate branches; a published release carries GitHub's own asset digests.
+      #
+      # The ledger is APPENDED through tools/merge_candidate_digests.py. It used to be written with
+      # `{ ... } > "$RECORD"`, which deleted every earlier run's rows: run 53127856693 erased the
+      # record of the 3.23 candidate it was written over, and a phone test against an older digest
+      # could then no longer be looked up in Git. Only this run's own section is replaced, so a
+      # retried job cannot duplicate it.
       - name: Record candidate APK digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1234,19 +1244,18 @@ jobs:
         run: |
           set -e
           RECORD=docs/candidate-build-digests.md
+          SECTION="$(mktemp)"
           {
-            echo "# Candidate build digests"
+            echo "## Run ${{ github.run_id }} · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
-            echo "- Workflow run: ${{ github.run_id }}"
             echo "- Source commit: $GITHUB_SHA"
             echo "- Ref: $GITHUB_REF"
-            echo "- Built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "- Apps built in this run: ${BUILD_APPS:-cleaner radio equalizer vocalremover}"
             echo "- Note: candidate build output only. GitHub publication is not Play Protect approval."
             echo ""
             echo "| File | Bytes | SHA-256 |"
             echo "| --- | --- | --- |"
-          } > "$RECORD"
+          } > "$SECTION"
           {
             echo "## Candidate APK digests (run ${{ github.run_id }})"
             echo ""
@@ -1255,12 +1264,14 @@ jobs:
             [ -f "$f" ] || continue
             size=$(stat -c '%s' "$f")
             sha=$(sha256sum "$f" | awk '{print $1}')
-            printf '| `%s` | %s | `%s` |\n' "$f" "$size" "$sha" >> "$RECORD"
+            printf '| `%s` | %s | `%s` |\n' "$f" "$size" "$sha" >> "$SECTION"
             echo "SHA-256 $sha  $f"
             sha256sum "$f" > "$f.sha256"
           done
-          sed -n '1,20p' "$RECORD"
-          { echo '```'; cat "$RECORD"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Append this run's section; keep the newest eight. Never `>` the ledger again.
+          python3 tools/merge_candidate_digests.py --record "$RECORD" --section "$SECTION" --keep 8
+          sed -n '1,40p' "$RECORD"
+          { echo '```'; cat "$SECTION"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$GITHUB_REF" == refs/heads/arena/* && "$RELEASE_REQUESTED" != "true" ]]; then
             # Keep an open PR's checked head immutable. Receipts already exist in this
             # run's summary/log and APK sidecars; a bot push would invalidate checks.
