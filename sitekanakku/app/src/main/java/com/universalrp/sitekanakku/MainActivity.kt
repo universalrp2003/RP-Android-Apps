@@ -6,6 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -19,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -57,8 +66,25 @@ fun SiteKanakkuApp(repository: LedgerRepository) {
                         NavigationBarItem(
                             selected = tab == item,
                             onClick = { tab = item },
-                            icon = { Text("•") },
-                            label = { Text(L10n.get(data.settings.language, item.labelKey())) },
+                            icon = {
+                                val icon = when (item) {
+                                    Tab.TODAY -> Icons.Filled.EditCalendar
+                                    Tab.SETTLEMENT -> Icons.Filled.AccountBalanceWallet
+                                    Tab.SITES -> Icons.Filled.Apartment
+                                    Tab.SETUP -> Icons.Filled.Groups
+                                    Tab.SETTINGS -> Icons.Filled.Settings
+                                }
+                                Icon(icon, contentDescription = null)
+                            },
+                            label = {
+                                Text(
+                                    text = L10n.get(data.settings.language, item.labelKey()),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                         )
                     }
                 }
@@ -78,9 +104,9 @@ fun SiteKanakkuApp(repository: LedgerRepository) {
 }
 
 private fun Tab.labelKey(): String = when (this) {
-    Tab.TODAY -> "dailyEntry"
-    Tab.SETTLEMENT -> "settlementTab"
-    Tab.SITES -> "sites"
-    Tab.SETUP -> "setup"
-    Tab.SETTINGS -> "settings"
+    Tab.TODAY -> "navToday"
+    Tab.SETTLEMENT -> "navSettlement"
+    Tab.SITES -> "navSites"
+    Tab.SETUP -> "navSetup"
+    Tab.SETTINGS -> "navSettings"
 }

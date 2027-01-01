@@ -22,10 +22,40 @@ class LedgerCodecTest {
         )
         data = LedgerActions.setLanguage(data, AppLanguage.ENGLISH)
         data = LedgerActions.setDarkTheme(data, true)
+        data = LedgerActions.updateBusinessProfile(data, "Acme Constructions", "9999999999 · Trichy")
 
         val decoded = LedgerCodec.decode(LedgerCodec.encode(data))
         assertEquals(data, decoded)
+        assertEquals("Acme Constructions", decoded.businessName)
+        assertEquals("9999999999 · Trichy", decoded.businessContact)
         assertTrue(LedgerCodec.encode(decoded).contains("attendanceEntries"))
+    }
+
+    @Test
+    fun businessProfileIsOptionalTrimmedAndClearable() {
+        val saved = LedgerActions.updateBusinessProfile(
+            LedgerTestFixtures.baseData(),
+            "  Acme Constructions  ",
+            "  9999999999  ",
+        )
+        assertEquals("Acme Constructions", saved.businessName)
+        assertEquals("9999999999", saved.businessContact)
+
+        val cleared = LedgerActions.updateBusinessProfile(saved, " ", "")
+        assertEquals(null, cleared.businessName)
+        assertEquals(null, cleared.businessContact)
+    }
+
+    @Test
+    fun legacyBackupWithoutBusinessProfileStillDecodes() {
+        val legacy = org.json.JSONObject(LedgerCodec.encode(LedgerTestFixtures.baseData()))
+        legacy.remove("businessName")
+        legacy.remove("businessContact")
+
+        val decoded = LedgerCodec.decode(legacy.toString())
+        assertEquals(null, decoded.businessName)
+        assertEquals(null, decoded.businessContact)
+        assertEquals(LedgerTestFixtures.baseData(), decoded)
     }
 
     @Test

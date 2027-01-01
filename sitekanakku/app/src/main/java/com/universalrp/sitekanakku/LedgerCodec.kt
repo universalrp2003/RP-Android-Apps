@@ -16,6 +16,8 @@ object LedgerCodec {
         root.put("settings", JSONObject()
             .put("language", data.settings.language.name)
             .put("darkTheme", data.settings.darkTheme))
+        root.put("businessName", data.businessName)
+        root.put("businessContact", data.businessContact)
         root.put("sites", JSONArray().apply {
             data.sites.forEach { site ->
                 put(JSONObject()
@@ -143,7 +145,16 @@ object LedgerCodec {
                 note = optionalString(item, "note"),
             )
         }
-        val data = LedgerData(sites, maistries, roles, attendance, cash, settings)
+        val data = LedgerData(
+            sites = sites,
+            maistries = maistries,
+            roles = roles,
+            attendanceEntries = attendance,
+            cashTransactions = cash,
+            settings = settings,
+            businessName = optionalString(root, "businessName"),
+            businessContact = optionalString(root, "businessContact"),
+        )
         validate(data)
         return data
     }

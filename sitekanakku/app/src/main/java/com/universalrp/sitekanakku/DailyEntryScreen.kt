@@ -46,7 +46,11 @@ fun DailyEntryScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            ScreenHeader(L10n.get(language, "dailyEntry"), L10n.get(language, "offlineDescription"))
+            val businessName = data.businessName
+            ScreenHeader(
+                title = businessName ?: L10n.get(language, "dailyEntry"),
+                subtitle = businessName?.let { L10n.get(language, "dailyEntry") },
+            )
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,7 +138,7 @@ fun DailyEntryScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(role.name(language), style = MaterialTheme.typography.titleMedium)
-                                Text(Money.format(displayRate.toDouble()) + " / " + L10n.get(language, "days"))
+                                Text(Money.format(displayRate.toDouble()) + " / " + L10n.get(language, "day"))
                             }
                             Text(Money.format(subtotal), style = MaterialTheme.typography.titleMedium)
                         }

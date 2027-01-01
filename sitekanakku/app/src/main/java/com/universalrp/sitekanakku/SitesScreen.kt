@@ -1,5 +1,6 @@
 package com.universalrp.sitekanakku
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
@@ -74,20 +79,33 @@ fun SitesScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
                     TextButton(onClick = { selectedSiteId = null }) { Text("<") }
                     Text(currentSite.name, style = MaterialTheme.typography.headlineSmall)
                 }
-                if (!currentSite.clientName.isNullOrBlank()) Text(L10n.get(language, "clientName") + ": " + currentSite.clientName)
-                if (!currentSite.location.isNullOrBlank()) Text(L10n.get(language, "location") + ": " + currentSite.location)
+                if (!currentSite.clientName.isNullOrBlank()) {
+                    Text(L10n.get(language, "client") + ": " + currentSite.clientName)
+                }
+                if (!currentSite.location.isNullOrBlank()) {
+                    Text(L10n.get(language, "locationLabel") + ": " + currentSite.location)
+                }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = { rangeMode = "all" }) { Text(L10n.get(language, "allTime")) }
-                    TextButton(onClick = { rangeMode = "month" }) { Text(L10n.get(language, "thisMonth")) }
-                    TextButton(onClick = { rangeMode = "custom" }) { Text(L10n.get(language, "customRange")) }
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TextButton(onClick = { rangeMode = "all" }) {
+                        Text(L10n.get(language, "allTime"), maxLines = 1, softWrap = false)
+                    }
+                    TextButton(onClick = { rangeMode = "month" }) {
+                        Text(L10n.get(language, "thisMonth"), maxLines = 1, softWrap = false)
+                    }
+                    TextButton(onClick = { rangeMode = "custom" }) {
+                        Text(L10n.get(language, "customRange"), maxLines = 1, softWrap = false)
+                    }
                 }
             }
             if (rangeMode == "custom") {
                 item {
                     DatePickerButton(
-                        L10n.get(language, "customRange") + " " + L10n.get(language, "date"),
+                        L10n.get(language, "from"),
                         customStart,
                         {
                             customStart = it
@@ -97,7 +115,7 @@ fun SitesScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     DatePickerButton(
-                        L10n.get(language, "customRange") + " " + L10n.get(language, "date"),
+                        L10n.get(language, "to"),
                         customEnd,
                         {
                             customEnd = it
@@ -174,12 +192,54 @@ private fun SiteListCard(
     val total = SiteReportCalculator.allTime(data, site.id).totalLaborCost
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text(site.name, style = MaterialTheme.typography.titleMedium)
-            if (!site.clientName.isNullOrBlank()) Text(site.clientName)
-            if (!site.location.isNullOrBlank()) Text(site.location, style = MaterialTheme.typography.bodySmall)
-            Text(L10n.get(language, if (site.active) "active" else "archived"))
-            Text(L10n.get(language, "laborCost") + ": " + Money.format(total))
-            TextButton(onClick = onSelect) { Text(L10n.get(language, "report")) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = site.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!site.clientName.isNullOrBlank()) {
+                            Text(
+                                L10n.get(language, "client") + ": " + site.clientName,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!site.location.isNullOrBlank()) {
+                            Text(
+                                L10n.get(language, "locationLabel") + ": " + site.location,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    LedgerStatusChip(site.active, language)
+                }
+                Text(
+                    text = Money.format(total),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            TextButton(
+                onClick = onSelect,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) { Text(L10n.get(language, "report")) }
         }
     }
 }

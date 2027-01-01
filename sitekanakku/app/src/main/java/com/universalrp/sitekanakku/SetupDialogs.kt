@@ -45,9 +45,17 @@ fun SiteEditorDialog(
             Column {
                 LedgerTextField(name, { name = it }, L10n.get(language, "name"))
                 Spacer(Modifier.height(8.dp))
-                LedgerTextField(client, { client = it }, L10n.get(language, "clientName"))
+                LedgerTextField(
+                    client,
+                    { client = it },
+                    L10n.get(language, if (client.isEmpty()) "clientName" else "client"),
+                )
                 Spacer(Modifier.height(8.dp))
-                LedgerTextField(location, { location = it }, L10n.get(language, "location"))
+                LedgerTextField(
+                    location,
+                    { location = it },
+                    L10n.get(language, if (location.isEmpty()) "location" else "locationLabel"),
+                )
                 Spacer(Modifier.height(8.dp))
                 ActiveRow(active, { active = it }, language)
             }
@@ -82,7 +90,11 @@ fun MaistryEditorDialog(
             Column {
                 LedgerTextField(name, { name = it }, L10n.get(language, "name"))
                 Spacer(Modifier.height(8.dp))
-                LedgerTextField(phone, { phone = it }, L10n.get(language, "phone"))
+                LedgerTextField(
+                    phone,
+                    { phone = it },
+                    L10n.get(language, if (phone.isEmpty()) "phone" else "phoneLabel"),
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(L10n.get(language, "settlementDay"))
                 Box {

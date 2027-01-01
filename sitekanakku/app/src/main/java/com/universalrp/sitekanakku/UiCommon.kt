@@ -3,6 +3,7 @@ package com.universalrp.sitekanakku
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 @Composable
@@ -51,6 +55,27 @@ fun SectionCard(
 }
 
 @Composable
+fun LedgerStatusChip(active: Boolean, language: AppLanguage) {
+    val colors = if (active) {
+        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(shape = RoundedCornerShape(50), color = colors.first) {
+        Text(
+            text = L10n.get(language, if (active) "active" else "archived"),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            color = colors.second,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 fun DatePickerButton(
     label: String,
     date: LocalDate,
@@ -72,7 +97,7 @@ fun DatePickerButton(
         },
         modifier = modifier,
     ) {
-        Text(label + ": " + date.toString())
+        Text(label.removeSuffix(":") + ": " + date.toString())
     }
 }
 

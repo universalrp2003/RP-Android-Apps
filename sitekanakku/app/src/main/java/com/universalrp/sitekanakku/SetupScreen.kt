@@ -4,17 +4,21 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -52,21 +58,37 @@ fun SetupScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
         item {
             SectionCard(L10n.get(language, "manageSites")) {
                 data.sites.forEach { site ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(site.name)
-                            Text(L10n.get(language, if (site.active) "active" else "archived"), style = MaterialTheme.typography.bodySmall)
+                    ManagementCard(
+                        title = site.name,
+                        active = site.active,
+                        language = language,
+                        details = {
+                            site.clientName?.let {
+                                ManagementDetail(L10n.get(language, "client") + ": " + it)
+                            }
+                            site.location?.let {
+                                ManagementDetail(L10n.get(language, "locationLabel") + ": " + it)
+                            }
+                        },
+                    ) {
+                        TextButton(
+                            onClick = {
+                                siteDialogInitial = site
+                                siteDialogOpen = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) { Text(L10n.get(language, "editSite")) }
+                        TextButton(
+                            onClick = {
+                                onDataChange(LedgerActions.setSiteActive(data, site.id, !site.active))
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) {
+                            Text(L10n.get(language, if (site.active) "archive" else "reactivate"))
                         }
-                        TextButton(onClick = {
-                            siteDialogInitial = site
-                            siteDialogOpen = true
-                        }) { Text(L10n.get(language, "editSite")) }
-                        TextButton(onClick = {
-                            onDataChange(LedgerActions.setSiteActive(data, site.id, !site.active))
-                        }) { Text(L10n.get(language, if (site.active) "archive" else "reactivate")) }
                     }
+                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(6.dp))
                 Button(onClick = {
                     siteDialogInitial = null
                     siteDialogOpen = true
@@ -77,29 +99,48 @@ fun SetupScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
             SectionCard(L10n.get(language, "manageMaistries")) {
                 data.maistries.forEach { maistry ->
                     val phone = maistry.phone
-                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                        Text(maistry.name, style = MaterialTheme.typography.titleSmall)
-                        Text(L10n.get(language, "settlementDay") + ": " + L10n.day(language, maistry.settlementDay))
-                        phone?.let { Text(it) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (!phone.isNullOrBlank()) {
-                                TextButton(onClick = {
+                    ManagementCard(
+                        title = maistry.name,
+                        active = maistry.active,
+                        language = language,
+                        details = {
+                            ManagementDetail(
+                                L10n.get(language, "settlementDay") + ": " +
+                                    L10n.day(language, maistry.settlementDay),
+                            )
+                            phone?.let {
+                                ManagementDetail(L10n.get(language, "phoneLabel") + ": " + it)
+                            }
+                        },
+                    ) {
+                        if (!phone.isNullOrBlank()) {
+                            TextButton(
+                                onClick = {
                                     context.startActivity(
                                         Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone.orEmpty(), null)),
                                     )
-                                }) { Text(L10n.get(language, "call")) }
-                            }
-                            TextButton(onClick = {
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) { Text(L10n.get(language, "call")) }
+                        }
+                        TextButton(
+                            onClick = {
                                 maistryDialogInitial = maistry
                                 maistryDialogOpen = true
-                            }) { Text(L10n.get(language, "editMaistry")) }
-                            TextButton(onClick = {
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) { Text(L10n.get(language, "editMaistry")) }
+                        TextButton(
+                            onClick = {
                                 onDataChange(LedgerActions.setMaistryActive(data, maistry.id, !maistry.active))
-                            }) { Text(L10n.get(language, if (maistry.active) "archive" else "reactivate")) }
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) {
+                            Text(L10n.get(language, if (maistry.active) "archive" else "reactivate"))
                         }
                     }
+                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(6.dp))
                 Button(onClick = {
                     maistryDialogInitial = null
                     maistryDialogOpen = true
@@ -116,26 +157,45 @@ fun SetupScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
                             FilterChip(
                                 selected = roleListMaistry?.id == maistry.id,
                                 onClick = { roleListMaistryId = maistry.id },
-                                label = { Text(maistry.name) },
+                                label = { Text(maistry.name, maxLines = 1, softWrap = false) },
                             )
                         }
                     }
                     roleListMaistry?.let { selectedMaistry ->
                         data.rolesFor(selectedMaistry.id).forEach { role ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(role.name(language))
-                                    Text(Money.format(role.dailyRate.toDouble()) + " · " + L10n.get(language, if (role.active) "active" else "archived"))
+                            ManagementCard(
+                                title = role.name(language),
+                                active = role.active,
+                                language = language,
+                                trailing = {
+                                    Text(
+                                        text = Money.format(role.dailyRate.toDouble()) + " / " +
+                                            L10n.get(language, "day"),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                },
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        roleDialogInitial = role
+                                        roleDialogMaistryId = selectedMaistry.id
+                                        roleDialogOpen = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                ) { Text(L10n.get(language, "editRole")) }
+                                TextButton(
+                                    onClick = {
+                                        onDataChange(LedgerActions.setRoleActive(data, role.id, !role.active))
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                ) {
+                                    Text(L10n.get(language, if (role.active) "archive" else "reactivate"))
                                 }
-                                TextButton(onClick = {
-                                    roleDialogInitial = role
-                                    roleDialogMaistryId = selectedMaistry.id
-                                    roleDialogOpen = true
-                                }) { Text(L10n.get(language, "editRole")) }
-                                TextButton(onClick = {
-                                    onDataChange(LedgerActions.setRoleActive(data, role.id, !role.active))
-                                }) { Text(L10n.get(language, if (role.active) "archive" else "reactivate")) }
                             }
+                            Spacer(Modifier.height(6.dp))
                         }
                         Button(onClick = {
                             roleDialogInitial = null
@@ -205,4 +265,53 @@ fun SetupScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
             },
         )
     }
+}
+
+/** Two stable rows keep long Tamil names and rates from squeezing the actions. */
+@Composable
+private fun ManagementCard(
+    title: String,
+    active: Boolean,
+    language: AppLanguage,
+    details: (@Composable ColumnScope.() -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        details?.invoke(this)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    LedgerStatusChip(active, language)
+                }
+                trailing?.invoke(this)
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+    }
+}
+
+@Composable
+private fun ManagementDetail(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

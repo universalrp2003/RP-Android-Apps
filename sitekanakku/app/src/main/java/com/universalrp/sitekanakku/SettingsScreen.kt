@@ -34,6 +34,8 @@ fun SettingsScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
     val language = data.settings.language
     val context = LocalContext.current
     var aboutOpen by remember { mutableStateOf(false) }
+    var businessName by remember(data.businessName) { mutableStateOf(data.businessName.orEmpty()) }
+    var businessContact by remember(data.businessContact) { mutableStateOf(data.businessContact.orEmpty()) }
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -71,6 +73,30 @@ fun SettingsScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
     ) {
         item {
             ScreenHeader(L10n.get(language, "settings"), L10n.get(language, "settingsDescription"))
+        }
+        item {
+            SectionCard(L10n.get(language, "businessProfile")) {
+                LedgerTextField(
+                    value = businessName,
+                    onValueChange = { businessName = it },
+                    label = L10n.get(language, "businessOwnerName"),
+                )
+                Spacer(Modifier.height(8.dp))
+                LedgerTextField(
+                    value = businessContact,
+                    onValueChange = { businessContact = it },
+                    label = L10n.get(language, "businessContact"),
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        onDataChange(
+                            LedgerActions.updateBusinessProfile(data, businessName, businessContact),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(L10n.get(language, "save")) }
+            }
         }
         item {
             SectionCard(L10n.get(language, "language")) {

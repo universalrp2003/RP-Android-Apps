@@ -101,7 +101,9 @@ fun SettlementScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
                         FilterChip(
                             selected = preset == item,
                             onClick = { preset = item },
-                            label = { Text(L10n.get(language, presetKey(item))) },
+                            label = {
+                                Text(L10n.get(language, presetKey(item)), maxLines = 1, softWrap = false)
+                            },
                         )
                     }
                 }
@@ -109,7 +111,7 @@ fun SettlementScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
             if (preset == SettlementRangePreset.CUSTOM) {
                 item {
                     DatePickerButton(
-                        L10n.get(language, "customRange") + " " + L10n.get(language, "date"),
+                        L10n.get(language, "from"),
                         customStart,
                         {
                             customStart = it
@@ -119,7 +121,7 @@ fun SettlementScreen(data: LedgerData, onDataChange: (LedgerData) -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     DatePickerButton(
-                        L10n.get(language, "customRange") + " " + L10n.get(language, "date"),
+                        L10n.get(language, "to"),
                         customEnd,
                         {
                             customEnd = it

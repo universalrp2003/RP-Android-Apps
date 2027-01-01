@@ -285,4 +285,14 @@ object LedgerActions {
 
     fun setDarkTheme(data: LedgerData, dark: Boolean): LedgerData =
         data.copy(settings = data.settings.copy(darkTheme = dark))
+
+    /** Save the optional business/owner identity without requiring either field. */
+    fun updateBusinessProfile(
+        data: LedgerData,
+        name: String?,
+        phoneAddress: String?,
+    ): LedgerData = data.copy(
+        businessName = optional(name),
+        businessContact = optional(phoneAddress),
+    )
 }

@@ -1,7 +1,5 @@
 package com.universalrp.sitekanakku
 
-import java.time.LocalDate
-
 /** The same Unicode text is used for WhatsApp and for the PDF layout. */
 object ExportText {
     fun settlementText(
@@ -9,10 +7,54 @@ object ExportText {
         maistry: Maistry,
         range: DateRange,
         language: AppLanguage,
-    ): String {
+    ): String = (reportHeader(data, "whatsappReport", language) +
+        settlementBody(data, maistry, range, language)).joinToString("\n")
+
+    fun settlementPdfText(
+        data: LedgerData,
+        maistry: Maistry,
+        range: DateRange,
+        language: AppLanguage,
+    ): String = (reportHeader(data, "pdfReport", language) + listOf("") +
+        settlementBody(data, maistry, range, language)).joinToString("\n")
+
+    fun siteText(
+        data: LedgerData,
+        site: Site,
+        range: DateRange,
+        language: AppLanguage,
+    ): String = (reportHeader(data, "whatsappReport", language) +
+        siteBody(data, site, range, language)).joinToString("\n")
+
+    fun sitePdfText(
+        data: LedgerData,
+        site: Site,
+        range: DateRange,
+        language: AppLanguage,
+    ): String = (reportHeader(data, "pdfReport", language) + listOf("") +
+        siteBody(data, site, range, language)).joinToString("\n")
+
+    /** Business name is always first; contact and report title form the export banner. */
+    private fun reportHeader(
+        data: LedgerData,
+        reportTitleKey: String,
+        language: AppLanguage,
+    ): List<String> {
+        val lines = mutableListOf<String>()
+        data.businessName?.takeIf { it.isNotBlank() }?.let { lines += it }
+        data.businessContact?.takeIf { it.isNotBlank() }?.let { lines += it }
+        lines += L10n.get(language, reportTitleKey)
+        return lines
+    }
+
+    private fun settlementBody(
+        data: LedgerData,
+        maistry: Maistry,
+        range: DateRange,
+        language: AppLanguage,
+    ): List<String> {
         val result = SettlementCalculator.calculate(data, maistry.id, range)
         val lines = mutableListOf(
-            L10n.get(language, "whatsappReport"),
             L10n.get(language, "maistry") + ": " + maistry.name,
             L10n.get(language, "date") + ": " + rangeLabel(range, language),
             "",
@@ -40,31 +82,22 @@ object ExportText {
         }
         lines += L10n.get(language, "previousCarryForward") + ": " + Money.format(result.previousCarryForward)
         lines += L10n.get(language, "netPayable") + ": " + Money.format(result.netPayable)
-        return lines.joinToString("\n")
+        return lines
     }
 
-    fun settlementPdfText(
-        data: LedgerData,
-        maistry: Maistry,
-        range: DateRange,
-        language: AppLanguage,
-    ): String = L10n.get(language, "pdfReport") + "\n\n" +
-        settlementText(data, maistry, range, language)
-
-    fun siteText(
+    private fun siteBody(
         data: LedgerData,
         site: Site,
         range: DateRange,
         language: AppLanguage,
-    ): String {
+    ): List<String> {
         val report = SiteReportCalculator.calculate(data, site.id, range)
         val lines = mutableListOf(
-            L10n.get(language, "whatsappReport"),
             L10n.get(language, "site") + ": " + site.name,
             L10n.get(language, "date") + ": " + rangeLabel(range, language),
         )
-        if (!site.clientName.isNullOrBlank()) lines += L10n.get(language, "clientName") + ": " + site.clientName
-        if (!site.location.isNullOrBlank()) lines += L10n.get(language, "location") + ": " + site.location
+        if (!site.clientName.isNullOrBlank()) lines += L10n.get(language, "client") + ": " + site.clientName
+        if (!site.location.isNullOrBlank()) lines += L10n.get(language, "locationLabel") + ": " + site.location
         lines += ""
         lines += L10n.get(language, "roleWise")
         if (report.roleBreakdowns.isEmpty()) {
@@ -93,15 +126,8 @@ object ExportText {
         lines += ""
         lines += L10n.get(language, "workerDays") + ": " + Money.formatCount(report.totalWorkerDays)
         lines += L10n.get(language, "laborCost") + ": " + Money.format(report.totalLaborCost)
-        return lines.joinToString("\n")
+        return lines
     }
-
-    fun sitePdfText(
-        data: LedgerData,
-        site: Site,
-        range: DateRange,
-        language: AppLanguage,
-    ): String = L10n.get(language, "pdfReport") + "\n\n" + siteText(data, site, range, language)
 
     private fun roleLine(data: LedgerData, role: RoleTotal, language: AppLanguage): String {
         val rates = role.rateSnapshots.joinToString("/") { Money.format(it.toDouble()) }

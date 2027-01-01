@@ -136,6 +136,10 @@ data class LedgerData(
     val attendanceEntries: List<AttendanceEntry> = emptyList(),
     val cashTransactions: List<CashTransaction> = emptyList(),
     val settings: LedgerSettings = LedgerSettings(),
+    /** Optional business/owner identity printed on the home screen and exports. */
+    val businessName: String? = null,
+    /** Optional phone number and/or address, kept together as requested by the owner. */
+    val businessContact: String? = null,
 ) {
     fun site(id: String): Site? = sites.firstOrNull { it.id == id }
     fun maistry(id: String): Maistry? = maistries.firstOrNull { it.id == id }
