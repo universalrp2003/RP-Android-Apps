@@ -26,7 +26,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('tamilan-store-v0.35', 'Tamilan-Store-v0.35.apk', '0.35', 1385267, '04e61e615360d6fcd46165d49038318d2b76a2820599235c51814999a4322b2c'),
             ('elderly-launcher-v1.9', 'Elderly-Launcher-v1.9.apk', '1.9', 1093887, 'dcf6615699624102556a65378242a1318ab91a69087fabff60a8eb9b132dc9bb'),
             ('voice-notes-v1.3.5', 'Voice-Notes-v1.3.5.apk', '1.3.5', 1952870, '913c2f27977a5024377a17ae6160bb9730d292f73b375fbb061139b45102b1fe'),
-            ('live-guard-v3.22', 'CleanSweep-v3.22.apk', '3.22', 2892852, 'a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3'),
+            ('live-guard-v3.23', 'CleanSweep-v3.23.apk', '3.23', 2923652, '5f9bd6233099c318197743811c5e8d090f264adfa23aed1ba8b0c3e888429714'),
             ('ramesh-radio-v1.35', 'Ramesh-Radio-v1.35.apk', '1.35', 2774741, 'f27eb7adb96dc356e63a951e2500a6ddfd8f8c10838bf607b5910f59e578c0f4'),
             ('pulseeq-v1.15', 'PulseEQ-v1.15.apk', '1.15', 1449946, '8d7f5317949636fcfee5e5d184036161d1b5f0ee41e5c404de34515ea7af9e70'),
             ('rp-vocal-remover-studio-v0.1.17', 'RP-Vocal-Remover-Studio-v0.1.17.apk', '0.1.17', 22773778, '025975e7938cd139ea8c803b2ae2568d7b85495049b90bb7d1555b70fe1959bb'),

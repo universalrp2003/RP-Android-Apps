@@ -2,6 +2,15 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — Live Guard 3.23 / code 128 (1 January 2027)
+
+- [Live Guard 3.23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.23): [CleanSweep-v3.23.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.23/CleanSweep-v3.23.apk), 2,923,652 bytes, SHA-256 `5f9bd6233099c318197743811c5e8d090f264adfa23aed1ba8b0c3e888429714`. Notes: `releases/live-guard-v3.23.md`.
+- The bulletin now manages its own sources: five verified feeds replace nine that had stopped answering, and a feed failing with 403/404/5xx rests for six hours instead of spending mobile data on every cycle. All 38 Tamil Nadu districts count as state news, and the saved Home Place gets a news feed of its own, read first.
+- New daily price alerts (fuel, gold, silver, groceries) fetched by [`.github/workflows/liveguard-daily-prices.yml`](.github/workflows/liveguard-daily-prices.yml) into `daily-prices.json` on the `daily-prices` branch — an item is spoken only when its number carries today's date.
+- Speech and defaults: no section labels between stories, `FlowRow` playback controls with Replay, night headlines on, price alerts on, earphones-only switch off by default, and the morning briefing no longer reads the battery.
+- **0 new permissions, 0 new dependencies**, bilingual Tamil/English. The floating magnifier lens that existed mid-branch was removed before release (`b6dfe3ce3`); nothing in this build can see the screen.
+- Not installed on a phone before publication — CI built, tested, badging-checked and hash-verified the published bytes.
+
 ## Published — RP Astrology 0.8.22 / code 49 (31 December 2026)
 
 - [RP Astrology 0.8.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22): [RP-Astrology-v0.8.22.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk), 12,353,214 bytes, SHA-256 `7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88`. Notes: `releases/rp-astrology-v0.8.22.md`.
