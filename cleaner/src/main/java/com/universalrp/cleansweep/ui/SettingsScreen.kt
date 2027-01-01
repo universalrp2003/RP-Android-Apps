@@ -613,6 +613,33 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                         )
                     }
+                    // v3.23: the magnifier lens, immediately below the floating volume button, and on
+                    // its own switch on purpose. The two overlays share nothing but the size of a
+                    // finger: the volume button only needs overlay access, while the lens additionally
+                    // asks Android for screen capture. One combined switch would mean an owner who
+                    // wants one cannot have it without the other.
+                    SettingSwitch(
+                        title = tr("Floating magnifier lens"),
+                        subtitle = tr("A draggable round handle that magnifies the screen just above it. The first tap asks Android for permission to capture the screen. Nothing is saved or sent."),
+                        checked = state.floatingLens,
+                        onCheckedChange = { vm.setFloatingLens(it) },
+                    )
+                    if (state.floatingLens && !state.statusPillAllowed) {
+                        Text(
+                            tr("The lens handle needs the same overlay permission as the volume button. Screen capture is asked for separately, when you tap the handle."),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = WarnAmber,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        )
+                    }
+                    if (state.floatingLens && state.statusPillAllowed) {
+                        Text(
+                            tr("Tap the handle to open the lens and drag it to move. The 2x, 3x and 4x buttons sit beside it, and Close stops the capture completely."),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        )
+                    }
                 }
             }
 

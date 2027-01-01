@@ -64,6 +64,14 @@
         android:name="android.permission.FOREGROUND_SERVICE"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!--
+      v3.23: the optional floating magnifier lens. Android requires an app that captures the screen to
+      say so in the manifest twice - once for the foreground service type, once for the permission that
+      allows that type - and to show a visible notification while it runs. The lens is the only thing
+      in Live Guard that uses MediaProjection, it is off by default, and there is still no Accessibility
+      service anywhere in this app: a magnifier reads pixels off the display, not other apps' windows.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <!--
       The optional "watt reading beside the clock": Android offers no API for a third-party
@@ -139,7 +147,33 @@
             v1.3: no Accessibility service. CleanSweep never asks for the
             "Accessibility" permission and never automates taps in other apps.
             App caches are cleared through the guided two-tap flow instead.
+            v3.23 repeats it deliberately: the floating magnifier lens does NOT reintroduce one. It is
+            an overlay plus a MediaProjection capture the owner starts by tapping the handle.
         -->
+
+        <!--
+            v3.23: the lens consent trampoline. Invisible, never in Recents, and the only place the
+            capture permission dialog is asked for - Android will not accept that request from a
+            service, and will not accept a mediaProjection foreground service started from the
+            background. No UI of its own: the system's consent dialog is the whole screen.
+        -->
+        <activity
+            android:name=".ui.LensPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!--
+            v3.23: the floating magnifier lens capture. Runs only between the owner's consent and the
+            close button; releasing the virtual display, stopping the projection and removing the
+            overlay all happen in onDestroy. Nothing is written to disk and nothing is sent anywhere.
+        -->
+        <service
+            android:name=".notify.LensProjectionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!--
             The charging status card. It only runs while the charger is connected, shows
