@@ -10,7 +10,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -29,7 +32,7 @@ import android.widget.ImageView
 import androidx.core.app.ServiceCompat
 import com.universalrp.cleansweep.R
 import com.universalrp.cleansweep.data.Lang
-import java.nio.ByteOrder
+import java.nio.ByteBuffer
 
 /**
  * The capture half of the floating magnifier lens.
@@ -52,6 +55,9 @@ import java.nio.ByteOrder
 class LensProjectionService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
+
+    /** Nearest neighbour, deliberately: a filtered upscale of sub-pixel text turns to grey mush. */
+    private val nearestPaint = Paint().apply { isFilterBitmap = false }
     private var worker: HandlerThread? = null
     private var workerHandler: Handler? = null
     private var projection: MediaProjection? = null
@@ -61,8 +67,8 @@ class LensProjectionService : Service() {
     private var lensParams: WindowManager.LayoutParams? = null
     private var windowManager: WindowManager? = null
     private var bitmap: Bitmap? = null
-    private var sourceRow: IntArray? = null
-    private var paintRow: IntArray? = null
+    private var cropBitmap: Bitmap? = null
+    private var cropBytes: ByteArray? = null
     private var lastFrameMs = 0L
 
     @Volatile private var zoom = LensGeometry.DEFAULT_ZOOM
@@ -177,8 +183,6 @@ class LensProjectionService : Service() {
             params.width = lensWidthPx
             params.height = lensHeightPx
             bitmap = Bitmap.createBitmap(lensWidthPx, lensHeightPx, Bitmap.Config.ARGB_8888)
-            sourceRow = null
-            paintRow = null
         }
         if (bitmap == null) bitmap = Bitmap.createBitmap(lensWidthPx, lensHeightPx, Bitmap.Config.ARGB_8888)
         val screen = LensGeometry.Frame(screenWidthPx, screenHeightPx)
@@ -221,7 +225,7 @@ class LensProjectionService : Service() {
         projection = granted
         val thread = HandlerThread("cleansweep-lens").also { it.start() }
         worker = thread
-        workerHandler = Handler(it.looper)
+        workerHandler = Handler(thread.looper)
         runCatching { granted.registerCallback(callback, workerHandler ?: main) }
         bitmap = Bitmap.createBitmap(lensWidthPx, lensHeightPx, Bitmap.Config.ARGB_8888)
         val imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -279,25 +283,30 @@ class LensProjectionService : Service() {
         )
         val plane = image.planes.firstOrNull() ?: return
         if (plane.pixelStride != 4) return // an unexpected packing: keep the last good frame
-        val pixels = plane.buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val planeBuffer = plane.buffer
         val rowStride = plane.rowStride
-        // Two row buffers, reused. A frame is thirty of these a second and the lens never changes size
-        // within one, so allocating inside the loop is the one way to make this file collect garbage.
-        val line = sourceRow?.takeIf { it.size >= crop.width } ?: IntArray(crop.width).also { sourceRow = it }
-        val out = paintRow?.takeIf { it.size >= lensWidthPx } ?: IntArray(lensWidthPx).also { paintRow = it }
-        for (y in 0 until lensHeightPx) {
-            // Nearest-neighbour row pick: a small zoom shows more screen per lens row, so several lens
-            // rows can read from the same source row.
-            val sourceY = crop.y + (y.toLong() * crop.height / lensHeightPx).toInt()
+        val needed = crop.width * crop.height * 4
+        // Reallocated only when the zoom changes, which is the only thing that changes the crop size.
+        val bytes = cropBytes?.takeIf { it.size == needed } ?: ByteArray(needed).also { cropBytes = it }
+        val small = cropBitmap?.takeIf { it.width == crop.width && it.height == crop.height }
+            ?: Bitmap.createBitmap(crop.width, crop.height, Bitmap.Config.ARGB_8888).also { cropBitmap = it }
+        val rowBytes = crop.width * 4
+        // Row by row, straight out of the plane: the platform hands RGBA_8888 pixels in the order the
+        // bitmap format already wants, so this is a copy, not a conversion. Nothing outside the crop is
+        // ever read into the app's own memory.
+        for (y in 0 until crop.height) {
+            val sourceY = crop.y + y
             if (sourceY >= captureHeightPx) break
-            val offset = sourceY * rowStride + crop.x * 4
-            if (offset < 0 || offset + crop.width * 4 > pixels.capacity()) break
-            pixels.position(offset)
-            pixels.getIntArray(line, 0, crop.width)
-            for (x in 0 until lensWidthPx) {
-                out[x] = line[(x.toLong() * crop.width / lensWidthPx).toInt().coerceIn(0, crop.width - 1)]
-            }
-            target.setPixels(out, 0, lensWidthPx, 0, y, lensWidthPx, 1)
+            val from = sourceY * rowStride + crop.x * 4
+            if (from < 0 || from + rowBytes > planeBuffer.limit()) break
+            planeBuffer.position(from)
+            planeBuffer.get(bytes, y * rowBytes, rowBytes)
+        }
+        runCatching { small.copyPixelsFromBuffer(ByteBuffer.wrap(bytes)) }.onFailure { return }
+        // One scaled blit, no filtering: nearest neighbour, so the edges of glyphs stay edges.
+        runCatching {
+            val canvas = Canvas(target)
+            canvas.drawBitmap(small, null, Rect(0, 0, target.width, target.height), nearestPaint)
         }
         main.post { runCatching { lens?.invalidate() } }
     }
@@ -334,8 +343,8 @@ class LensProjectionService : Service() {
         lensParams = null
         windowManager = null
         bitmap = null
-        sourceRow = null
-        paintRow = null
+        cropBitmap = null
+        cropBytes = null
     }
 
     private fun buildNotification(): Notification {

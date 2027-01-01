@@ -193,7 +193,6 @@ object FloatingLensControl {
                 minHeight = dp(context, 32)
                 minimumWidth = dp(context, 40)
                 minimumHeight = dp(context, 32)
-                setContentPadding(dp(context, 4), 0, dp(context, 4), 0)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 contentDescription = Lang.forContext(context, "Magnify $label")
                 setOnClickListener {
@@ -213,7 +212,6 @@ object FloatingLensControl {
             minHeight = dp(context, 32)
             minimumWidth = dp(context, 34)
             minimumHeight = dp(context, 32)
-            setContentPadding(dp(context, 4), 0, dp(context, 4), 0)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             contentDescription = Lang.forContext(context, "Close the magnifier lens")
             setOnClickListener { closeLens(context) }
