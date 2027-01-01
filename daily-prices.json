@@ -1,6 +1,6 @@
 {
   "schema": "liveguard-daily-prices/1",
-  "generated_at_utc": "2027-01-01T10:54:55Z",
+  "generated_at_utc": "2027-01-01T13:40:56Z",
   "timezone": "Asia/Kolkata",
   "date_ist": "2027-01-01",
   "items": [
@@ -36,10 +36,10 @@
       "unit": "₹/g",
       "label_en": "Gold 22K (916)",
       "label_ta": "22 காரட் தங்கம்",
-      "price": null,
+      "price": 11550.0,
       "prev_price": null,
-      "date": null,
-      "source": "",
+      "date": "2027-01-01",
+      "source": "www.bankbazaar.com",
       "delta": null,
       "delta_pct": null
     },
@@ -49,10 +49,10 @@
       "unit": "₹/g",
       "label_en": "Gold 24K (999)",
       "label_ta": "24 காரட் தங்கம்",
-      "price": null,
+      "price": 12128.0,
       "prev_price": null,
-      "date": null,
-      "source": "",
+      "date": "2027-01-01",
+      "source": "www.bankbazaar.com",
       "delta": null,
       "delta_pct": null
     },
@@ -62,12 +62,12 @@
       "unit": "₹/g",
       "label_en": "Silver 999",
       "label_ta": "வெள்ளி",
-      "price": 230.42,
+      "price": 160.0,
       "prev_price": 230.42,
       "date": "2027-01-01",
-      "source": "www.ibjarates.com",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "www.bankbazaar.com",
+      "delta": -70.42,
+      "delta_pct": -30.5616
     },
     {
       "key": "rice",
@@ -75,12 +75,12 @@
       "unit": "₹/kg",
       "label_en": "Rice",
       "label_ta": "அரிசி",
-      "price": 48.41,
+      "price": 90.0,
       "prev_price": 48.41,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "www.livechennai.com",
+      "delta": 41.59,
+      "delta_pct": 85.912
     },
     {
       "key": "dal",
@@ -88,12 +88,12 @@
       "unit": "₹/kg",
       "label_en": "Dal",
       "label_ta": "பருப்பு",
-      "price": 96.83,
+      "price": 149.0,
       "prev_price": 96.83,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "www.livechennai.com",
+      "delta": 52.17,
+      "delta_pct": 53.8779
     },
     {
       "key": "oil",
@@ -101,12 +101,12 @@
       "unit": "₹/kg",
       "label_en": "Cooking oil",
       "label_ta": "சமையல் எண்ணெய்",
-      "price": 212.46,
+      "price": 212.28,
       "prev_price": 212.46,
       "date": "2027-01-01",
       "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "delta": -0.18,
+      "delta_pct": -0.0847
     },
     {
       "key": "tomato",
@@ -114,12 +114,12 @@
       "unit": "₹/kg",
       "label_en": "Tomato",
       "label_ta": "தக்காளி",
-      "price": 31.89,
+      "price": 29.0,
       "prev_price": 31.89,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "vegetablemarketprice.com",
+      "delta": -2.89,
+      "delta_pct": -9.0624
     },
     {
       "key": "onion",
@@ -127,12 +127,12 @@
       "unit": "₹/kg",
       "label_en": "Onion",
       "label_ta": "வெங்காயம்",
-      "price": 41.01,
+      "price": 39.0,
       "prev_price": 41.01,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "vegetablemarketprice.com",
+      "delta": -2.01,
+      "delta_pct": -4.9012
     },
     {
       "key": "small_onion",
@@ -140,10 +140,10 @@
       "unit": "₹/kg",
       "label_en": "Small onion",
       "label_ta": "சின்ன வெங்காயம்",
-      "price": null,
+      "price": 77.0,
       "prev_price": null,
-      "date": null,
-      "source": "",
+      "date": "2027-01-01",
+      "source": "vegetablemarketprice.com",
       "delta": null,
       "delta_pct": null
     },
@@ -153,12 +153,38 @@
       "unit": "₹/kg",
       "label_en": "Potato",
       "label_ta": "உருளைக்கிழங்கு",
-      "price": 22.29,
+      "price": 31.0,
       "prev_price": 22.29,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "vegetablemarketprice.com",
+      "delta": 8.71,
+      "delta_pct": 39.0758
+    },
+    {
+      "key": "drumstick",
+      "category": "produce",
+      "unit": "₹/kg",
+      "label_en": "Drumstick",
+      "label_ta": "முருங்கைக்காய்",
+      "price": 77.0,
+      "prev_price": null,
+      "date": "2027-01-01",
+      "source": "vegetablemarketprice.com",
+      "delta": null,
+      "delta_pct": null
+    },
+    {
+      "key": "coconut",
+      "category": "produce",
+      "unit": "₹/kg",
+      "label_en": "Coconut",
+      "label_ta": "தேங்காய்",
+      "price": 72.0,
+      "prev_price": null,
+      "date": "2027-01-01",
+      "source": "vegetablemarketprice.com",
+      "delta": null,
+      "delta_pct": null
     }
   ],
   "note": "Public price pages, fetched by GitHub Actions. An item keeps the date it was read on, so a source being down never looks like today's price."
