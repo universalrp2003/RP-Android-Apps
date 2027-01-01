@@ -135,14 +135,17 @@ class ReleaseGateTests(unittest.TestCase):
         # CompactWidgetPolicyTest and DisasterWidgetCacheTest, moving the pinned total to 995. Live Guard 3.20 adds the Margazhi boundary test.
         # v3.23 adds five suites (feed backoff, daily prices, TN districts, bulletin progress,
         # today's read batch) and grows NewsPlaybackPlanTest and BriefingsTest with the skip / replay /
-        # price / forecast cases: +73 cases over the 3.22 gate. The v3.23 review added NewsLocalPlaceTest
+        # price / forecast cases: +73 cases over the 3.22 gate. v3.24 is +12 cases and a 107th suite
+        # (DailyPricesParseTest parses the published price file on Android's org.json; two more cases
+        # in DailyPricesPolicyTest pin the one-rupee-sign row and the corrected Tamil names). The
+        # v3.23 review added NewsLocalPlaceTest
         # and three cases for the saved place's own news feed. The magnifier lens then arrived with
         # LensGeometryTest (12 cases) and left again before release: Android 16 hands a MediaProjection
         # client a per-session "share one app" chooser, so a reading aid that follows the finger would
         # mean a system dialog on every use. Same numbers as
         # tools/verify_cleaner_next_update_source.py, which is the point of pinning them twice.
-        self.assertEqual(1096, sum(expected.values()))
-        self.assertEqual(106, len(expected))
+        self.assertEqual(1108, sum(expected.values()))
+        self.assertEqual(107, len(expected))
         self.assertNotIn('assembleRelease', s)
 
     def test_candidate_gate_keeps_installed_bytes_before_instrumentation(self):

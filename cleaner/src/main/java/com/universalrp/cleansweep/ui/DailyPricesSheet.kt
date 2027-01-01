@@ -21,6 +21,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,23 @@ internal fun DailyPricesSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snapshot = remember(revision, busy) { DailyPricesRepo.cached(c) }
     val today = DailyPricesPolicy.istDate(System.currentTimeMillis())
+
+    // v3.24: opening the sheet now loads the rates instead of waiting for a tap. The cache starts
+    // empty on a fresh install and goes stale after two hours, so an owner who opened the price
+    // screen for the first time saw eleven "Unavailable" rows and a button they had to know about.
+    // force = false keeps the producer's own rhythm: `refresh` no-ops inside its one-hour window, so
+    // reopening the sheet a second later costs no request. A failed fetch leaves the previous cache
+    // alone, which is the rule this feature follows everywhere else.
+    LaunchedEffect(Unit) {
+        if (snapshot.items.isEmpty() || snapshot.stale) {
+            busy = true
+            withContext(Dispatchers.IO) {
+                runCatching { DailyPricesRepo.refresh(c, force = false) }
+            }
+            busy = false
+            revision++
+        }
+    }
     val shown = listOf(
         "petrol", "diesel", "gold_22k", "gold_24k", "silver",
         "rice", "dal", "tomato", "onion", "small_onion", "potato",
@@ -147,7 +165,11 @@ internal fun DailyPricesSheet(onDismiss: () -> Unit) {
                     ) { Text(if (busy) tr("Refreshing…") else tr("Refresh now"), maxLines = 1, softWrap = false) }
                     OutlinedButton(
                         onClick = {
-                            message = DailyPricesRepo.previewSpeech(c, speakTa == com.universalrp.cleansweep.data.AppLang.TA, morning = false).ifBlank {
+                            // All categories, not the evening window: the preview is a question about
+                            // the feature, not a question about what time it is.
+                            message = DailyPricesRepo.previewSpeech(c,
+                                speakTa == com.universalrp.cleansweep.data.AppLang.TA,
+                                allCategories = true).ifBlank {
                                 if (tamil) "இன்று பேசுவதற்குப் போதுமான விலை மாற்றம் இல்லை."
                                 else "No price change big enough to speak today."
                             }
@@ -160,10 +182,8 @@ internal fun DailyPricesSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** ₹11,630 / ₹102.34 — always US grouping so the sheet and the spoken line print the same digits. */
-private fun rupee(value: Double): String =
-    if (value == value.toLong().toDouble()) String.format(java.util.Locale.US, "%,d", value.toLong())
-    else String.format(java.util.Locale.US, "%,.2f", value).trimEnd('0').trimEnd('.')
+/** ₹11,630 / ₹102.34 — the policy's own formatter, so the sheet and the spoken line cannot drift. */
+private fun rupee(value: Double): String = DailyPricesPolicy.rupee(value)
 
 private fun categoryLabel(category: DailyPricesPolicy.Category): String = when (category) {
     DailyPricesPolicy.Category.FUEL -> tr("Fuel")
@@ -178,8 +198,7 @@ private fun PriceRow(key: String, item: DailyPricesPolicy.Item?, today: String, 
         Text(name, Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium)
         val price = item?.price
         Text(
-            if (price == null) tr("Unavailable") else "₹" + rupee(price) +
-                (item.unit.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""),
+            if (price == null) tr("Unavailable") else DailyPricesPolicy.priceText(price, item.unit),
             Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium,
         )
         Text(

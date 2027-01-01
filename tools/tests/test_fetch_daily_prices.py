@@ -181,6 +181,118 @@ class CarriedForward(unittest.TestCase):
             self.assertIsNone(row["prev_price"], "a first reading has nothing to compare against yet")
 
 
+class UnitsAndFallbacks(unittest.TestCase):
+    """v3.24: the producer's own numbers were wrong, not the app's reading of them.
+
+    Two ways a source can be right and still be useless: it quotes a different unit than the one this
+    file publishes, or it goes away for a day. Both used to end the same way — a `null` price, which
+    the app can only show as "unknown" and refuse to speak.
+    """
+
+    def test_bullion_is_normalised_from_the_quoted_unit_to_rupees_per_gram(self):
+        # IBJA quotes gold per 10 g and silver per 1 kg; the file publishes ₹ per gram.
+        self.assertEqual(7300.0, f.per_gram("gold_22k", 73000.0))
+        self.assertEqual(7956.52, f.per_gram("gold_24k", 79565.2))
+        self.assertEqual(92.0, f.per_gram("silver", 92000.0))
+        # A figure already in grams is left alone — the window is what decides, not the key.
+        self.assertEqual(7250.0, f.per_gram("gold_22k", 7250.0))
+        self.assertEqual(112.0, f.per_gram("silver", 112.0))
+        # Groceries and fuel are never rescaled, and nothing is invented out of a None.
+        self.assertEqual(105.75, f.per_gram("petrol", 105.75))
+        self.assertEqual(78.0, f.per_gram("rice", 78.0))
+        self.assertIsNone(f.per_gram("gold_22k", None))
+
+    def test_a_per_10g_gold_page_now_produces_a_price_instead_of_a_null(self):
+        """Runs the *published* IBJA patterns, not a paraphrase of them. The old tail accepted only
+        "per g", so a number the page legitimately quoted per 10 g was read as nothing, and the old
+        anchor could not step over the "(916)" purity bracket that these pages put beside the karat."""
+        page = "<table><tr><td>Gold 22K (916)</td><td>₹73,000</td><td>per 10 g</td></tr></table>"
+        self.assertEqual(7300.0, f.read_price("gold_22k", page, f.SOURCES["gold_22k"][0][1]))
+        page24 = "<p>Gold Rate 24K (999) ₹79,565 per 10 grams today</p>"
+        self.assertEqual(7956.5, f.read_price("gold_24k", page24, f.SOURCES["gold_24k"][0][1]))
+
+    def test_a_per_kilogram_silver_page_produces_a_per_gram_price(self):
+        page = "<tr><td>Silver</td><td>₹92,000</td><td>per 1 kg</td></tr>"
+        self.assertEqual(92.0, f.read_price("silver", page, f.SOURCES["silver"][0][1]))
+
+    def test_a_bullion_number_without_a_unit_word_is_still_not_invented(self):
+        # The unit tail is what separates "₹73,000 per 10 g" from any other 73,000 on the page.
+        self.assertIsNone(f.read_price("gold_22k", "<p>22K gold ₹73,000 for the month</p>",
+                                      [r"22\s*(?:K|Carat|Karat|916)[^0-9]{0,80}" + f.PRICE + f.GOLD_UNIT]))
+
+    def test_scaled_bullion_still_has_to_clear_its_own_range(self):
+        # 730,000 per 10 g scales to 73,000 per gram, which is not a gold price in this country, so
+        # the scaling must not become a licence to publish nonsense.
+        self.assertFalse(f.sane("gold_22k", f.per_gram("gold_22k", 730_000.0)))
+
+    def test_bullion_has_a_second_source_after_ibja(self):
+        for key in ("gold_22k", "gold_24k", "silver"):
+            urls = [url for url, _ in f.SOURCES[key]]
+            self.assertGreaterEqual(len(urls), 2, key)
+            self.assertIn("bankbazaar.com", "".join(urls), key)
+
+    def test_small_onion_survives_a_missing_row_and_a_second_spelling(self):
+        urls = [url for url, _ in f.SOURCES["small_onion"]]
+        self.assertEqual(2, len(urls))
+        self.assertIn("livechennai.com", "".join(urls))
+        # Koyambedu writes it as a table row; the old pattern needed the price within 40 characters
+        # of the words and matched nothing on the page that was actually there.
+        row = "<tr><td>Small Onion</td><td>45</td><td>60</td></tr>"
+        self.assertEqual(45.0, f.read_price("small_onion", row, f.SOURCES["small_onion"][0][1]))
+        sambar = "<p>Sambar Onion (per kg) ₹ 58.00</p>"
+        self.assertEqual(58.0, f.read_price("small_onion", sambar, f.SOURCES["small_onion"][0][1]))
+
+    def test_the_tamil_labels_match_what_the_app_speaks(self):
+        """The producer writes the label into the file too, so both copies have to be right."""
+        self.assertEqual("உருளைக்கிழங்கு", f.CATALOG["potato"]["label_ta"])
+        self.assertEqual("சின்ன வெங்காயம்", f.CATALOG["small_onion"]["label_ta"])
+        self.assertEqual("வெங்காயம்", f.CATALOG["onion"]["label_ta"])
+
+    def labels_from(self, function):
+        """One of DailyPricesPolicy's `labelEn` / `labelTa` `when` blocks, as a dict."""
+        source = POLICY_SOURCE.read_text(encoding="utf-8")
+        block = re.search(r"fun " + function + r"\(key: String\): String = when \(key\) \{(.*?)\n    \}", source, re.S)
+        self.assertIsNotNone(block, function)
+        return dict(re.findall(r'"([^"]+)"\s*->\s*"([^"]*)"', block.group(1)))
+
+    def test_the_producer_and_the_app_still_agree_on_the_names(self):
+        """These two files name the same rows and get edited months apart, so drift has to be caught.
+
+        The producer's label also says where the number came from — "Petrol (Tamil Nadu)",
+        "Gold 22K (916)" — while the app's is the word a voice speaks, so equality is the wrong test
+        and a fuzzy containment test is worse: it passes by accident. What is pinned instead is exact
+        where exactness is real (the Tamil grocery names, which both files read aloud), and
+        identity-preserving elsewhere (each row's own word or karat number survives in both).
+        """
+        english, tamil = self.labels_from("labelEn"), self.labels_from("labelTa")
+        for key, meta in f.CATALOG.items():
+            self.assertIn(key, english, key)
+            self.assertIn(key, tamil, key)
+            self.assertTrue(meta["label_en"].strip() and meta["label_ta"].strip(), key)
+
+        # The strings the phone speaks in Tamil, for the rows the brief corrected.
+        for key in ("rice", "dal", "oil", "tomato", "onion", "small_onion", "potato"):
+            self.assertEqual(tamil[key], f.CATALOG[key]["label_ta"], key)
+
+        # Fuel: the producer's name begins with the word the app says, then adds the state.
+        for key in ("petrol", "diesel"):
+            self.assertTrue(f.CATALOG[key]["label_en"].startswith(english[key]), key)
+            self.assertTrue(f.CATALOG[key]["label_ta"].startswith(tamil[key]), key)
+
+        # Bullion: the karat number and the metal are the identity of the row, in both files.
+        for key, metal in (("gold_22k", "gold"), ("gold_24k", "gold"), ("silver", "silver")):
+            producer = f.CATALOG[key]["label_en"].lower()
+            self.assertIn(metal, producer, key)
+            self.assertIn(metal, english[key].lower(), key)
+        self.assertIn("22", f.CATALOG["gold_22k"]["label_en"])
+        self.assertIn("22", english["gold_22k"])
+        self.assertIn("24", f.CATALOG["gold_24k"]["label_en"])
+        self.assertIn("24", english["gold_24k"])
+
+        # No two rows may print the same word: the sheet lists them together.
+        self.assertEqual(len(f.CATALOG), len({m["label_en"] for m in f.CATALOG.values()}))
+        self.assertEqual(len(f.CATALOG), len({m["label_ta"] for m in f.CATALOG.values()}))
+
 class MisParseDefence(unittest.TestCase):
     def test_the_range_check_rejects_the_numbers_a_mis_parse_produces(self):
         self.assertTrue(f.sane("petrol", 105.5))

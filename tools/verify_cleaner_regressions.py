@@ -72,7 +72,12 @@ EXPECTED = {
     # does not wait for headphones, and that nothing in the build can capture the screen at all — the
     # magnifier lens was removed before release, and its absence is what is asserted now.
     "com.universalrp.cleansweep.data.LiveGuard323DefaultsTest": 7,
-    "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 15,
+    "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 17,
+    # v3.24: the published `daily-prices.json` parsed through Android's own org.json (the bug this
+    # suite exists for), the sheet's one-rupee-sign rows, a JSON null that must not read as the word
+    # "null", and a "Preview speech" that checks every enabled category. +2 cases also land in
+    # DailyPricesPolicyTest: the unit suffix and the two corrected Tamil names.
+    "com.universalrp.cleansweep.data.DailyPricesParseTest": 10,
     "com.universalrp.cleansweep.data.TamilNaduDistrictsPolicyTest": 10,
     "com.universalrp.cleansweep.voice.NewsPlaybackProgressTest": 9,
     "com.universalrp.cleansweep.voice.NewsReadBatchTest": 8,
