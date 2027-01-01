@@ -227,7 +227,7 @@ def main():
     # 3.14: +7 Wi-Fi percentage cases and +5 Wi-Fi pill cases.
     # v3.23: +73 required cases (5 new sources, and the bulletin-plan and briefing suites grew with
     # the skip/replay/price work).
-    require(sum(expected.values()) == 1101 and len(expected) == 106, 'Future required regression gate count differs')
+    require(sum(expected.values()) == 1107 and len(expected) == 107, 'Future required regression gate count differs')
     for name, count in expected.items():
         path = ROOT/'cleaner/src/test/java'/Path(*name.split('.')).with_suffix('.kt')
         require(path.is_file() and len(re.findall(r'@Test\b', path.read_text())) == count, 'Required test source missing: ' + name)

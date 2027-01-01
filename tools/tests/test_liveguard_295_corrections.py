@@ -139,8 +139,8 @@ class ReleaseGateTests(unittest.TestCase):
         # and LensGeometryTest and three cases for the saved place's own news feed: +15 more, 105 suites
         # and 1086 cases. Same numbers as tools/verify_cleaner_next_update_source.py, which is the point
         # of pinning them twice.
-        self.assertEqual(1101, sum(expected.values()))
-        self.assertEqual(106, len(expected))
+        self.assertEqual(1107, sum(expected.values()))
+        self.assertEqual(107, len(expected))
         self.assertNotIn('assembleRelease', s)
 
     def test_candidate_gate_keeps_installed_bytes_before_instrumentation(self):
