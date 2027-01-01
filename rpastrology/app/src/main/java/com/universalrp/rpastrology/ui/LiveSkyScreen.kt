@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -60,7 +62,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +78,9 @@ import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.engine.SkyLiveProvider
 import com.universalrp.rpastrology.engine.SkyProjectionEngine
+import com.universalrp.rpastrology.engine.SolarBody
+import com.universalrp.rpastrology.engine.SolarLiveProvider
+import com.universalrp.rpastrology.engine.SolarSystemEngine
 import com.universalrp.rpastrology.engine.SwissEphBridge
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
@@ -287,7 +295,8 @@ internal fun LiveSkyScreen(
     onOpenHoroscope: () -> Unit,
     onOpenPanchangam: () -> Unit,
     onOpenPorutham: () -> Unit,
-    onOpenProfiles: () -> Unit
+    onOpenProfiles: () -> Unit,
+    onBackToHome: () -> Unit
 ) {
     val context = LocalContext.current
     // Manual state lives in [state] (hoisted in MainActivity), not here.
@@ -314,6 +323,24 @@ internal fun LiveSkyScreen(
     var placeDialogOpen by remember { mutableStateOf(false) }
     // Active camera preset behind the single cycling mini-bar pill.
     var cameraMode by state.cameraMode
+    // Full-screen dual view (owner 0.8.24): Live Sky opens edge-to-edge in
+    // the planetarium — Sky dome or the heliocentric Solar System top
+    // view — behind one slim translucent HUD row; Exit returns to the
+    // classic sky screen below. Local remember state (not SkyViewState)
+    // so every visit to Live Sky starts full-screen, as specified.
+    var fullScreen by remember { mutableStateOf(true) }
+    var fsSolarView by remember { mutableStateOf(false) }
+    var fsCompactScale by remember { mutableStateOf(true) }
+    var fsRingOn by remember { mutableStateOf(true) }
+    var fsSightlineOn by remember { mutableStateOf(true) }
+    var fsSolarZoom by remember { mutableFloatStateOf(1f) }
+    var fsSolarRotation by remember { mutableFloatStateOf(0f) }
+    var fsSolarSelected by remember { mutableStateOf<SolarBody?>(null) }
+    var fsSkySelected by remember { mutableStateOf<Graha?>(null) }
+    var solarFrame by remember { mutableStateOf<SolarSystemEngine.SolarFrame?>(null) }
+    var fsTopPx by remember { mutableIntStateOf(0) }
+    var fsBottomPx by remember { mutableIntStateOf(0) }
+    val solarScreenPos = remember { mutableMapOf<SolarBody, Offset>() }
     // Measured heights of the slim header and the bottom dock/floating bars:
     // the dome is centred in the band they leave free, never in the raw
     // screen height (owner 0.8.17).
@@ -523,6 +550,12 @@ internal fun LiveSkyScreen(
      * [SlashDate]/[SlashClock], so a half-typed entry can never reach the
      * ephemeris or throw.
      */
+    /** Full-screen time bar: jump ±[days] from the shown instant (pauses). */
+    fun fsShiftDays(days: Double) {
+        val base = virtualEpochSec ?: Instant.now().epochSecond.toDouble()
+        applyInstant(Instant.ofEpochSecond((base + days * 86_400.0).toLong()))
+    }
+
     fun applyLocalDateTime(date: LocalDate, time: LocalTime) {
         applyInstant(LocalDateTime.of(date, time).atZone(zone).toInstant())
     }
@@ -553,15 +586,29 @@ internal fun LiveSkyScreen(
 
     val screenPos = remember { mutableMapOf<Graha, Offset>() }
 
-    /** One ephemeris frame for [display] at the current place. */
-    suspend fun computeSnapshot(display: Instant): SkyProjectionEngine.SkySnapshot? {
+    /**
+     * One ephemeris frame for [display]: the geocentric sky snapshot plus
+     * the heliocentric solar-system frame at the same instant and ayanamsa
+     * (the planetarium is drawn from the second; the first stays untouched).
+     */
+    suspend fun computeFrame(
+        display: Instant
+    ): Pair<SkyProjectionEngine.SkySnapshot?, SolarSystemEngine.SolarFrame?> {
         val jd = AstroMath.juldayUt(LocalDateTime.ofInstant(display, zone), zone)
         return withContext(Dispatchers.IO) {
-            runCatching {
+            val sky = runCatching {
                 SkyLiveProvider.snapshot(
                     context.applicationContext, jd, place.lat, place.lon
                 )
             }.getOrNull()
+            val solar = sky?.let { frame ->
+                runCatching {
+                    SolarLiveProvider.snapshot(
+                        context.applicationContext, jd, frame.ayanamsaDeg
+                    )
+                }.getOrNull()
+            }
+            sky to solar
         }
     }
 
@@ -577,7 +624,9 @@ internal fun LiveSkyScreen(
             val display = virtualEpochSec?.let { Instant.ofEpochSecond(it.toLong()) }
                 ?: Instant.now()
             displayInstant = display
-            computeSnapshot(display)?.let { snapshot = it }
+            val (skyFrame, solarData) = computeFrame(display)
+            if (skyFrame != null) snapshot = skyFrame
+            if (solarData != null) solarFrame = solarData
             val elapsed = System.currentTimeMillis() - tickStart
             delay((250L - elapsed).coerceAtLeast(16L))
         }
@@ -590,7 +639,9 @@ internal fun LiveSkyScreen(
             val display = virtualEpochSec?.let { Instant.ofEpochSecond(it.toLong()) }
                 ?: Instant.now()
             displayInstant = display
-            computeSnapshot(display)?.let { snapshot = it }
+            val (skyFrame, solarData) = computeFrame(display)
+            if (skyFrame != null) snapshot = skyFrame
+            if (solarData != null) solarFrame = solarData
         }
     }
 
@@ -602,9 +653,20 @@ internal fun LiveSkyScreen(
     val shownDate = shownZoned.toLocalDate()
     val shownTime = shownZoned.toLocalTime()
 
-    BackHandler(enabled = selected != null || selectedLagna) {
-        selected = null
-        selectedLagna = false
+    // System Back in Live Sky: clear the open inspector, else leave the
+    // sky for Home. Full-screen opens first, so Back must never fall
+    // through to exiting the app. While a date/time or place dialog is up,
+    // Back dismisses the dialog instead (its own window handles it).
+    BackHandler(enabled = !dateDialogOpen && !placeDialogOpen) {
+        when {
+            selected != null || selectedLagna -> {
+                selected = null
+                selectedLagna = false
+            }
+            fsSolarSelected != null -> fsSolarSelected = null
+            fsSkySelected != null -> fsSkySelected = null
+            else -> onBackToHome()
+        }
     }
 
     // Two-line readout above the dock (owner 0.8.19): Lagna, then Moon with
@@ -657,7 +719,230 @@ internal fun LiveSkyScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF040814))) {
+    Box(
+        Modifier.fillMaxSize()
+            .background(if (fullScreen && fsSolarView) Color(0xFF070D1C) else Color(0xFF040814))
+    ) {
+        if (fullScreen) {
+            if (fsSolarView) {
+                SolarCanvas(
+                    tamil = tamil,
+                    frame = solarFrame,
+                    snap = snap,
+                    compactScale = fsCompactScale,
+                    ringOn = fsRingOn,
+                    sightlineOn = fsSightlineOn,
+                    selected = fsSolarSelected,
+                    rotationDeg = fsSolarRotation,
+                    zoom = fsSolarZoom,
+                    topInsetPx = fsTopPx.toFloat(),
+                    bottomInsetPx = fsBottomPx.toFloat(),
+                    screenPos = solarScreenPos,
+                    onTapBody = { fsSolarSelected = it },
+                    onTapEmpty = {
+                        fsSolarSelected = null
+                        fsSolarRotation = 0f
+                        fsSolarZoom = 1f
+                    },
+                    onTransform = { panX, zoomChange ->
+                        fsSolarRotation = (fsSolarRotation + panX * 0.15f) % 360f
+                        fsSolarZoom = (fsSolarZoom * zoomChange).coerceIn(0.55f, 5f)
+                    },
+                    modifier = Modifier.fillMaxSize().clipToBounds()
+                )
+            } else {
+                SkyCanvas(
+                    tamil = tamil,
+                    snap = snap,
+                    basis = camBasis,
+                    zoom = zoom,
+                    selected = fsSkySelected,
+                    selectedLagna = false,
+                    pulse = pulse,
+                    screenPos = screenPos,
+                    topInsetPx = fsTopPx.toFloat(),
+                    bottomInsetPx = fsBottomPx.toFloat(),
+                    onTapPlanet = { fsSkySelected = it },
+                    onTapEmpty = { fsSkySelected = null },
+                    onTransform = { panX, panY, zoomChange ->
+                        if (compassOn) {
+                            syncFromSensor()
+                            compassOn = false
+                        }
+                        yaw += panX * 0.005f
+                        pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
+                        zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
+                    },
+                    onDoubleTapReset = {
+                        compassOn = false
+                        yaw = 0f
+                        pitch = -0.05f
+                        zoom = 1f
+                    },
+                    modifier = Modifier.fillMaxSize().clipToBounds()
+                )
+            }
+
+            // ---- Full-screen top HUD: one slim translucent row --------
+            // View switch | clock chip | place chip | Exit, all in a
+            // single row that respects the status-bar inset; the classic
+            // dialogs open from the same chips as in the normal screen.
+            Column(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .onSizeChanged { fsTopPx = it.height }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF0B1633).copy(alpha = 0.78f))
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(Color(0xFF16223F).copy(alpha = 0.9f))
+                            .padding(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FsSegment(if (tamil) "வானம்" else "Sky", !fsSolarView) {
+                            fsSolarView = false
+                        }
+                        FsSegment(if (tamil) "சூரிய குடும்பம்" else "Solar System", fsSolarView) {
+                            fsSolarView = true
+                        }
+                    }
+                    Text(
+                        fsClockText(shownDate, shownTime),
+                        Modifier.weight(1.12f).clip(RoundedCornerShape(50))
+                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                            .clickable { dateDialogOpen = true }
+                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                        color = if (isLive) SSKY else GOLD,
+                        fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "📍 " + place.name(tamil) + " ▾",
+                        Modifier.weight(0.92f).clip(RoundedCornerShape(50))
+                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                            .clickable { placeDialogOpen = true }
+                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                        color = GOLD, fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    // Exit full-screen → the classic sky screen (all cards,
+                    // planet list, options). A bare ✕ stays legible at any
+                    // screen width in both languages.
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                            .clickable { fullScreen = false }
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "✕", color = Color(0xFFF4F7FF), fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // ---- Full-screen bottom HUD -------------------------------
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .onSizeChanged { fsBottomPx = it.height }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (fsSolarView) {
+                    // Display toggles: scale mode, zodiac ring, sightline.
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FsChip(
+                            "⇄ " + if (fsCompactScale) {
+                                if (tamil) "சுருக்க அளவு" else "Compact Scale"
+                            } else if (tamil) "உண்மை தூரம்" else "True Distance",
+                            fsCompactScale
+                        ) { fsCompactScale = !fsCompactScale }
+                        FsChip(
+                            if (tamil) "ராசி வளையம்" else "Zodiac Ring",
+                            fsRingOn
+                        ) { fsRingOn = !fsRingOn }
+                        FsChip(
+                            if (tamil) "பூமி → கிரக கோடு" else "Earth → Planet",
+                            fsSightlineOn
+                        ) { fsSightlineOn = !fsSightlineOn }
+                    }
+                    val selBody = fsSolarSelected
+                    val selFrame = solarFrame
+                    if (selBody != null && selFrame != null) {
+                        SolarInfoStrip(
+                            tamil = tamil, body = selBody, frame = selFrame, snap = snap
+                        )
+                    }
+                    // Planet chips: tap = select (sightline + info strip).
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (body in SolarBody.SELECTABLE) {
+                            FsChip(body.name(tamil), fsSolarSelected == body) {
+                                fsSolarSelected = body
+                            }
+                        }
+                    }
+                } else {
+                    // Sky view: one compact line for the tapped graha.
+                    val selGraha = fsSkySelected
+                    val selPlanet = if (selGraha != null) {
+                        snap?.planets?.firstOrNull { it.graha == selGraha }
+                    } else null
+                    if (selPlanet != null) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(
+                                skySelectedLine(tamil, selPlanet),
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF0B1633).copy(alpha = 0.78f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                color = Color(0xFFEAF2FF), fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                // Shared time bar: play/pause, ±7 days, playback speeds.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FsChip(if (playing) "❚❚" else "▶", playing) {
+                        if (virtualEpochSec == null) {
+                            virtualEpochSec = Instant.now().epochSecond.toDouble()
+                            refreshTick += 1
+                        }
+                        playing = !playing
+                    }
+                    FsChip("-7d", false) { fsShiftDays(-7.0) }
+                    FsChip("+7d", false) { fsShiftDays(7.0) }
+                    for (days in listOf(1.0, 10.0, 30.0, 90.0)) {
+                        FsChip("${days.toInt()}d/s", abs(speedHoursPerSec - days * 24.0) < 0.001) {
+                            speedHoursPerSec = days * 24.0
+                        }
+                    }
+                }
+            }
+        } else {
         // Base layer: the canvas owns the whole screen. The dome is centred in
         // the band the measured header and bottom bars leave free, so nothing
         // near the zenith hides behind the header (owner 0.8.17).
@@ -791,6 +1076,14 @@ internal fun LiveSkyScreen(
                     onClose = { selected = null }
                 )
             }
+            // Full-screen planetarium entry (owner 0.8.24): the
+            // edge-to-edge Sky dome / Solar System top view behind one
+            // slim HUD row. Right-aligned so it never crowds the strips.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                FsChip(if (tamil) "⛶ முழுத்திரை" else "⛶ Full Screen", false) {
+                    fullScreen = true
+                }
+            }
             if (lagnaStrip.isNotBlank()) {
                 // Translucent floating pill just above the controls: Lagna
                 // on line 1, Moon (with Paksha, Tithi, illumination) on line 2.
@@ -861,6 +1154,7 @@ internal fun LiveSkyScreen(
                     onOpenProfiles()
                 }
             }
+        }
         }
     }
 
@@ -1513,6 +1807,8 @@ private fun SkyCanvas(
     onTapPlanet: (Graha) -> Unit,
     onTapEmpty: () -> Unit,
     onTransform: (Float, Float, Float) -> Unit,
+    /** Optional double-tap reset (full-screen Sky); null in classic mode. */
+    onDoubleTapReset: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val stars = remember {
@@ -1563,7 +1859,9 @@ private fun SkyCanvas(
     Canvas(
         modifier
             .pointerInput(Unit) {
-                detectTapGestures { off ->
+                detectTapGestures(
+                    onDoubleTap = onDoubleTapReset?.let { reset -> { _: Offset -> reset() } }
+                ) { off ->
                     var best: Graha? = null
                     var bestDist = Float.MAX_VALUE
                     for ((graha, pos) in screenPos) {
@@ -2272,5 +2570,517 @@ private fun LagnaInspector(
             if (tamil) "திசை" else "Direction",
             compassPoint(snap.ascendantAzimuthDeg, tamil)
         )
+    }
+}
+
+
+// ---------------------------------------------------------------------
+// Full-screen dual view (owner 0.8.24): shared chips + the heliocentric
+// Solar System top view. Everything here is additive: the classic sky
+// screen above keeps its exact behaviour, dialogs and gestures.
+// ---------------------------------------------------------------------
+
+/** "🕒 01/01/2027 03:34 PM" for the full-screen clock chip (no seconds,
+ *  so the one-row HUD fits portrait phones without truncation). */
+private fun fsClockText(date: LocalDate, time: LocalTime): String =
+    String.format(
+        Locale.US, "🕒 %02d/%02d/%04d %02d:%02d %s",
+        date.dayOfMonth, date.monthValue, date.year,
+        SlashClock.hour12(time.hour), time.minute,
+        if (SlashClock.isPm(time)) "PM" else "AM"
+    )
+
+/** One-line readout for the graha tapped in full-screen Sky view. */
+private fun skySelectedLine(tamil: Boolean, planet: SkyProjectionEngine.SkyPlanet): String {
+    val idx = (planet.siderealLonDeg / 30.0).toInt().coerceIn(0, 11)
+    val degIn = planet.siderealLonDeg - idx * 30.0
+    val status = if (planet.retrograde) {
+        if (tamil) "வக்ரம்" else "Retrograde"
+    } else if (tamil) "நேர்" else "Direct"
+    return planet.graha.name(tamil) + " · " + Names.sign(idx, tamil) + " " +
+        String.format(Locale.US, "%.1f°", degIn) + " · " + status
+}
+
+/** Segment of the full-screen Sky ⇄ Solar System switch. */
+@Composable
+private fun FsSegment(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.clip(RoundedCornerShape(50))
+            .background(if (active) GOLD else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text,
+            color = if (active) Color(0xFF1B2A4A) else Color(0xFFF4F7FF),
+            fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Compact translucent HUD chip for the full-screen bars/toggles. */
+@Composable
+private fun FsChip(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    textColor: Color? = null,
+    onClick: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.clip(RoundedCornerShape(50))
+            .background(if (active) GOLD else Color(0xFF0B1633).copy(alpha = 0.82f))
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text,
+            color = textColor ?: if (active) Color(0xFF1B2A4A) else Color(0xFFF4F7FF),
+            fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Compact two-line strip for the selected solar body: Direct/Retrograde
+ * (geocentric, cyan/red), heliocentric distance from the Sun and distance
+ * from Earth (AU + crore km), and the geocentric KP rasi + degree.
+ */
+@Composable
+private fun SolarInfoStrip(
+    tamil: Boolean,
+    body: SolarBody,
+    frame: SolarSystemEngine.SolarFrame,
+    snap: SkyProjectionEngine.SkySnapshot?
+) {
+    val state = frame.state(body)
+    val geo = body.graha?.let { graha -> snap?.planets?.firstOrNull { it.graha == graha } }
+    val retro = geo != null && SolarSystemEngine.isRetrograde(geo.speedDegPerDay)
+    val statusText = when {
+        geo == null -> ""
+        retro -> if (tamil) "வக்ரம்" else "Retrograde"
+        else -> if (tamil) "நேர்" else "Direct"
+    }
+    val statusColor = if (retro) Color(0xFFFF6B5E) else Color(0xFF4DD8FF)
+    fun auText(au: Double): String = String.format(Locale.US, "%.2f AU", au)
+    fun croreText(au: Double): String {
+        val km = SolarSystemEngine.croreKm(au)
+        val value = if (km < 100.0) {
+            String.format(Locale.US, "%.1f", km)
+        } else {
+            String.format(Locale.US, "%.0f", km)
+        }
+        return value + if (tamil) " கோடி கி.மீ" else " crore km"
+    }
+    val rasiText = if (geo != null) {
+        val idx = (geo.siderealLonDeg / 30.0).toInt().coerceIn(0, 11)
+        val degIn = geo.siderealLonDeg - idx * 30.0
+        Names.sign(idx, tamil) + " " + String.format(Locale.US, "%.1f°", degIn)
+    } else {
+        ""
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF0B1633).copy(alpha = 0.82f))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            buildAnnotatedString {
+                append(body.name(tamil))
+                if (statusText.isNotEmpty()) {
+                    append(" · ")
+                    withStyle(SpanStyle(color = statusColor, fontWeight = FontWeight.Bold)) {
+                        append(statusText)
+                    }
+                }
+                append(" · ")
+                append(if (tamil) "சூரியன் " else "Sun ")
+                append(auText(state.distanceAu))
+                append(" · ")
+                append(croreText(state.distanceAu))
+            },
+            color = Color(0xFFF4F7FF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            (if (tamil) "பூமியிலிருந்து " else "From Earth ") +
+                auText(frame.earthDistanceAu(body)) + " · " +
+                croreText(frame.earthDistanceAu(body)) +
+                if (rasiText.isNotEmpty()) " · " + rasiText else "",
+            color = Color(0xFFD9E4FF), fontSize = 10.5.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Heliocentric Solar System top view (owner 0.8.24): the Sun at the focus
+ * with its corona, true Kepler ellipses for Mercury…Saturn, the Moon
+ * circling Earth, the outer KP sidereal zodiac ring (toggleable) and the
+ * Earth→planet sightline (dashed; cyan = direct, red = retrograde) ending
+ * on the ring at the planet's geocentric rasi. Drag rotates the plane,
+ * pinch zooms, tap selects a body, tap on empty space resets orientation.
+ * All geometry comes from [SolarSystemEngine]; this only draws + hit-tests.
+ */
+@Composable
+private fun SolarCanvas(
+    tamil: Boolean,
+    frame: SolarSystemEngine.SolarFrame?,
+    snap: SkyProjectionEngine.SkySnapshot?,
+    compactScale: Boolean,
+    ringOn: Boolean,
+    sightlineOn: Boolean,
+    selected: SolarBody?,
+    rotationDeg: Float,
+    zoom: Float,
+    topInsetPx: Float,
+    bottomInsetPx: Float,
+    screenPos: MutableMap<SolarBody, Offset>,
+    onTapBody: (SolarBody) -> Unit,
+    onTapEmpty: () -> Unit,
+    onTransform: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val labelPaint = remember {
+        Paint().apply {
+            isAntiAlias = true
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
+    val staticStars = remember {
+        val rnd = Random(7102027)
+        List(110) { Triple(rnd.nextFloat(), rnd.nextFloat(), rnd.nextFloat()) }
+    }
+    fun bodyRadiusDp(body: SolarBody): Float = when (body) {
+        SolarBody.MERCURY -> 4.6f
+        SolarBody.VENUS -> 6.4f
+        SolarBody.EARTH -> 6.6f
+        SolarBody.MARS -> 5.6f
+        SolarBody.JUPITER -> 10.5f
+        SolarBody.SATURN -> 8.6f
+        SolarBody.MOON -> 2.6f
+    }
+    fun bodyColor(body: SolarBody): Color = when (body) {
+        SolarBody.EARTH -> Color(0xFF4DA3FF)
+        SolarBody.MOON -> Color(0xFFE8EDF7)
+        else -> body.graha?.let { grahaColor(it) } ?: Color(0xFFFFFFFF)
+    }
+    Canvas(
+        modifier
+            .pointerInput(Unit) {
+                detectTapGestures { off ->
+                    var best: SolarBody? = null
+                    var bestDist = Float.MAX_VALUE
+                    for ((body, pos) in screenPos) {
+                        if (body == SolarBody.EARTH) continue
+                        val d = (off - pos).getDistance()
+                        if (d < bestDist) {
+                            bestDist = d
+                            best = body
+                        }
+                    }
+                    if (best != null && bestDist <= 32.dp.toPx()) onTapBody(best)
+                    else onTapEmpty()
+                }
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoomChange, _ ->
+                    onTransform(pan.x, zoomChange)
+                }
+            }
+    ) {
+        val w = size.width
+        val h = size.height
+        drawRect(Color(0xFF070D1C), size = size)
+        for ((fx, fy, fs) in staticStars) {
+            drawCircle(
+                Color(0xFFFFFFFF).copy(alpha = 0.10f + 0.16f * fs),
+                radius = 0.8f + fs * 1.1f,
+                center = Offset(fx * w, fy * h)
+            )
+        }
+        screenPos.clear()
+        val f = frame ?: return@Canvas
+        val cx = w / 2f
+        val bandTop = topInsetPx.coerceIn(0f, h)
+        val bandBottom = (h - bottomInsetPx).coerceAtLeast(bandTop)
+        val cy = (bandTop + bandBottom) / 2f
+        val baseR = minOf(w / 2f, (bandBottom - bandTop) / 2f).coerceAtLeast(10f)
+        // 0.80 leaves room for the zodiac ring + labels outside Saturn.
+        val orbitMax = baseR * 0.80f * zoom
+        val mode = if (compactScale) {
+            SolarSystemEngine.ScaleMode.COMPACT
+        } else {
+            SolarSystemEngine.ScaleMode.TRUE
+        }
+        val rot = rotationDeg.toDouble()
+
+        fun polar(au: Double, lonDeg: Double): Offset {
+            val rPx = SolarSystemEngine.scaledRadiusPx(au, mode, orbitMax)
+            val theta = Math.toRadians(lonDeg + rot)
+            return Offset(
+                cx + rPx * cos(theta).toFloat(),
+                cy - rPx * sin(theta).toFloat()
+            )
+        }
+        fun auPoint(x: Double, y: Double): Offset {
+            val au = sqrt(x * x + y * y)
+            val lon = Math.toDegrees(atan2(y, x))
+            return polar(au, lon)
+        }
+
+        // ---- Outer KP sidereal zodiac ring -----------------------------
+        if (ringOn) {
+            val rIn = orbitMax * 1.04f
+            val rOut = orbitMax * 1.13f
+            val rMid = (rIn + rOut) / 2f
+            val centre = Offset(cx, cy)
+            drawCircle(
+                Color(0xFFF3C64F).copy(alpha = 0.07f),
+                radius = rMid, center = centre,
+                style = Stroke(width = (rOut - rIn))
+            )
+            drawCircle(
+                Color(0xFFF3C64F).copy(alpha = 0.55f), radius = rIn, center = centre,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            drawCircle(
+                Color(0xFFF3C64F).copy(alpha = 0.55f), radius = rOut, center = centre,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            for (k in 0 until 36) {
+                val ang = Math.toRadians(k * 10.0 + rot)
+                val boundary = k % 3 == 0
+                val r1 = if (boundary) rOut else rIn + (rOut - rIn) * 0.38f
+                drawLine(
+                    Color(0xFFF3C64F).copy(alpha = if (boundary) 0.8f else 0.4f),
+                    Offset(cx + rIn * cos(ang).toFloat(), cy - rIn * sin(ang).toFloat()),
+                    Offset(cx + r1 * cos(ang).toFloat(), cy - r1 * sin(ang).toFloat()),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+            }
+            labelPaint.textSize = 10.5.sp.toPx()
+            val shorts = if (tamil) SIGN_SHORT_TA else SIGN_SHORT_EN
+            for (i in 0 until 12) {
+                val mid = Math.toRadians(i * 30.0 + 15.0 + rot)
+                val lx = cx + rMid * cos(mid).toFloat()
+                val ly = cy - rMid * sin(mid).toFloat() + labelPaint.textSize * 0.35f
+                labelPaint.color = Color(0xFF070D1C).copy(alpha = 0.9f).toArgb()
+                drawContext.canvas.nativeCanvas.drawText(shorts[i], lx, ly + 1.5f, labelPaint)
+                labelPaint.color = Color(0xFFF3C64F).copy(alpha = 0.95f).toArgb()
+                drawContext.canvas.nativeCanvas.drawText(shorts[i], lx, ly, labelPaint)
+            }
+        }
+
+        // ---- Orbit ellipses --------------------------------------------
+        val orbitBodies = listOf(
+            SolarBody.EARTH, SolarBody.MERCURY, SolarBody.VENUS,
+            SolarBody.MARS, SolarBody.JUPITER, SolarBody.SATURN
+        )
+        for (body in orbitBodies) {
+            val path = Path()
+            f.orbit(body).pointsAu.forEachIndexed { idx, (x, y) ->
+                val pt = auPoint(x, y)
+                if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+            }
+            path.close()
+            val isSel = selected == body
+            drawPath(
+                path,
+                Color(0xFFF3C64F).copy(alpha = if (isSel) 0.75f else 0.30f),
+                style = Stroke(
+                    width = if (isSel) 1.8.dp.toPx() else 1.1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            )
+        }
+        // The Moon's path about Earth (absolute AU points).
+        run {
+            val path = Path()
+            f.moonOrbitAu.forEachIndexed { idx, (x, y) ->
+                val pt = auPoint(x, y)
+                if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+            }
+            path.close()
+            drawPath(
+                path, Color(0xFFE8EDF7).copy(alpha = 0.45f),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
+        // ---- Body screen positions (hit-test + sightline) --------------
+        val bodyPos = HashMap<SolarBody, Offset>()
+        for (body in SolarBody.entries) {
+            val st = f.state(body)
+            val pos = polar(st.distanceAu, st.siderealLonDeg)
+            bodyPos[body] = pos
+            screenPos[body] = pos
+        }
+
+        // ---- Earth → planet sightline to the ring ----------------------
+        val sel = selected
+        if (sightlineOn && sel != null && sel != SolarBody.EARTH) {
+            val earthP = bodyPos[SolarBody.EARTH]
+            val planetP = bodyPos[sel]
+            if (earthP != null && planetP != null) {
+                var dx = planetP.x - earthP.x
+                var dy = planetP.y - earthP.y
+                val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                dx /= len
+                dy /= len
+                // Far intersection of the ray with the ring circle.
+                val ringR = orbitMax * if (ringOn) 1.085f else 1.16f
+                val ex = earthP.x - cx
+                val ey = earthP.y - cy
+                val b = ex * dx + ey * dy
+                val c = ex * ex + ey * ey - ringR * ringR
+                val t = -b + sqrt((b * b - c).coerceAtLeast(0f))
+                val hit = Offset(earthP.x + dx * t, earthP.y + dy * t)
+                val retro = sel.graha?.let { graha ->
+                    snap?.planets?.firstOrNull { it.graha == graha }
+                }?.let { SolarSystemEngine.isRetrograde(it.speedDegPerDay) } ?: false
+                val lineColor = if (retro) Color(0xFFFF5A5A) else Color(0xFF4DD8FF)
+                drawLine(
+                    lineColor.copy(alpha = 0.9f), earthP, hit,
+                    strokeWidth = 2.4.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 11f))
+                )
+                drawCircle(lineColor, radius = 4.dp.toPx(), center = hit)
+                drawCircle(Color(0xFF070D1C), radius = 1.8.dp.toPx(), center = hit)
+            }
+        }
+
+        // ---- The Sun: corona, rays, core --------------------------------
+        val sunC = Offset(cx, cy)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(
+                    Color(0xFFF3C64F).copy(alpha = 0.50f),
+                    Color(0xFFF3C64F).copy(alpha = 0.16f),
+                    Color.Transparent
+                ),
+                center = sunC, radius = 48.dp.toPx()
+            ),
+            radius = 48.dp.toPx(), center = sunC
+        )
+        for (k in 0 until 24) {
+            val ang = Math.toRadians(k * 15.0)
+            val len = (20f + (k % 3) * 4f).dp.toPx()
+            val r0 = 13.dp.toPx()
+            drawLine(
+                Color(0xFFFFC93C).copy(alpha = 0.55f),
+                Offset(cx + r0 * cos(ang).toFloat(), cy - r0 * sin(ang).toFloat()),
+                Offset(cx + len * cos(ang).toFloat(), cy - len * sin(ang).toFloat()),
+                strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round
+            )
+        }
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFFF6D5), Color(0xFFFFC93C), Color(0xFFFF9E3C)),
+                center = sunC, radius = 14.dp.toPx()
+            ),
+            radius = 14.dp.toPx(), center = sunC
+        )
+
+        // ---- Saturn's rings (back half under the disc) ------------------
+        val saturnP = bodyPos[SolarBody.SATURN]
+        if (saturnP != null) {
+            rotate(degrees = -18f, pivot = saturnP) {
+                val rw = 26.dp.toPx()
+                val rh = 8.5.dp.toPx()
+                drawOval(
+                    Color(0xFFC9A86A).copy(alpha = 0.35f),
+                    topLeft = Offset(saturnP.x - rw, saturnP.y - rh),
+                    size = Size(rw * 2, rh * 2),
+                    style = Stroke(width = 5.dp.toPx())
+                )
+                drawOval(
+                    Color(0xFFE8C07A).copy(alpha = 0.8f),
+                    topLeft = Offset(saturnP.x - rw, saturnP.y - rh),
+                    size = Size(rw * 2, rh * 2),
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+            }
+        }
+
+        // ---- Planet discs ------------------------------------------------
+        for (body in listOf(
+            SolarBody.MERCURY, SolarBody.VENUS, SolarBody.EARTH, SolarBody.MARS,
+            SolarBody.JUPITER, SolarBody.SATURN, SolarBody.MOON
+        )) {
+            val p = bodyPos[body] ?: continue
+            val r = bodyRadiusDp(body).dp.toPx()
+            val col = bodyColor(body)
+            drawCircle(col.copy(alpha = 0.22f), radius = r * 1.9f, center = p)
+            drawCircle(col, radius = r, center = p)
+            drawCircle(
+                Color(0xFF000000).copy(alpha = 0.35f), radius = r, center = p,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            if (selected == body) {
+                drawCircle(
+                    Color(0xFFF3C64F), radius = r + 5.dp.toPx(), center = p,
+                    style = Stroke(width = 1.8.dp.toPx())
+                )
+            }
+        }
+        // Saturn's front ring arc over the disc.
+        if (saturnP != null) {
+            rotate(degrees = -18f, pivot = saturnP) {
+                val rw = 26.dp.toPx()
+                val rh = 8.5.dp.toPx()
+                drawArc(
+                    Color(0xFFE8C07A).copy(alpha = 0.9f),
+                    startAngle = 0f, sweepAngle = 180f, useCenter = false,
+                    topLeft = Offset(saturnP.x - rw, saturnP.y - rh),
+                    size = Size(rw * 2, rh * 2),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+        }
+
+        // ---- Planet labels (radially outward, haloed) -------------------
+        labelPaint.textSize = 10.sp.toPx()
+        for (body in listOf(
+            SolarBody.MERCURY, SolarBody.VENUS, SolarBody.EARTH, SolarBody.MARS,
+            SolarBody.JUPITER, SolarBody.SATURN, SolarBody.MOON
+        )) {
+            val p = bodyPos[body] ?: continue
+            var dirX = p.x - cx
+            var dirY = p.y - cy
+            val dLen = sqrt(dirX * dirX + dirY * dirY).coerceAtLeast(1f)
+            dirX /= dLen
+            dirY /= dLen
+            if (body == SolarBody.MOON) {
+                val ep = bodyPos[SolarBody.EARTH]
+                if (ep != null) {
+                    val dEm = sqrt((p.x - ep.x) * (p.x - ep.x) + (p.y - ep.y) * (p.y - ep.y))
+                    if (dEm < 30.dp.toPx()) {
+                        dirX = -dirX
+                        dirY = -dirY
+                    }
+                }
+            }
+            val off = bodyRadiusDp(body).dp.toPx() + 9.dp.toPx()
+            val lx = p.x + dirX * off
+            val ly = p.y + dirY * off + labelPaint.textSize * 0.35f
+            val label = body.name(tamil)
+            val ink = if (selected == body) Color(0xFFF3C64F) else Color(0xFFEAF2FF)
+            labelPaint.color = Color(0xFF070D1C).copy(alpha = 0.85f).toArgb()
+            drawContext.canvas.nativeCanvas.drawText(label, lx, ly + 1.5f, labelPaint)
+            labelPaint.color = ink.copy(alpha = 0.95f).toArgb()
+            drawContext.canvas.nativeCanvas.drawText(label, lx, ly, labelPaint)
+        }
     }
 }

@@ -25,8 +25,12 @@ object SwissEphBridge {
     const val SE_PLUTO = 9
     const val SE_MEAN_NODE = 10
     const val SE_TRUE_NODE = 11
+    // Earth sits outside the classic planet sequence in this vendored
+    // numbering (swephexp.h:115) and is only ever asked for heliocentrically.
+    const val SE_EARTH = 14
 
     const val SEFLG_SWIEPH = 2
+    const val SEFLG_HELCTR = 8
     const val SEFLG_TRUEPOS = 16
     const val SEFLG_SPEED = 256
 
@@ -35,6 +39,14 @@ object SwissEphBridge {
 
     /** True geometric positions with speeds, against the DE431-based .se1 files. */
     const val FLAGS_TRUEPOS_SPEED = SEFLG_SWIEPH or SEFLG_TRUEPOS or SEFLG_SPEED
+
+    /**
+     * True heliocentric positions with speeds (swephexp.h:190 `SEFLG_HELCTR`
+     * = 8 in this vendored build). Used only by the solar-system top view;
+     * every chart/sky path keeps [FLAGS_TRUEPOS_SPEED] untouched.
+     */
+    const val FLAGS_HELCTR_SPEED =
+        SEFLG_SWIEPH or SEFLG_TRUEPOS or SEFLG_SPEED or SEFLG_HELCTR
 
     @Volatile
     private var ephemerisReady = false

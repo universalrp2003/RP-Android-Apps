@@ -1,0 +1,289 @@
+package com.universalrp.rpastrology.engine
+
+import com.universalrp.rpastrology.kp.Graha
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Bodies of the heliocentric top view (owner 0.8.24). Planet ids follow this
+ * vendored Swiss Ephemeris numbering (swephexp.h:101-115); Earth is 14 here
+ * and only ever computed heliocentrically. [graha] is null for Earth, which
+ * has no Navagraha — it is the sightline origin, never a sightline target.
+ */
+enum class SolarBody(
+    val planetId: Int,
+    val graha: Graha?,
+    val en: String,
+    val ta: String,
+    val shortEn: String,
+    val shortTa: String
+) {
+    MERCURY(2, Graha.MERCURY, "Mercury", "புதன்", "Me", "புத"),
+    VENUS(3, Graha.VENUS, "Venus", "சுக்கிரன்", "Ve", "சுக்"),
+    EARTH(14, null, "Earth", "பூமி", "Ea", "பூ"),
+    MARS(4, Graha.MARS, "Mars", "செவ்வாய்", "Ma", "செவ்"),
+    JUPITER(5, Graha.JUPITER, "Jupiter", "குரு", "Ju", "குரு"),
+    SATURN(6, Graha.SATURN, "Saturn", "சனி", "Sa", "சனி"),
+    MOON(1, Graha.MOON, "Moon", "சந்திரன்", "Mo", "சந்");
+
+    fun name(tamil: Boolean): String = if (tamil) ta else en
+
+    fun short(tamil: Boolean): String = if (tamil) shortTa else shortEn
+
+    companion object {
+        /** Bodies the bottom chip strip / canvas tap can select. */
+        val SELECTABLE: List<SolarBody> =
+            listOf(MERCURY, VENUS, MARS, JUPITER, SATURN, MOON)
+    }
+}
+
+/**
+ * Pure-Kotlin heliocentric mathematics for the full-screen planetarium:
+ * state vectors from `SEFLG_HELCTR` output, Keplerian orbit elements,
+ * AU ↔ crore-km conversion and the two display scale modes (compact
+ * power compression / true proportional distance). No native code — the
+ * `swe_calc_ut` calls live in [SolarLiveProvider], so all of this is
+ * JVM-unit-testable. Every frame is KP-sidereal ecliptic (tropical
+ * longitude − ayanamsa), the same frame as the outer zodiac ring.
+ */
+object SolarSystemEngine {
+
+    /** Exact AU in kilometres (IAU 2012 definition). */
+    const val AU_KM = 149_597_870.7
+    const val KM_PER_CRORE = 10_000_000.0
+    /** Crore kilometres per AU (≈ 14.96). */
+    const val CRORE_KM_PER_AU = AU_KM / KM_PER_CRORE
+    /** Frame edge for true scale: Saturn's aphelion is ≈ 10.07 AU. */
+    const val AU_MAX = 10.2
+    /** GM_sun in AU³/day² (Gaussian constant squared). */
+    const val MU_SUN_AU_DAY = 0.0002959122082855912
+    /** GM_earth in AU³/day², derived from 398600.4418 km³/s². */
+    val MU_EARTH_AU_DAY: Double =
+        398600.4418 * 86_400.0 * 86_400.0 / (AU_KM * AU_KM * AU_KM)
+    /** Power-law exponent of the compact (compressed) display scale. */
+    const val COMPACT_EXPONENT = 0.42
+
+    /** Display scale: compressed (readable inner system) or true AU. */
+    enum class ScaleMode { COMPACT, TRUE }
+
+    /** One body's heliocentric ecliptic state (sidereal frame). */
+    data class BodyState(
+        val body: SolarBody,
+        val siderealLonDeg: Double,
+        val eclipticLatDeg: Double,
+        /** Heliocentric distance from the Sun's centre, AU. */
+        val distanceAu: Double,
+        /** Heliocentric longitude rate, °/day. */
+        val speedLonDegDay: Double,
+        /** Position, AU: x toward sidereal 0°, y toward 90°, z north. */
+        val posAu: Vec3,
+        /** Velocity, AU/day, same frame. */
+        val velAuDay: Vec3
+    )
+
+    /** Kepler ellipse: elements plus the drawn polyline (AU, sidereal x/y). */
+    data class Orbit(
+        val semiMajorAxisAu: Double,
+        val eccentricity: Double,
+        val pointsAu: List<Pair<Double, Double>>
+    )
+
+    /** Everything the planetarium canvas draws for one instant. */
+    data class SolarFrame(
+        val jdUt: Double,
+        val ayanamsaDeg: Double,
+        val states: Map<SolarBody, BodyState>,
+        val orbits: Map<SolarBody, Orbit>,
+        /** Moon's Earth-relative orbit as absolute heliocentric AU points. */
+        val moonOrbitAu: List<Pair<Double, Double>>
+    ) {
+        fun state(body: SolarBody): BodyState = states.getValue(body)
+
+        fun orbit(body: SolarBody): Orbit = orbits.getValue(body)
+
+        /** Straight-line distance from Earth's centre, AU. */
+        fun earthDistanceAu(body: SolarBody): Double {
+            val a = state(body).posAu
+            val b = state(SolarBody.EARTH).posAu
+            val dx = a.x - b.x
+            val dy = a.y - b.y
+            val dz = a.z - b.z
+            return sqrt(dx * dx + dy * dy + dz * dz)
+        }
+    }
+
+    fun croreKm(au: Double): Double = au * CRORE_KM_PER_AU
+
+    /** Geocentric test: negative apparent longitude speed = retrograde. */
+    fun isRetrograde(geocentricSpeedDegPerDay: Double): Boolean =
+        geocentricSpeedDegPerDay < 0.0
+
+    /** Display radius in px for a heliocentric distance [au]. */
+    fun scaledRadiusPx(au: Double, mode: ScaleMode, maxRadiusPx: Float): Float {
+        val frac = (au / AU_MAX).coerceIn(0.0, 1.0).toFloat()
+        return when (mode) {
+            ScaleMode.TRUE -> frac * maxRadiusPx
+            ScaleMode.COMPACT -> maxRadiusPx * frac.toDouble().pow(COMPACT_EXPONENT).toFloat()
+        }
+    }
+
+    /**
+     * Converts one `swe_calc_ut` result ([lon, lat, dist, speedLon, speedLat,
+     * speedDist], tropical °/AU/per-day) into a sidereal-frame state:
+     * position and velocity rotate by −ayanamsa about the ecliptic pole, so
+     * longitudes read directly on the KP zodiac ring.
+     */
+    fun stateFromXx(body: SolarBody, xx: DoubleArray, ayanamsaDeg: Double): BodyState {
+        val lonRad = Math.toRadians(xx[0])
+        val latRad = Math.toRadians(xx[1])
+        val r = xx[2]
+        val cosLat = cos(latRad)
+        val sinLat = sin(latRad)
+        val cosLon = cos(lonRad)
+        val sinLon = sin(lonRad)
+        val pos = Vec3(r * cosLat * cosLon, r * cosLat * sinLon, r * sinLat)
+        val lonDot = Math.toRadians(xx[3])
+        val latDot = Math.toRadians(xx[4])
+        val rDot = xx[5]
+        val vel = Vec3(
+            rDot * cosLat * cosLon - r * sinLat * cosLon * latDot -
+                r * cosLat * sinLon * lonDot,
+            rDot * cosLat * sinLon - r * sinLat * sinLon * latDot +
+                r * cosLat * cosLon * lonDot,
+            rDot * sinLat + r * cosLat * latDot
+        )
+        val (sPos, sVel) = rotateSidereal(pos, vel, ayanamsaDeg)
+        return BodyState(
+            body = body,
+            siderealLonDeg = AstroMath.normalize360(xx[0] - ayanamsaDeg),
+            eclipticLatDeg = xx[1],
+            distanceAu = r,
+            speedLonDegDay = xx[3],
+            posAu = sPos,
+            velAuDay = sVel
+        )
+    }
+
+    /** Rz(−A): sidereal longitude = tropical − ayanamsa. */
+    private fun rotateSidereal(pos: Vec3, vel: Vec3, ayanamsaDeg: Double): Pair<Vec3, Vec3> {
+        if (ayanamsaDeg == 0.0) return pos to vel
+        val a = Math.toRadians(ayanamsaDeg)
+        val c = cos(a)
+        val s = sin(a)
+        fun rot(v: Vec3) = Vec3(v.x * c + v.y * s, -v.x * s + v.y * c, v.z)
+        return rot(pos) to rot(vel)
+    }
+
+    /**
+     * Keplerian elements from a state vector: vis-viva semi-major axis and
+     * the eccentricity vector give the ellipse; [samples] points make the
+     * drawn polyline smooth at any zoom. Orbital inclination is honoured —
+     * points are computed in 3D and projected onto the ecliptic plane.
+     */
+    fun orbitFromState(pos: Vec3, vel: Vec3, mu: Double, samples: Int = 72): Orbit {
+        val r = norm(pos)
+        val h = cross(pos, vel)
+        val hLen = norm(h).coerceAtLeast(1e-12)
+        val vh = cross(vel, h)
+        val eVec = Vec3(
+            vh.x / mu - pos.x / r,
+            vh.y / mu - pos.y / r,
+            vh.z / mu - pos.z / r
+        )
+        val e = norm(eVec)
+        if (e >= 1.0 || r <= 0.0) {
+            // Not expected for solar-system bodies; fall back to a circle so
+            // the canvas always receives a sane polyline.
+            val pts = (0 until samples).map { i ->
+                val ang = 2.0 * PI * i / samples
+                (r * cos(ang)) to (r * sin(ang))
+            }
+            return Orbit(r, 0.0, pts)
+        }
+        val energy = dot(vel, vel) / 2.0 - mu / r
+        val a = if (energy < -1e-12) -mu / (2.0 * energy) else r
+        val peri = if (e > 1e-6) scale(eVec, 1.0 / e) else scale(pos, 1.0 / r)
+        val quad = cross(scale(h, 1.0 / hLen), peri)
+        val param = a * (1.0 - e * e)
+        val points = ArrayList<Pair<Double, Double>>(samples)
+        for (i in 0 until samples) {
+            val nu = 2.0 * PI * i / samples
+            val along = param / (1.0 + e * cos(nu))
+            val alongCos = along * cos(nu)
+            val alongSin = along * sin(nu)
+            points.add(
+                (peri.x * alongCos + quad.x * alongSin) to
+                    (peri.y * alongCos + quad.y * alongSin)
+            )
+        }
+        return Orbit(a, e, points)
+    }
+
+    /**
+     * Assembles one planetarium frame. [helioXx] holds the `SEFLG_HELCTR`
+     * results for Mercury…Saturn including Earth; [moonGeoXx] is the Moon's
+     * ordinary geocentric result, added vectorially to Earth's heliocentric
+     * state (this vendored library is never asked to place the Moon
+     * heliocentrically, so the Moon stays exact at any ephemeris vintage).
+     */
+    fun buildFrame(
+        jdUt: Double,
+        ayanamsaDeg: Double,
+        helioXx: Map<SolarBody, DoubleArray>,
+        moonGeoXx: DoubleArray
+    ): SolarFrame {
+        val states = mutableMapOf<SolarBody, BodyState>()
+        for ((body, xx) in helioXx) {
+            states[body] = stateFromXx(body, xx, ayanamsaDeg)
+        }
+        val earth = states.getValue(SolarBody.EARTH)
+        val moonGeo = stateFromXx(SolarBody.MOON, moonGeoXx, ayanamsaDeg)
+        val moonPos = add(earth.posAu, moonGeo.posAu)
+        val moonVel = add(earth.velAuDay, moonGeo.velAuDay)
+        val moonDist = norm(moonPos)
+        val moonLon = AstroMath.normalize360(Math.toDegrees(atan2(moonPos.y, moonPos.x)))
+        val moonLat = Math.toDegrees(asin((moonPos.z / moonDist).coerceIn(-1.0, 1.0)))
+        val horiz2 = (moonPos.x * moonPos.x + moonPos.y * moonPos.y).coerceAtLeast(1e-12)
+        val moonSpeed = Math.toDegrees((moonPos.x * moonVel.y - moonPos.y * moonVel.x) / horiz2)
+        states[SolarBody.MOON] = BodyState(
+            body = SolarBody.MOON,
+            siderealLonDeg = moonLon,
+            eclipticLatDeg = moonLat,
+            distanceAu = moonDist,
+            speedLonDegDay = moonSpeed,
+            posAu = moonPos,
+            velAuDay = moonVel
+        )
+        val orbits = mutableMapOf<SolarBody, Orbit>()
+        for ((body, st) in states) {
+            if (body == SolarBody.MOON) continue
+            orbits[body] = orbitFromState(st.posAu, st.velAuDay, MU_SUN_AU_DAY)
+        }
+        val moonRelOrbit = orbitFromState(
+            moonGeo.posAu, moonGeo.velAuDay, MU_EARTH_AU_DAY, samples = 48
+        )
+        val moonOrbitAu = moonRelOrbit.pointsAu.map { (x, y) ->
+            (earth.posAu.x + x) to (earth.posAu.y + y)
+        }
+        return SolarFrame(jdUt, ayanamsaDeg, states, orbits, moonOrbitAu)
+    }
+
+    private fun norm(v: Vec3): Double = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+
+    private fun dot(a: Vec3, b: Vec3): Double = a.x * b.x + a.y * b.y + a.z * b.z
+
+    private fun cross(a: Vec3, b: Vec3): Vec3 = Vec3(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    )
+
+    private fun add(a: Vec3, b: Vec3): Vec3 = Vec3(a.x + b.x, a.y + b.y, a.z + b.z)
+
+    private fun scale(v: Vec3, k: Double): Vec3 = Vec3(v.x * k, v.y * k, v.z * k)
+}
