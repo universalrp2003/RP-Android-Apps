@@ -1,4 +1,4 @@
-"""v3.23 — the floating magnifier lens: what it may and may not declare.
+"""v3.23 review — the contracts the follow-up changes are held to.
 
 The lens is the first Live Guard feature that can see the whole screen. That makes the manifest the
 security boundary, and a manifest is exactly the kind of file a later edit changes without anyone
@@ -146,3 +146,46 @@ class LensManifestContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BriefingCopyContract(unittest.TestCase):
+    """What the morning briefing says, and which switches it offers, after the review."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.briefings = (ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" /
+                         "cleansweep" / "voice" / "Briefings.kt").read_text(encoding="utf-8")
+        cls.window = (ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" /
+                      "cleansweep" / "ui" / "BriefingWindow.kt").read_text(encoding="utf-8")
+        cls.plan = (ROOT / "cleaner" / "src" / "main" / "java" / "com" / "universalrp" /
+                    "cleansweep" / "voice" / "NewsPlaybackPlan.kt").read_text(encoding="utf-8")
+
+    def test_morning_has_no_battery_line_but_evening_keeps_it(self):
+        morning = self.briefings.split("fun morning(")[1].split("fun morningNow")[0]
+        evening = self.briefings.split("fun evening(")[1]
+        self.assertNotIn("battery(c,ta)", morning, "the morning briefing still reads the battery")
+        self.assertIn("battery(c,ta)", evening, "the evening summary must keep its battery line")
+        self.assertIn("nightBattery", evening)
+
+    def test_the_dead_battery_toggle_is_not_offered(self):
+        # A switch that controls a line that no longer exists is worse than no switch at all.
+        self.assertNotIn("Battery and charging", self.window)
+        self.assertIn("Battery and sampled drops", self.window, "evening battery is a separate switch")
+
+    def test_only_the_two_opt_in_sections_stay_opt_in(self):
+        self.assertIn('setOf("evening","morningUsage")', self.briefings)
+        self.assertNotIn('"nightHeadlines")', self.briefings.split("fun on(")[1].split("\n")[1])
+
+    def test_no_spoken_section_cue_survives(self):
+        # The file's own comment quotes the phrases it removed, so check the code rather than the text:
+        # no cue string and no transition helper may appear on a line that can execute.
+        code = "\n".join(
+            line for line in self.plan.splitlines()
+            if not line.strip().startswith(("*", "//", "/*"))
+        )
+        self.assertNotIn("அடுத்து", code)
+        self.assertNotIn("Next, ", code)
+        self.assertNotIn("transition(", code)
+        self.assertNotIn("category", code.replace("BalancedNewsPolicy.category", ""))
+        # The humour warning is not a section label and stays.
+        self.assertIn("உண்மைச் செய்தியல்ல", code)

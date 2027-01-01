@@ -71,7 +71,7 @@ EXPECTED = {
     # v3.23 review: the shipped defaults, decided rather than drifted into - which briefing sections
     # speak on a fresh install, that price alerts are on but mute on a quiet day, that automatic news
     # does not wait for headphones, and that the magnifier lens is off and capturing nothing.
-    "com.universalrp.cleansweep.data.LiveGuard323DefaultsTest": 6,
+    "com.universalrp.cleansweep.data.LiveGuard323DefaultsTest": 7,
     "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 15,
     "com.universalrp.cleansweep.data.TamilNaduDistrictsPolicyTest": 10,
     "com.universalrp.cleansweep.voice.NewsPlaybackProgressTest": 9,

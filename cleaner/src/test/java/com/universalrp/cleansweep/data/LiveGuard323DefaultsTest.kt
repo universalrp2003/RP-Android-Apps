@@ -67,6 +67,20 @@ class LiveGuard323DefaultsTest {
         assertFalse(NewsHeadlinesVoiceWatcher.headphonesOnly(app))
     }
 
+    @Test fun theMorningBriefingNeverReadsTheBatteryOutLoud() {
+        // Item 3 of the review: the charge announcer already says the battery on every change, so the
+        // morning briefing's own battery sentence was repeating the lock screen. The evening summary
+        // keeps its battery and sampled-drop lines, which is why this asserts on morning() only.
+        listOf(true, false).forEach { tamil ->
+            val speech = Briefings.morning(app, tamil, if (tamil) "இன்று புதன்." else "Wednesday.")
+            assertFalse("the morning briefing still reads the battery", speech.contains("Battery", ignoreCase = true))
+            assertFalse("the morning briefing still reads the battery", speech.contains("பேட்டரி"))
+            assertFalse(speech.contains("charging", ignoreCase = true))
+            assertFalse(speech.contains("சார்ஜ்"))
+            assertTrue(speech.isNotBlank())
+        }
+    }
+
     @Test fun theMagnifierLensIsOffAndIsCapturingNothing() {
         // The switch is the owner's, the capture consent is Android's, and neither of them happens by
         // itself. A fresh install has no handle and no projection.
