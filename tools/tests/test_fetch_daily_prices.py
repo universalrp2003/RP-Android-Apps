@@ -181,7 +181,7 @@ class CarriedForward(unittest.TestCase):
             self.assertEqual(TODAY, row["date"])
             self.assertTrue(row["label_ta"].strip() and row["label_en"].strip())
             self.assertTrue(row["unit"].startswith("₹/"), row["unit"])
-            self.assertIn(row["category"], {"fuel", "bullion", "grocery"})
+            self.assertIn(row["category"], {"fuel", "bullion", "grocery", "produce"})
             self.assertIsNone(row["prev_price"], "a first reading has nothing to compare against yet")
 
 
@@ -207,50 +207,66 @@ class UnitsAndFallbacks(unittest.TestCase):
         self.assertIsNone(f.per_gram("gold_22k", None))
 
     def test_a_per_10g_gold_page_now_produces_a_price_instead_of_a_null(self):
-        """Runs the *published* IBJA patterns, not a paraphrase of them. The old tail accepted only
-        "per g", so a number the page legitimately quoted per 10 g was read as nothing, and the old
-        anchor could not step over the "(916)" purity bracket that these pages put beside the karat."""
+        """A per-10 g row in a table is read from its own row and scaled. The old loose tail
+        accepted only "per g", so a number the page legitimately quoted per 10 g was read as
+        nothing, and the old anchor could not step over the "(916)" purity bracket."""
         page = "<table><tr><td>Gold 22K (916)</td><td>₹73,000</td><td>per 10 g</td></tr></table>"
-        self.assertEqual(7300.0, f.read_price("gold_22k", page, f.SOURCES["gold_22k"][0][1]))
-        page24 = "<p>Gold Rate 24K (999) ₹79,565 per 10 grams today</p>"
-        self.assertEqual(7956.5, f.read_price("gold_24k", page24, f.SOURCES["gold_24k"][0][1]))
+        self.assertEqual(7300.0, f.table_price("gold_22k", page))
+        page24 = "<table><tr><td>Gold Rate 24K (999)</td><td>₹79,565</td><td>per 10 grams</td></tr></table>"
+        self.assertEqual(7956.5, f.table_price("gold_24k", page24))
 
     def test_a_per_kilogram_silver_page_produces_a_per_gram_price(self):
         page = "<tr><td>Silver</td><td>₹92,000</td><td>per 1 kg</td></tr>"
-        self.assertEqual(92.0, f.read_price("silver", page, f.SOURCES["silver"][0][1]))
+        self.assertEqual(92.0, f.table_price("silver", page))
 
-    def test_a_bullion_number_without_a_unit_word_is_still_not_invented(self):
-        # The unit tail is what separates "₹73,000 per 10 g" from any other 73,000 on the page.
-        self.assertIsNone(f.read_price("gold_22k", "<p>22K gold ₹73,000 for the month</p>",
-                                      [r"22\s*(?:K|Carat|Karat|916)[^0-9]{0,80}" + f.PRICE + f.GOLD_UNIT]))
+    def test_a_bullion_number_in_prose_without_a_table_row_is_not_invented(self):
+        # The row is what separates "₹73,000 per 10 g" in Gold 916's own row from any other 73,000
+        # on the page. Prose near the word gold is not a quote, for the generic parser or IBJA's.
+        prose = "<p>22K gold ₹73,000 for the month</p>"
+        self.assertIsNone(f.table_price("gold_22k", prose))
+        self.assertIsNone(f.parse_ibja_price("gold_22k", prose))
 
     def test_scaled_bullion_still_has_to_clear_its_own_range(self):
         # 730,000 per 10 g scales to 73,000 per gram, which is not a gold price in this country, so
         # the scaling must not become a licence to publish nonsense.
         self.assertFalse(f.sane("gold_22k", f.per_gram("gold_22k", 730_000.0)))
 
-    def test_bullion_has_a_second_source_after_ibja(self):
+    def test_bullion_prefers_tamil_nadu_retail_with_ibja_as_fallback(self):
+        # TN retail (BankBazaar) is asked first when it answers cleanly; IBJA's structured table
+        # is the fallback that is known to answer from GitHub Actions. The reverse order would put
+        # ex-GST wholesale rates in front of the retail rates a TN buyer actually pays.
         for key in ("gold_22k", "gold_24k", "silver"):
-            urls = [url for url, _ in f.SOURCES[key]]
-            self.assertGreaterEqual(len(urls), 2, key)
-            self.assertIn("bankbazaar.com", "".join(urls), key)
+            loose_urls = [url for url, _ in f.SOURCES[key]]
+            table_urls = [url for url, _ in f.TABLE_SOURCES[key]]
+            self.assertTrue(any("bankbazaar.com" in url for url in loose_urls), key)
+            self.assertEqual([f.IBJA], table_urls, key)
+            endpoints = f._endpoints(key)
+            self.assertIn("bankbazaar.com", endpoints[0][0], key)
+            self.assertTrue(any(mode == "ibja" for _, mode, _ in endpoints), key)
 
-    def test_small_onion_survives_a_missing_row_and_a_second_spelling(self):
-        urls = [url for url, _ in f.SOURCES["small_onion"]]
-        self.assertEqual(2, len(urls))
-        self.assertIn("livechennai.com", "".join(urls))
-        # Koyambedu writes it as a table row; the old pattern needed the price within 40 characters
-        # of the words and matched nothing on the page that was actually there.
-        row = "<tr><td>Small Onion</td><td>45</td><td>60</td></tr>"
-        self.assertEqual(45.0, f.read_price("small_onion", row, f.SOURCES["small_onion"][0][1]))
-        sambar = "<p>Sambar Onion (per kg) ₹ 58.00</p>"
-        self.assertEqual(58.0, f.read_price("small_onion", sambar, f.SOURCES["small_onion"][0][1]))
+    def test_small_onion_is_read_from_the_trichy_row_and_its_spellings(self):
+        urls = [url for url, _ in f.TABLE_SOURCES["small_onion"]]
+        self.assertEqual(f.TRICHY, urls[0])
+        self.assertIn(f.DINDIGUL, urls)
+        self.assertIn(f.ODDANCHATRAM, urls)
+        self.assertNotIn(f.FCAI, urls)  # FCAI carries no small onion; that absence made it null
+        # A mandi row written as a table (the old loose pattern needed the price within 40
+        # characters of the words and matched nothing on the page that was actually there).
+        row = "<table><tr><td>Small Onion</td><td>45</td><td>60</td></tr></table>"
+        self.assertEqual(45.0, f.table_price("small_onion", row))
+        sambar = "<table><tr><td>Sambar Onion (per kg)</td><td>₹ 58.00</td></tr></table>"
+        self.assertEqual(58.0, f.table_price("small_onion", sambar))
 
     def test_the_tamil_labels_match_what_the_app_speaks(self):
         """The producer writes the label into the file too, so both copies have to be right."""
         self.assertEqual("உருளைக்கிழங்கு", f.CATALOG["potato"]["label_ta"])
         self.assertEqual("சின்ன வெங்காயம்", f.CATALOG["small_onion"]["label_ta"])
         self.assertEqual("வெங்காயம்", f.CATALOG["onion"]["label_ta"])
+        # The v3.25-ahead rows carry exactly the labels the brief fixed for them.
+        self.assertEqual("முருங்கைக்காய்", f.CATALOG["drumstick"]["label_ta"])
+        self.assertEqual("தேங்காய்", f.CATALOG["coconut"]["label_ta"])
+        self.assertEqual("Drumstick", f.CATALOG["drumstick"]["label_en"])
+        self.assertEqual("Coconut", f.CATALOG["coconut"]["label_en"])
 
     def labels_from(self, function):
         """One of DailyPricesPolicy's `labelEn` / `labelTa` `when` blocks, as a dict."""
@@ -269,9 +285,16 @@ class UnitsAndFallbacks(unittest.TestCase):
         identity-preserving elsewhere (each row's own word or karat number survives in both).
         """
         english, tamil = self.labels_from("labelEn"), self.labels_from("labelTa")
-        for key, meta in f.CATALOG.items():
-            self.assertIn(key, english, key)
+        # Producer-only keys are deliberate: drumstick/coconut publish ahead of app v3.25, which
+        # v3.24 ignores by keeping only its own SPEAKABLE_KEYS. Pin the set so no further silent
+        # drift can sneak in, and hold every app-labelled key to the checks below.
+        self.assertEqual({"drumstick", "coconut"}, set(f.CATALOG) - set(english))
+        for key in english:
+            meta = f.CATALOG[key]
             self.assertIn(key, tamil, key)
+            self.assertTrue(meta["label_en"].strip() and meta["label_ta"].strip(), key)
+        for key in ("drumstick", "coconut"):
+            meta = f.CATALOG[key]
             self.assertTrue(meta["label_en"].strip() and meta["label_ta"].strip(), key)
 
         # The strings the phone speaks in Tamil, for the rows the brief corrected.
@@ -302,8 +325,8 @@ class SharedCellDefence(unittest.TestCase):
 
     That is not a market, it is one table cell reached by three item names because `PRICE` had just
     learned to read whole numbers and the loose "name, then some digits" pattern crossed a column
-    boundary. The producer now asks the government table before the mandi range table, and
-    `validate()` refuses to publish a number that three grocery items share from one source: a
+    boundary. The producer now parses mandi tables row-by-row (Trichy first, FCAI last) and
+    `validate()` refuses to publish a number that three grocery/produce items share from one source: a
     missing vegetable price is honest in the sheet, a wrong one gets spoken as fact.
     """
 
@@ -338,19 +361,25 @@ class SharedCellDefence(unittest.TestCase):
         rows["date_ist"] = TODAY
         self.assertEqual([], f.validate(rows))
 
-    def test_the_authority_table_is_asked_before_the_mandi_range_table(self):
+    def test_trichy_is_asked_before_the_all_india_authority_table(self):
+        # 2027-01-01: the FCAI All-India average under-reported TN retail (potato ₹22 against
+        # Trichy retail ₹31–36), so the central-TN mandi pages go first and FCAI is last resort.
         for key in ("tomato", "onion", "potato"):
-            self.assertEqual("https://fcainfoweb.nic.in/", f.SOURCES[key][0][0], key)
+            urls = [url for url, _ in f.TABLE_SOURCES[key]]
+            self.assertEqual(f.TRICHY, urls[0], key)
+            self.assertEqual(f.DINDIGUL, urls[1], key)
+            self.assertEqual(f.FCAI, urls[-1], key)
 
     def test_the_mandi_row_form_still_reads_when_the_authority_page_has_nothing(self):
-        page = "<tr><td>Tomato</td><td>38</td><td>52</td></tr>"
-        self.assertEqual(38.0, f.read_price("tomato", page, f.SOURCES["tomato"][1][1]))
+        page = "<table><tr><td>Tomato</td><td>38</td><td>52</td></tr></table>"
+        self.assertEqual(38.0, f.table_price("tomato", page))
 
-    def test_a_name_that_is_not_a_row_still_does_not_steal_a_neighbouring_cell(self):
-        # The loose pattern stays as a last resort, but it is only reached after the row form.
-        urls = [url for url, _ in f.SOURCES["tomato"]]
-        self.assertEqual(2, len(urls))
-        self.assertIn("vegetablemarketprice.com", urls[1])
+    def test_vegetables_have_no_loose_cross_row_regex_fallback(self):
+        # A name that is not a row label must read as nothing, never steal a neighbouring cell:
+        # vegetables are structured-table only, with FCAI's own table as the last structured source.
+        for key in ("tomato", "onion", "small_onion", "potato", "drumstick", "coconut",
+                    "rice", "dal", "oil"):
+            self.assertNotIn(key, f.SOURCES, key)
 
 
 
@@ -372,6 +401,187 @@ class SharedCellDefence(unittest.TestCase):
         self.assertEqual(1058.25, f.to_number("1,058.25"))
         self.assertIsNone(f.to_number("n/a"))
         self.assertEqual("Rice 78", f.strip_tags("<b>Rice</b>  <span>78</span>").strip())
+
+
+def mandi_page(rows):
+    """A vegetablemarketprice-shaped page: image cell, Tamil-glossed label, Price, Retail, Units."""
+    body = "".join(
+        f'<tr><td><img src="x.png" alt="{name}"></td><td>{name} ({tamil})</td>'
+        f'<td>₹{price}</td><td>₹{retail}</td><td>1kg</td></tr>'
+        for name, tamil, price, retail in rows)
+    return ("<table><tr><th></th><th>Vegetable</th><th>Price</th><th>Retail Price</th>"
+            f"<th>Units</th></tr>{body}</table>")
+
+
+class StructuredTamilNaduTables(unittest.TestCase):
+    """2027-01-01 live failures, pinned as fixtures: wrong silver, null gold, All-India vegetables.
+
+    The Trichy/Dindigul figures below are the pages' own 2027-01-01 rows, and the IBJA figures
+    its 2027-01-01 AM table — a regression here is a regression in what the phone would say.
+    """
+
+    TRICHY_ROWS = [
+        ("Onion Big", "பெரிய வெங்காயம்", 35, "39 - 46"),
+        ("Onion Small", "சின்ன வெங்காயம்", 70, "77 - 91"),
+        ("Tomato", "தக்காளி", 26, "29 - 34"),
+        ("Potato", "உருளைக்கிழங்கு", 28, "31 - 36"),
+        ("Drumsticks", "முருங்கைக்காய்", 70, "77 - 91"),
+        ("Coconut", "தேங்காய்", 65, "72 - 85"),
+        ("Onion Green", "பச்சை வெங்காயம்", 33, "36 - 43"),
+    ]
+
+    def test_trichy_retail_column_is_read_per_row(self):
+        page = mandi_page(self.TRICHY_ROWS)
+        for key, expected in (("onion", 39.0), ("small_onion", 77.0), ("tomato", 29.0),
+                              ("potato", 31.0), ("drumstick", 77.0), ("coconut", 72.0)):
+            self.assertEqual(expected, f.table_price(key, page, prefer_retail=True), key)
+
+    def test_onion_big_and_onion_small_never_collide(self):
+        # The whole point of parsing rows: `onion` must land on Onion Big's row and
+        # `small_onion` on Onion Small's, in both columns, with Onion Green matching neither.
+        page = mandi_page(self.TRICHY_ROWS)
+        self.assertEqual(39.0, f.table_price("onion", page, prefer_retail=True))
+        self.assertEqual(77.0, f.table_price("small_onion", page, prefer_retail=True))
+        self.assertEqual(35.0, f.table_price("onion", page))
+        self.assertEqual(70.0, f.table_price("small_onion", page))
+        # A page whose only onion row is the small one must not satisfy plain `onion` at all.
+        only_small = mandi_page([self.TRICHY_ROWS[1]])
+        self.assertIsNone(f.table_price("onion", only_small, prefer_retail=True))
+        self.assertEqual(77.0, f.table_price("small_onion", only_small, prefer_retail=True))
+
+    def test_dindigul_page_shape_parses_the_same_way(self):
+        page = mandi_page([
+            ("Onion Big", "பெரிய வெங்காயம்", 34, "37 - 44"),
+            ("Onion Small", "சின்ன வெங்காயம்", 63, "69 - 82"),
+            ("Potato", "உருளைக்கிழங்கு", 29, "32 - 38"),
+            ("Drumsticks", "முருங்கைக்காய்", 60, "66 - 78"),
+            ("Coconut", "தேங்காய்", 62, "68 - 81"),
+        ])
+        self.assertEqual(37.0, f.table_price("onion", page, prefer_retail=True))
+        self.assertEqual(69.0, f.table_price("small_onion", page, prefer_retail=True))
+        self.assertEqual(32.0, f.table_price("potato", page, prefer_retail=True))
+        self.assertEqual(66.0, f.table_price("drumstick", page, prefer_retail=True))
+        self.assertEqual(68.0, f.table_price("coconut", page, prefer_retail=True))
+
+    def test_retail_column_falls_back_to_the_same_rows_price_cell(self):
+        page = mandi_page([("Potato", "உருளைக்கிழங்கு", 28, "-")])
+        self.assertEqual(28.0, f.table_price("potato", page, prefer_retail=True))
+
+    def test_unclosed_cells_and_nested_markup_still_parse_as_rows(self):
+        page = "<table><tr><td><span>Onion <b>Small</b></span><td>₹70<td>77 - 91</table>"
+        self.assertEqual(70.0, f.table_price("small_onion", page))
+        self.assertIsNone(f.table_price("onion", page))
+
+    def test_oddanchatram_spellings_stay_separate(self):
+        page = """<table><tr><th>Variety</th><th>Quantity</th><th>Price</th></tr>
+        <tr><td>Bangalore Tomato (Bangalore Thakkali)</td><td>1 Kg</td><td>45.00</td></tr>
+        <tr><td>Onion (Vengayam)</td><td>1 Kg</td><td>25.00</td></tr>
+        <tr><td>Onion (Small) (Chinna Vengayam)</td><td>1 Kg</td><td>70.00</td></tr>
+        <tr><td>Potato (Urulaikilangu)</td><td>1 Kg</td><td>20.00</td></tr>
+        <tr><td>Drumstick (Murungakkai)</td><td>1 Kg</td><td>60.00</td></tr>
+        <tr><td>Tomato (Thakkali)</td><td>1 Kg</td><td>40.00</td></tr></table>"""
+        self.assertEqual(25.0, f.table_price("onion", page))          # not the small onion's ₹70
+        self.assertEqual(70.0, f.table_price("small_onion", page))    # not the big onion's ₹25
+        self.assertEqual(40.0, f.table_price("tomato", page))         # plain tomato, not Bangalore's
+        self.assertEqual(20.0, f.table_price("potato", page))         # the "1 Kg" quantity is not a price
+        self.assertEqual(60.0, f.table_price("drumstick", page))      # singular spelling
+
+    def test_drumstick_and_coconut_are_produce_keys_with_mandi_sources(self):
+        for key, label_en in (("drumstick", "Drumstick"), ("coconut", "Coconut")):
+            meta = f.CATALOG[key]
+            self.assertEqual("produce", meta["category"], key)
+            self.assertEqual("₹/kg", meta["unit"], key)
+            self.assertEqual(label_en, meta["label_en"], key)
+            self.assertIn(key, f.SANITY, key)
+        self.assertEqual([f.TRICHY, f.DINDIGUL],
+                         [url for url, _ in f.TABLE_SOURCES["coconut"]])
+        self.assertNotIn(f.FCAI, [url for url, _ in f.TABLE_SOURCES["drumstick"]])
+
+    def test_livechennai_boiled_rice_and_thuvaram_dal_by_exact_row(self):
+        page = """<table><tr><td>Name</td><td>Price (Rs)</td></tr>
+        <tr><td>Kadalai Paruppu - Dhal - Gram (1 Kg) :</td><td>120.00</td></tr>
+        <tr><td>Thuvaram paruppu - Dhal - Toor (1 Kg) :</td><td>149.00</td></tr>
+        <tr><td>Rice - Basmathi (1 Kg) :</td><td>250.00</td></tr>
+        <tr><td>Rice - Karnataka Ponni (1 Kg) :</td><td>700.00</td></tr>
+        <tr><td>Rice - Boiled (1 Kg) :</td><td>90.00</td></tr></table>"""
+        self.assertEqual(90.0, f.table_price("rice", page))    # boiled, not basmathi/ponni
+        self.assertEqual(149.0, f.table_price("dal", page))    # thuvaram/toor, not gram dal ₹120
+
+    def test_fcai_fallback_dal_is_tur_arhar_not_the_gram_dal_above_it(self):
+        page = """<table><tr><th>Commodity</th><th>Prices</th></tr>
+        <tr><td>Rice</td><td>48.4</td></tr>
+        <tr><td>Gram Dal</td><td>96.62</td></tr>
+        <tr><td>Tur/Arhar Dal</td><td>137.05</td></tr></table>
+        <table><tr><th>Commodity</th><th>Prices</th></tr>
+        <tr><td>Groundnut Oil (Packed)</td><td>212.28</td></tr></table>"""
+        self.assertEqual(48.4, f.table_price("rice", page))
+        self.assertEqual(137.05, f.table_price("dal", page))   # the live ₹96.83 was gram dal's row
+        self.assertEqual(212.28, f.table_price("oil", page))
+
+    # -- IBJA -----------------------------------------------------------------
+
+    IBJA_MAIN = """<table><tr><th>Purity</th><th>AM</th><th>PM</th></tr>
+    <tr><td>Gold 999</td><td>123675</td><td>123841</td></tr>
+    <tr><td>Gold 995</td><td>123180</td><td>123345</td></tr>
+    <tr><td>Gold 916</td><td>113286</td><td>113438</td></tr>
+    <tr><td>Silver 999</td><td>147850</td><td>147825</td></tr>
+    <tr><td>Platinum 999</td><td>51860</td><td>53907</td></tr></table>"""
+
+    IBJA_HISTORY = """<table><tr><td></td><td>999</td><td>995</td><td>916</td><td>750</td>
+    <td>585</td><td>Silver 999</td><td>Platinum 999</td></tr>
+    <tr><td>31/12/2026</td><td>123791</td><td>123295</td><td>113393</td><td>92843</td>
+    <td>72418</td><td>147008</td><td>50883</td></tr>
+    <tr><td>30/12/2026</td><td>123766</td><td>123270</td><td>113370</td><td>92825</td>
+    <td>72403</td><td>145860</td><td>52278</td></tr></table>"""
+
+    def test_ibja_916_and_999_rows_are_gold_22k_and_24k_per_gram(self):
+        # IBJA never prints "22K"/"24K" beside these rates — 916 is 22K and 999 is 24K, per 10 g.
+        self.assertEqual(11328.6, f.parse_ibja_price("gold_22k", self.IBJA_MAIN))
+        self.assertEqual(12367.5, f.parse_ibja_price("gold_24k", self.IBJA_MAIN))
+        self.assertEqual(147.85, f.parse_ibja_price("silver", self.IBJA_MAIN))
+
+    def test_ibja_history_is_read_by_column_from_the_newest_dated_row_only(self):
+        self.assertEqual(11339.3, f.parse_ibja_price("gold_22k", self.IBJA_HISTORY))
+        self.assertEqual(12379.1, f.parse_ibja_price("gold_24k", self.IBJA_HISTORY))
+        self.assertEqual(147.008, f.parse_ibja_price("silver", self.IBJA_HISTORY))
+
+    def test_an_unrelated_230420_cell_can_never_become_the_silver_price(self):
+        """Regression for the live ₹230.42/g: 230420 sat on the IBJA page outside Silver 999's
+        own row/column and the loose regex divided it by 1000 and published it as per-gram silver."""
+        page = (self.IBJA_MAIN
+                + "<table><tr><td>Unrelated notice</td><td>230420</td></tr></table>"
+                + self.IBJA_HISTORY.replace("145860", "230420"))  # older dated row carries it now
+        silver = f.parse_ibja_price("silver", page)
+        self.assertEqual(147.85, silver)
+        self.assertNotEqual(230.42, silver)
+        # And with the main table gone, the newest dated row still wins over the older 230420.
+        history_only = self.IBJA_HISTORY.replace("145860", "230420")
+        self.assertEqual(147.008, f.parse_ibja_price("silver", history_only))
+        # Prose mentioning silver and a big number — the old pattern's exact input — reads as nothing.
+        prose = "<p>Silver 999 ₹230,420 per kg — see notice 230420</p>"
+        self.assertIsNone(f.parse_ibja_price("silver", prose))
+        self.assertIsNone(f.parse_ibja_price("gold_22k", prose))
+
+    def test_bankbazaar_tamil_nadu_retail_patterns_are_anchored(self):
+        gold_page = ("<div>₹ 11,000 ₹ 12,000 weekly graph</div>"
+                     "<h2>Gold Rate, Tamil Nadu</h2><div>₹ 11,550/ 1 gram (22K)</div>"
+                     "<p>24 Carat Gold Rate in Tamil Nadu (Today &amp; Yesterday) Gram Today "
+                     "Yesterday Price Change 1 gram ₹ 12,128 ₹ 12,128 -</p>")
+        self.assertEqual(11550.0, f.read_price("gold_22k", gold_page, f.SOURCES["gold_22k"][0][1]))
+        self.assertEqual(12128.0, f.read_price("gold_24k", gold_page, f.SOURCES["gold_24k"][0][1]))
+        silver_page = ("<div>₹ 150 graph</div><h2>Silver Rate, Tamil Nadu</h2>"
+                       "<div>₹ 160/ 1 gram</div>")
+        self.assertEqual(160.0, f.read_price("silver", silver_page, f.SOURCES["silver"][0][1]))
+        # Without the anchored per-gram shape, graph numbers alone must publish nothing.
+        self.assertIsNone(f.read_price("silver", "<div>₹ 150 ₹ 160</div>",
+                                       f.SOURCES["silver"][0][1]))
+
+    def test_goodreturns_is_not_a_guessed_source(self):
+        # It did not answer the 2027-01-01 probe at all (bot block); IBJA is the bullion fallback
+        # known to answer from GitHub Actions. No endpoint may be invented for an unreachable page.
+        all_urls = ([url for endpoints in f.SOURCES.values() for url, _ in endpoints]
+                    + [url for endpoints in f.TABLE_SOURCES.values() for url, _ in endpoints])
+        self.assertFalse(any("goodreturns" in url for url in all_urls), all_urls)
 
 
 class Calendar(unittest.TestCase):
