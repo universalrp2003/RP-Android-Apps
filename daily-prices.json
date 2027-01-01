@@ -1,6 +1,6 @@
 {
   "schema": "liveguard-daily-prices/1",
-  "generated_at_utc": "2027-01-01T09:11:47Z",
+  "generated_at_utc": "2027-01-01T10:37:51Z",
   "timezone": "Asia/Kolkata",
   "date_ist": "2027-01-01",
   "items": [
@@ -62,10 +62,10 @@
       "unit": "₹/g",
       "label_en": "Silver 999",
       "label_ta": "வெள்ளி",
-      "price": null,
+      "price": 230.42,
       "prev_price": null,
-      "date": null,
-      "source": "",
+      "date": "2027-01-01",
+      "source": "www.ibjarates.com",
       "delta": null,
       "delta_pct": null
     },
@@ -114,12 +114,12 @@
       "unit": "₹/kg",
       "label_en": "Tomato",
       "label_ta": "தக்காளி",
-      "price": 31.89,
+      "price": 64.0,
       "prev_price": 31.89,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "vegetablemarketprice.com",
+      "delta": 32.11,
+      "delta_pct": 100.6899
     },
     {
       "key": "onion",
@@ -127,19 +127,19 @@
       "unit": "₹/kg",
       "label_en": "Onion",
       "label_ta": "வெங்காயம்",
-      "price": 41.01,
+      "price": 64.0,
       "prev_price": 41.01,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "vegetablemarketprice.com",
+      "delta": 22.99,
+      "delta_pct": 56.0595
     },
     {
       "key": "small_onion",
       "category": "grocery",
       "unit": "₹/kg",
       "label_en": "Small onion",
-      "label_ta": "சிறிய வெங்காயம்",
+      "label_ta": "சின்ன வெங்காயம்",
       "price": null,
       "prev_price": null,
       "date": null,
@@ -152,13 +152,13 @@
       "category": "grocery",
       "unit": "₹/kg",
       "label_en": "Potato",
-      "label_ta": "உருளிக்கிழங்கு",
-      "price": 22.29,
+      "label_ta": "உருளைக்கிழங்கு",
+      "price": 64.0,
       "prev_price": 22.29,
       "date": "2027-01-01",
-      "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "source": "vegetablemarketprice.com",
+      "delta": 41.71,
+      "delta_pct": 187.1243
     }
   ],
   "note": "Public price pages, fetched by GitHub Actions. An item keeps the date it was read on, so a source being down never looks like today's price."
