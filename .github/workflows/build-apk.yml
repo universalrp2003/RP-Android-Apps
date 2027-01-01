@@ -48,6 +48,7 @@ on:
       - "vasanthi/**"
       - "voicenotes/**"
       - "weeklymoney/**"
+      - "sitekanakku/**"
       - "site/**"
       - "README.md"
       - "**/README.md"

@@ -42,6 +42,7 @@ of confusion when running commands.
 | `:tvguard` | `tvguard/app/` | `com.universalrp.tvguard` | Android TV Guard |
 | `:appdisabler` | `appdisabler/app/` | `com.universalrp.appdisabler` | System App Disabler |
 | `:weeklymoney` | `weeklymoney/app/` | `com.universalrp.weeklymoney.preview.notebook` | Weekly Money |
+| `:sitekanakku` | `sitekanakku/app/` | `com.universalrp.sitekanakku` | Site Ledger / சைட் கணக்கு (offline candidate) |
 | `:animalvoice` | `animalvoice/app/` | `com.universalrp.animalvoice.experimental` | Animal Sounds |
 | `:kurippu` | `kurippu/app/` | `com.universalrp.kurippu` | Kurippu |
 | `:filemanager` | `filemanager/app/` | `com.universalrp.smartfiles` | Smart File Manager (candidate, not published) |

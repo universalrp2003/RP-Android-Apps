@@ -35,6 +35,7 @@ SHIPPING_MANIFESTS = (
     "tvguard/app/src/main/AndroidManifest.xml",
     "appdisabler/app/src/main/AndroidManifest.xml",
     "weeklymoney/app/src/main/AndroidManifest.xml",
+    "sitekanakku/app/src/main/AndroidManifest.xml",
     "animalvoice/app/src/main/AndroidManifest.xml",
     "kurippu/app/src/main/AndroidManifest.xml",
     "filemanager/app/src/main/AndroidManifest.xml",

@@ -121,6 +121,7 @@ jobs:
             :tvguard:testReleaseUnitTest :tvguard:assembleDebug \
             :appdisabler:testDebugUnitTest :appdisabler:assembleDebug \
             :weeklymoney:testDebugUnitTest :weeklymoney:assembleDebug \
+            :sitekanakku:testDebugUnitTest :sitekanakku:assembleDebug \
             :animalvoice:testDebugUnitTest :animalvoice:assembleDebug \
             :kurippu:testDebugUnitTest :kurippu:assembleDebug \
             :filemanager:testDebugUnitTest :filemanager:assembleDebug \

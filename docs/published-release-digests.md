@@ -1,3 +1,7 @@
+## Site Ledger 1.0 · 1 January 2027
+
+`Site-Ledger-v1.0.apk` · 11,713,875 bytes · SHA-256 `43c3b56bad3ad22c02601a6587d8750cf81c3b30312a6eb0824e333e76b5340a` · [release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/site-ledger-v1.0) · [verified publication](site-ledger-1.0-publication-receipt.json) · exact signed candidate (run 53122552131, artifact 18395041347) promoted without rebuilding by [run 53123103789](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/53123103789); no physical-phone installation or Play Protect clearance is claimed.
+
 ## Live Guard 3.23 · 1 January 2027
 
 `CleanSweep-v3.23.apk` · 2,923,652 bytes · SHA-256 `5f9bd6233099c318197743811c5e8d090f264adfa23aed1ba8b0c3e888429714` · [verified publication](live-guard-3.23-publication-receipt.json)

@@ -60,6 +60,7 @@ MODULES = {
     "voiceengine": ROOT / "voiceengine/build.gradle.kts",
     "announcer": ROOT / "announcer/build.gradle.kts",
     "speechengine": ROOT / "speechengine/build.gradle.kts",
+    "sitekanakku": ROOT / "sitekanakku/app/build.gradle.kts",
 }
 
 # Modules migrated to the convention plugin: every app module except
@@ -70,7 +71,7 @@ CONVENTION_MODULES = {
     "smsguard", "voicenotes", "expensetracker", "vasanthi", "podcast",
     "tamilanstore", "dailyvault", "tvguard", "appdisabler", "weeklymoney",
     "animalvoice", "kurippu", "filemanager", "tamilkeyboard", "smartgallery",
-    "voiceengine", "announcer", "speechengine",
+    "voiceengine", "announcer", "speechengine", "sitekanakku",
 }
 
 # Deliberately not migrated: the local UI preview keeps its own android {}

@@ -83,6 +83,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "voiceengine-candidate.yml": ("voiceengine",),
     "voiceengine-audition.yml": ("voiceengine",),
     "animalvoice-candidate.yml": ("animalvoice",),
+    "sitekanakku-candidate.yml": ("sitekanakku",),
 }
 
 # The stable release workflows: workflow -> other markers that also start it. A push starts
@@ -103,7 +104,7 @@ APP_FOLDERS = (
     "animalvoice", "appdisabler", "cleaner", "dailyvault", "dailycollection", "equalizer", "expensetracker",
     "filemanager", "smartgallery", "announcer", "speechengine", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "rpastrology", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
-    "weeklymoney", "shared", "shared-voice",
+    "weeklymoney", "shared", "shared-voice", "sitekanakku",
 )
 BUILD_APK_FOLDERS = ("cleaner", "equalizer", "radio", "vocalremover")
 
