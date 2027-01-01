@@ -988,7 +988,7 @@ object PoruthamEngine {
             )
         }
         val ta = buildString {
-            append("புனர்பூ தோஷம் (சந்திரன்–சனி புனர்பூ): ஜாதகத்தில் சந்திரனும் சனியும் இணைந்துள்ளன — பாரம்பரியமாக இது முதல் உந்துதலில் முடிவெடுக்காமல், மீண்டும் யோசித்தல், தாமதம், இரண்டாம் பார்வை போன்ற இடைவெளியைக் கொண்டுவரும். ")
+            append("புனர்பூ தோஷம் (சந்திரன்–சனி புனர்பூ): புனர்பூ தோஷம் என்பது ஜாதகத்தில் சந்திரன்–சனி தொடர்பால் ஏற்படும் — பாரம்பரியமாக இது முதல் உந்துதலில் முடிவெடுக்காமல், மீண்டும் யோசித்தல், தாமதம், இரண்டாம் பார்வை போன்ற இடைவெளியைக் கொண்டுவரும். ")
             append(
                 when {
                     punarpuMale && punarpuFemale ->
@@ -1027,8 +1027,6 @@ object PoruthamEngine {
         val interpretationTa: String
     ) {
         fun verdict(tamil: Boolean): String = if (tamil) verdictTa else verdictEn
-        /** Bilingual badge exactly as specified: `Tamil / English`. */
-        val verdictBilingual: String get() = "$verdictTa / $verdictEn"
         fun strengths(tamil: Boolean): List<String> = if (tamil) strengthsTa else strengthsEn
         fun watchouts(tamil: Boolean): List<String> = if (tamil) watchoutsTa else watchoutsEn
         fun interpretation(tamil: Boolean): String =
@@ -1070,7 +1068,7 @@ object PoruthamEngine {
         val (verdictEn, verdictTa) = when (verdict) {
             OverallVerdictKind.STRONG -> "Strong Match" to "சிறந்த பொருத்தம்"
             OverallVerdictKind.MODERATE ->
-                "Moderate Match — Review Cautions" to "நடுத்தர பொருத்தம் (கவனிக்க வேண்டியவை உண்டு)"
+                "Moderate Match — Review Cautions" to "நடுத்தர பொருத்தம் — கவனிக்க வேண்டியவை உண்டு"
             OverallVerdictKind.CAUTION -> "Caution Advised" to "பொருத்தம் குறைவு"
         }
 
@@ -1234,7 +1232,7 @@ object PoruthamEngine {
                     OverallVerdictKind.STRONG ->
                         "நடைமுறை விளக்கம்: நம்பிக்கையுடன் முன்னேறுங்கள்; வழக்கமான உரையாடலும் நல்ல முகூர்த்தமும் போதும்."
                     OverallVerdictKind.MODERATE ->
-                        "நடைமுறை விளக்கம்: இணை வேலை செய்யக்கூடியது — மேலே உள்ள எச்சரிக்கைகளை முன்னதாகவே பேசி, வேறுபாடுகளை எப்படிக் கையாள்வது என ஒப்புக்கொண்டு, முடிந்தால் ஆதரவான தசை/முகூர்த்தக் காலத்தைத் தேர்ந்தெடுங்கள்."
+                        "நடைமுறை விளக்கம்: இந்த இணை நன்றாகப் பொருந்தி வரக்கூடியது — மேலே உள்ள எச்சரிக்கைகளை முன்னதாகவே பேசி, வேறுபாடுகளை எப்படிக் கையாள்வது என ஒப்புக்கொண்டு, முடிந்தால் ஆதரவான தசை/முகூர்த்தக் காலத்தைத் தேர்ந்தெடுங்கள்."
                     OverallVerdictKind.CAUTION ->
                         "நடைமுறை விளக்கம்: பாரம்பரியம் இடைவெளி கேட்கிறது — முக்கிய வாயில்களையும் எச்சரிக்கைகளையும் அனுபவம் வாய்ந்த ஜோதிடருடன் மீளாய்வு செய்து, நிஜ வாழ்க்கைப் பொருத்தத்தையும் (குணம், குடும்பம், உடல்நலம், திட்டங்கள்) எடைபோட்ட பின் முடிவெடுங்கள்."
                 }

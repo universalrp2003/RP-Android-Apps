@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1074,7 +1076,12 @@ private fun StellarCountRow(
 }
 
 @Composable
-private fun StatusPill(text: String, bg: Color) {
+private fun StatusPill(
+    text: String,
+    bg: Color,
+    fontSizeSp: Float = 11f,
+    singleLine: Boolean = false
+) {
     Text(
         text,
         modifier = Modifier
@@ -1082,8 +1089,10 @@ private fun StatusPill(text: String, bg: Color) {
             .background(bg)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         color = Color.White,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold
+        fontSize = fontSizeSp.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        softWrap = !singleLine
     )
 }
 
@@ -1119,6 +1128,7 @@ private val PILL_GREEN = Color(0xFF1B5E20)
 private val PILL_AMBER = Color(0xFF9A5200)
 private val PILL_RED = Color(0xFF8C1D18)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -1254,7 +1264,7 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     )
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusPill(overall.verdictBilingual, verdictBg)
+                        StatusPill(overall.verdict(tamil), verdictBg)
                         // At-a-glance scorecard chips (0.8.23).
                         Row(
                             Modifier.fillMaxWidth(),
@@ -1746,17 +1756,20 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     )
                     // Unambiguous critical-gate labels (0.8.23): never a
                     // bare yes/no beside "Vedha".
-                    Row(
+                    FlowRow(
                         Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         StatusPill(
                             PoruthamEngine.rajjuLabel(rep.rajjuMet, tamil),
-                            if (rep.rajjuMet) PILL_GREEN else PILL_RED
+                            if (rep.rajjuMet) PILL_GREEN else PILL_RED,
+                            fontSizeSp = 12f, singleLine = true
                         )
                         StatusPill(
                             PoruthamEngine.vedhaLabel(rep.vedhaMet, tamil),
-                            if (rep.vedhaMet) PILL_GREEN else PILL_RED
+                            if (rep.vedhaMet) PILL_GREEN else PILL_RED,
+                            fontSizeSp = 12f, singleLine = true
                         )
                     }
                     rep.rows.forEachIndexed { index, row ->

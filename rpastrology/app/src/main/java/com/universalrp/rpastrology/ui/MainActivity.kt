@@ -525,30 +525,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                             onOpenHoroscope = { showSky = false; homeScreen = null },
                             onOpenPanchangam = { showSky = false; homeScreen = "panchangam" },
                             onOpenPorutham = { showSky = false; homeScreen = "porutham" },
-                            onOpenProfiles = { showSky = false; homeScreen = null },
-                            onOpenChart = { date, time, place ->
-                                // 1-tap bridge (owner 0.8.19): the chart for the
-                                // exact sky date, time and place, opened at once.
-                                appScope.launch {
-                                    val zone = runCatching { ZoneId.of(place.zoneId) }
-                                        .getOrDefault(ZoneId.of("Asia/Kolkata"))
-                                    val label = if (tamil) "வான் காட்சி" else "Sky View"
-                                    val chart = withContext(Dispatchers.Default) {
-                                        runCatching {
-                                            ChartEngine.calculate(
-                                                baseContext,
-                                                BirthInput(
-                                                    label, LocalDateTime.of(date, time), zone,
-                                                    place.lat, place.lon
-                                                ),
-                                                settings
-                                            )
-                                        }.getOrNull()
-                                    } ?: return@launch
-                                    result = chart
-                                    showSky = false
-                                }
-                            }
+                            onOpenProfiles = { showSky = false; homeScreen = null }
                         )
                     } else if (current == null) {
                         when (homeScreen) {
@@ -989,30 +966,25 @@ private fun BirthInputScreen(
 
         SectionHeader(stringResource(R.string.birth_details))
 
-        // Name + Date/Time on one compact inline row (0.8.23).
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.your_name)) },
-                modifier = Modifier.weight(1.05f),
-                singleLine = true,
-                colors = appFieldColors()
-            )
-            DateTimeButtons(
-                date = date,
-                time = time,
-                tamil = tamil,
-                onDate = { date = it },
-                onTime = { time = it },
-                modifier = Modifier.weight(1.5f),
-                centerAction = { }
-            )
-        }
+        // Name full-width on its own row; Date + Time 50/50 below it so
+        // neither pill truncates in Tamil or English (owner 0.8.23 fix).
+        TextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(R.string.your_name)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            colors = appFieldColors()
+        )
+        DateTimeButtons(
+            date = date,
+            time = time,
+            tamil = tamil,
+            onDate = { date = it },
+            onTime = { time = it },
+            modifier = Modifier.fillMaxWidth(),
+            centerAction = { }
+        )
 
         Text(
             stringResource(R.string.place),
@@ -1373,9 +1345,10 @@ private fun BirthInputScreen(
                     message = context.getString(R.string.profile_saved)
                     error = null
                 },
-                modifier = Modifier.weight(1f).height(48.dp), colors = warmTonalButtonColors()
+                modifier = Modifier.weight(1f).height(48.dp), colors = warmTonalButtonColors(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
-                Text(stringResource(R.string.save_profile))
+                Text(stringResource(R.string.save_profile), maxLines = 1, softWrap = false)
             }
         }
 
@@ -1400,9 +1373,10 @@ private fun BirthInputScreen(
                         ).show()
                     }
                 },
-                modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors()
+                modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) {
-                Text(stringResource(R.string.json_export), fontSize = 11.sp, maxLines = 1)
+                Text(stringResource(R.string.json_export), fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
             FilledTonalButton(
                 onClick = {
@@ -1417,9 +1391,10 @@ private fun BirthInputScreen(
                         ).show()
                     }
                 },
-                modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors()
+                modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) {
-                Text(stringResource(R.string.json_import), fontSize = 11.sp, maxLines = 1)
+                Text(stringResource(R.string.json_import), fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
             FilledTonalButton(
                 onClick = {

@@ -142,8 +142,8 @@ fun DateTimeButtons(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
             ) {
                 Text(
-                    "${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}",
-                    fontSize = 12.sp, maxLines = 1,
+                    dateFormatter(tamil).format(date),
+                    fontSize = 12.sp, maxLines = 1, softWrap = false,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
@@ -157,8 +157,8 @@ fun DateTimeButtons(
                     "hh:mm a", if (tamil) Locale("ta") else Locale.ENGLISH
                 )
                 Text(
-                    "${stringResource(R.string.time)}: ${tf.format(time)}",
-                    fontSize = 12.sp, maxLines = 1,
+                    tf.format(time),
+                    fontSize = 12.sp, maxLines = 1, softWrap = false,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }

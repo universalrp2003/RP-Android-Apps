@@ -29,12 +29,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -288,9 +287,7 @@ internal fun LiveSkyScreen(
     onOpenHoroscope: () -> Unit,
     onOpenPanchangam: () -> Unit,
     onOpenPorutham: () -> Unit,
-    onOpenProfiles: () -> Unit,
-    /** Opens the full chart for the sheet's date, time and place (owner 0.8.19). */
-    onOpenChart: (LocalDate, LocalTime, Place) -> Unit
+    onOpenProfiles: () -> Unit
 ) {
     val context = LocalContext.current
     // Manual state lives in [state] (hoisted in MainActivity), not here.
@@ -309,14 +306,12 @@ internal fun LiveSkyScreen(
     // Lagna is selectable too (owner 0.8.19): the 1-tap strip aims the camera
     // at the ascendant and opens its own detail card.
     var selectedLagna by remember { mutableStateOf(false) }
-    // ONE Compose sheet for Date + Time + Place (owner 0.8.17): the legacy
-    // platform DatePickerDialog/TimePickerDialog pair crashed with
-    // WindowManager$BadTokenException when LocalContext was a ContextWrapper
-    // without an Activity window token, so no platform dialog is used here.
-    var sheetOpen by remember { mutableStateOf(false) }
-    // Bumped on every quick-chip action so the sheet's fields re-seed from
-    // the instant the sky is actually showing.
-    var sheetSeed by remember { mutableIntStateOf(0) }
+    // Two small Compose dialogs (owner 0.8.23), split from the giant
+    // combined sheet: the clock chip edits only date/time, the place chip
+    // only the place. Pure Compose (no platform dialog), so neither can
+    // hit the legacy WindowManager$BadTokenException.
+    var dateDialogOpen by remember { mutableStateOf(false) }
+    var placeDialogOpen by remember { mutableStateOf(false) }
     // Active camera preset behind the single cycling mini-bar pill.
     var cameraMode by state.cameraMode
     // Measured heights of the slim header and the bottom dock/floating bars:
@@ -522,16 +517,9 @@ internal fun LiveSkyScreen(
         refreshTick += 1
     }
 
-    /** ±1h / ±1d scrub: starts from the live clock when still on Now. */
-    fun scrubBy(seconds: Double) {
-        val base = virtualEpochSec ?: Instant.now().epochSecond.toDouble()
-        val target = (base + seconds).toLong().coerceAtLeast(0L)
-        applyInstant(Instant.ofEpochSecond(target))
-    }
-
     /**
-     * Any past/future date + time, from the sheet's own dd/MM/yyyy and
-     * hh:mm:ss fields. Both values arrive already validated by
+     * Any past/future date + time, from the small date/time dialog's
+     * dd/MM/yyyy and hh:mm fields. Both values arrive already validated by
      * [SlashDate]/[SlashClock], so a half-typed entry can never reach the
      * ephemeris or throw.
      */
@@ -561,16 +549,6 @@ internal fun LiveSkyScreen(
             }
             SkyCameraMode.ORBIT -> autoOrbit = true
         }
-    }
-
-    /** Birth Chart chip: jumps to the saved profile's own birth moment. */
-    fun applyBirthChart(profile: ChartProfile) {
-        val pz = runCatching { ZoneId.of(profile.zoneId) }.getOrDefault(zone)
-        val date = runCatching { LocalDate.parse(profile.dateIso) }.getOrNull() ?: return
-        val time = runCatching { LocalTime.parse(profile.timeHms) }.getOrNull() ?: LocalTime.NOON
-        val label = profile.placeLabel.ifBlank { profile.name }
-        place = Place(label, label, profile.lat, profile.lon, pz.id)
-        applyInstant(LocalDateTime.of(date, time).atZone(pz).toInstant())
     }
 
     val screenPos = remember { mutableMapOf<Graha, Offset>() }
@@ -618,8 +596,8 @@ internal fun LiveSkyScreen(
 
     val snap = snapshot
     val isLive = virtualEpochSec == null
-    // Zone-correct local reading of the instant the sky shows (the sheet and
-    // the header pill both print it as dd/MM/yyyy + hh:mm:ss AM/PM).
+    // Zone-correct local reading of the instant the sky shows (the header
+    // chips print it as dd/MM/yyyy + hh:mm:ss AM/PM).
     val shownZoned = displayInstant.atZone(zone)
     val shownDate = shownZoned.toLocalDate()
     val shownTime = shownZoned.toLocalTime()
@@ -758,25 +736,29 @@ internal fun LiveSkyScreen(
                 // English (same as the main top bar, owner 0.8.5).
                 SkyIconToggle(if (tamil) "EN" else "த", true) { onSetTamil(!tamil) }
             }
+            // Two separate chips (owner 0.8.23): the clock chip opens only
+            // the small date/time dialog, the place chip only the place dialog.
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-                    .background(Color(0xFF16223F).copy(alpha = 0.92f))
-                    .clickable {
-                        sheetSeed += 1
-                        sheetOpen = true
-                    }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     "🕒 " + SlashClock.stampText(shownDate, shownTime),
-                    Modifier.weight(1f),
+                    Modifier.weight(1.05f).clip(RoundedCornerShape(50))
+                        .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                        .clickable { dateDialogOpen = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     color = if (isLive) SSKY else GOLD,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    " • 📍 " + place.name(tamil) + " ▾",
+                    "📍 " + place.name(tamil) + " ▾",
+                    Modifier.weight(0.95f).clip(RoundedCornerShape(50))
+                        .background(Color(0xFF16223F).copy(alpha = 0.92f))
+                        .clickable { placeDialogOpen = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
@@ -882,99 +864,169 @@ internal fun LiveSkyScreen(
         }
     }
 
-    if (sheetOpen) {
-        SkyDateTimePlaceSheet(
+    if (dateDialogOpen) {
+        SkyDateTimeDialog(
             tamil = tamil,
-            seed = sheetSeed,
             initialDate = shownDate,
             initialTime = shownTime,
+            zone = zone,
+            onDismiss = { dateDialogOpen = false },
+            onApply = { date, time ->
+                applyLocalDateTime(date, time)
+                dateDialogOpen = false
+            }
+        )
+    }
+    if (placeDialogOpen) {
+        SkyPlaceDialog(
+            tamil = tamil,
             currentPlace = place,
             profiles = profiles,
-            isLive = isLive,
-            speedHoursPerSec = speedHoursPerSec,
-            onDismiss = { sheetOpen = false },
-            onApply = { date, time, picked ->
-                applyLocalDateTime(date, time)
+            onDismiss = { placeDialogOpen = false },
+            onApply = { picked ->
                 if (picked != null) {
                     place = picked
                     snapshot = null
                     AppPrefs.recordFrequent(context, picked)
                     saveLastSkyPlace(context, picked)
                 }
-                sheetOpen = false
-            },
-            onNow = {
-                virtualEpochSec = null
-                playing = false
-                displayInstant = Instant.now()
-                refreshTick += 1
-                sheetSeed += 1
-            },
-            onBirthChart = { profile ->
-                applyBirthChart(profile)
-                sheetSeed += 1
-            },
-            onScrub = { seconds ->
-                scrubBy(seconds)
-                sheetSeed += 1
-            },
-            onSpeed = { hoursPerSecond -> speedHoursPerSec = hoursPerSecond },
-            onOpenChart = { date, time, place -> onOpenChart(date, time, place) }
+                placeDialogOpen = false
+            }
         )
     }
 }
+/** "hh:mm" 12-hour text for the compact dialog time field. */
+private fun skyHhmmText(time: LocalTime): String =
+    String.format(Locale.US, "%02d:%02d", SlashClock.hour12(time.hour), time.minute)
 
 /**
- * The ONE Date / Time / Place sheet (owner 0.8.17).
- *
- * Replaces the legacy platform DatePickerDialog and TimePickerDialog, which
- * threw `WindowManager$BadTokenException` whenever `LocalContext` was a
- * `ContextWrapper` without an Activity window token (and on some MIUI/Android
- * 16 builds always). Everything here is pure Jetpack Compose inside a
- * [ModalBottomSheet], so it owns its own window and can never touch a dead
- * token:
- *
- *  - editable `dd/MM/yyyy` and `hh:mm:ss` fields ([AutoSlashDateField],
- *    [ClockTimeField]) with an AM / PM segmented toggle and strict
- *    validation — an invalid entry only disables Apply, it cannot crash;
- *  - the place selector (offline [PlaceAtlas] search, saved profile places,
- *    frequent places and optional custom lat/lon) in the SAME sheet;
- *  - quick chips: Now, Birth Chart (when a saved profile exists),
- *    −1d / −1h / +1h / +1d and the 1h/s · 1d/s play speeds.
+ * Small date/time dialog (owner 0.8.23), split from the old combined
+ * Date · Time · Place sheet: a date field with calendar picker, a time
+ * field with an AM/PM toggle, a compact Now reset, then Cancel / OK.
+ * Pure Compose (no platform dialog), so it can never hit a dead window
+ * token. OK applies immediately and closes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SkyDateTimePlaceSheet(
+private fun SkyDateTimeDialog(
     tamil: Boolean,
-    seed: Int,
     initialDate: LocalDate,
     initialTime: LocalTime,
+    zone: ZoneId,
+    onDismiss: () -> Unit,
+    onApply: (LocalDate, LocalTime) -> Unit
+) {
+    var dateText by remember { mutableStateOf(SlashDate.format(initialDate)) }
+    var timeText by remember { mutableStateOf(skyHhmmText(initialTime)) }
+    var pm by remember { mutableStateOf(SlashClock.isPm(initialTime)) }
+    val parsedDate = SlashDate.parse(dateText)
+    val parsedTime = SlashClock.parse(timeText, pm)
+    val valid = parsedDate != null && parsedTime != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CARD_BG,
+        title = {
+            Text(
+                if (tamil) "நாள் & நேரம்" else "Date & Time",
+                color = Color(0xFFF4F7FF), fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    SkyChip(
+                        if (tamil) "இப்போது" else "Now",
+                        false, Modifier.width(104.dp), compact = true, allowEllipsis = false
+                    ) {
+                        val now = LocalDateTime.now(zone)
+                        dateText = SlashDate.format(now.toLocalDate())
+                        timeText = skyHhmmText(now.toLocalTime())
+                        pm = SlashClock.isPm(now.toLocalTime())
+                    }
+                }
+                AutoSlashDateField(
+                    value = dateText,
+                    onValueChange = { dateText = it },
+                    label = if (tamil) "நாள் (dd/MM/yyyy)" else "Date (dd/MM/yyyy)",
+                    tamil = tamil,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = skyFieldColors()
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    ClockTimeField(
+                        value = timeText,
+                        onValueChange = { timeText = it },
+                        label = if (tamil) "நேரம் (hh:mm)" else "Time (hh:mm)",
+                        tamil = tamil,
+                        modifier = Modifier.weight(1f),
+                        colors = skyFieldColors()
+                    )
+                    Column(Modifier.width(70.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SkyChip("AM", !pm, Modifier.fillMaxWidth(), compact = true, allowEllipsis = false) {
+                            pm = false
+                        }
+                        SkyChip("PM", pm, Modifier.fillMaxWidth(), compact = true, allowEllipsis = false) {
+                            pm = true
+                        }
+                    }
+                }
+                if (!valid) {
+                    Text(
+                        if (tamil) "சரியான நாளையும் நேரத்தையும் உள்ளிடவும்"
+                        else "Enter a valid date and time (dd/MM/yyyy, hh:mm)",
+                        color = WARN_CORAL, fontSize = 11.5.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val date = parsedDate
+                    val time = parsedTime
+                    if (date != null && time != null) onApply(date, time)
+                },
+                enabled = valid,
+                colors = skyTextButtonColors()
+            ) {
+                Text(if (tamil) "சரி" else "OK", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, colors = skyTextButtonColors()) {
+                Text(if (tamil) "ரத்து" else "Cancel")
+            }
+        }
+    )
+}
+
+/**
+ * Small place dialog (owner 0.8.23), split from the old combined sheet:
+ * offline place search, current / saved / frequently used places, and
+ * optional custom coordinates behind a collapsed toggle. Picking a
+ * place and tapping OK applies it immediately and closes.
+ */
+@Composable
+private fun SkyPlaceDialog(
+    tamil: Boolean,
     currentPlace: Place,
     profiles: List<ChartProfile>,
-    isLive: Boolean,
-    speedHoursPerSec: Double,
     onDismiss: () -> Unit,
-    onApply: (LocalDate, LocalTime, Place?) -> Unit,
-    onNow: () -> Unit,
-    onBirthChart: (ChartProfile) -> Unit,
-    onScrub: (Double) -> Unit,
-    onSpeed: (Double) -> Unit,
-    onOpenChart: (LocalDate, LocalTime, Place) -> Unit
+    onApply: (Place?) -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // Fields re-seed whenever a quick chip moves the clock (seed bumps), so
-    // the text always shows the instant the sky is actually rendering.
-    var dateText by remember(seed) { mutableStateOf(SlashDate.format(initialDate)) }
-    var timeText by remember(seed) { mutableStateOf(SlashClock.clockText(initialTime)) }
-    var pm by remember(seed) { mutableStateOf(SlashClock.isPm(initialTime)) }
-    var pickedPlace by remember(seed) { mutableStateOf<Place?>(null) }
+    var pickedPlace by remember { mutableStateOf<Place?>(null) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
-    var latText by remember(seed) {
+    var showCustom by remember { mutableStateOf(false) }
+    var latText by remember {
         mutableStateOf(String.format(Locale.US, "%.4f", currentPlace.lat))
     }
-    var lonText by remember(seed) {
+    var lonText by remember {
         mutableStateOf(String.format(Locale.US, "%.4f", currentPlace.lon))
     }
     val frequent = remember { AppPrefs.frequentPlaces(context) }
@@ -984,9 +1036,7 @@ private fun SkyDateTimePlaceSheet(
             Place(label, label, profile.lat, profile.lon, profile.zoneId)
         }.distinctBy { Triple(it.lat, it.lon, it.nameEn) }
     }
-    // Warm the GeoNames asset as soon as the sheet opens (owner 0.8.18): a
-    // small Tamil Nadu town such as Alangudi only exists in the extended list,
-    // so the first keystroke of "Alan" must not race the 18k-row load.
+    // Warm the GeoNames asset as soon as the dialog opens (owner 0.8.18).
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context) }
     }
@@ -995,9 +1045,6 @@ private fun SkyDateTimePlaceSheet(
         results = if (q.isEmpty()) emptyList()
         else withContext(Dispatchers.IO) { PlaceAtlas.searchIncludingExtended(context, q, 12) }
     }
-    val parsedDate = SlashDate.parse(dateText)
-    val parsedTime = SlashClock.parse(timeText, pm)
-    val valid = parsedDate != null && parsedTime != null
     val customPoint = run {
         val la = latText.trim().toDoubleOrNull()
         val lo = lonText.trim().toDoubleOrNull()
@@ -1006,246 +1053,127 @@ private fun SkyDateTimePlaceSheet(
         } else null
     }
     val chosenPlace = pickedPlace ?: currentPlace
-
-    ModalBottomSheet(
+    AlertDialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = CARD_BG
-    ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (tamil) "நாள் · நேரம் · இடம்" else "Date · Time · Place",
-                    Modifier.weight(1f), color = Color(0xFFF4F7FF),
-                    fontSize = 16.sp, fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "✕",
-                    Modifier.clickable { onDismiss() }.padding(6.dp),
-                    color = SSKY, fontSize = 16.sp, fontWeight = FontWeight.Bold
-                )
-            }
-            // Panchangam Pulse (owner 0.8.20): sunrise/sunset, the hora lord
-            // at the entered time, and a Rahu Kalam / Yamagandam badge.
-            PanchangamPulseCard(tamil = tamil, date = parsedDate, time = parsedTime, place = chosenPlace)
-            // Quick chips: Now / Birth Chart, then ±1h ±1d, then play speed.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SkyChip(
-                    if (tamil) "இப்போது" else "Now",
-                    isLive, Modifier.weight(1f), compact = true, allowEllipsis = false
-                ) { onNow() }
-                val birth = profiles.firstOrNull()
-                if (birth != null) {
-                    SkyChip(
-                        if (tamil) "பிறந்த ஜாதகம்" else "Birth Chart",
-                        !isLive, Modifier.weight(1f), compact = true
-                    ) { onBirthChart(birth) }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SkyChip("−1d", false, Modifier.weight(1f), compact = true, allowEllipsis = false) {
-                    onScrub(-86400.0)
-                }
-                SkyChip("−1h", false, Modifier.weight(1f), compact = true, allowEllipsis = false) {
-                    onScrub(-3600.0)
-                }
-                SkyChip("+1h", false, Modifier.weight(1f), compact = true, allowEllipsis = false) {
-                    onScrub(3600.0)
-                }
-                SkyChip("+1d", false, Modifier.weight(1f), compact = true, allowEllipsis = false) {
-                    onScrub(86400.0)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SkyChip(
-                    if (tamil) "1ம/வி" else "1h/s", speedHoursPerSec == 1.0,
-                    Modifier.weight(1f), compact = true, allowEllipsis = false
-                ) { onSpeed(1.0) }
-                SkyChip(
-                    if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0,
-                    Modifier.weight(1f), compact = true, allowEllipsis = false
-                ) { onSpeed(24.0) }
-            }
-            AutoSlashDateField(
-                value = dateText,
-                onValueChange = { dateText = it },
-                label = if (tamil) "நாள் (dd/MM/yyyy)" else "Date (dd/MM/yyyy)",
-                tamil = tamil,
-                modifier = Modifier.fillMaxWidth(),
-                // Never inherit the light theme's navy onSurface (0.8.18).
-                colors = skyFieldColors()
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                ClockTimeField(
-                    value = timeText,
-                    onValueChange = { timeText = it },
-                    label = if (tamil) "நேரம் (hh:mm:ss)" else "Time (hh:mm:ss)",
-                    tamil = tamil,
-                    modifier = Modifier.weight(1f),
-                    colors = skyFieldColors()
-                )
-                Column(Modifier.width(70.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SkyChip("AM", !pm, Modifier.fillMaxWidth(), compact = true, allowEllipsis = false) {
-                        pm = false
-                    }
-                    SkyChip("PM", pm, Modifier.fillMaxWidth(), compact = true, allowEllipsis = false) {
-                        pm = true
-                    }
-                }
-            }
-            if (!valid) {
-                Text(
-                    if (tamil) "சரியான நாளையும் நேரத்தையும் உள்ளிடவும்"
-                    else "Enter a valid date and time (dd/MM/yyyy, hh:mm:ss)",
-                    color = WARN_CORAL, fontSize = 11.5.sp
-                )
-            }
+        containerColor = CARD_BG,
+        title = {
             Text(
                 if (tamil) "இடம்" else "Place",
-                color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                color = Color(0xFFF4F7FF), fontWeight = FontWeight.Bold
             )
-            // Search above its own results (owner 0.8.18): typing "Alan"
-            // filters the whole offline atlas — curated Tamil-named places
-            // plus the GeoNames asset, English AND Tamil, case-insensitive —
-            // and the matches render directly under this box. Frequent
-            // cities must never sit above them.
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text(if (tamil) "இடத்தைத் தேடுங்கள்" else "Search place") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                colors = skyFieldColors()
-            )
-            if (query.isNotBlank()) {
-                if (results.isEmpty()) {
-                    Text(
-                        if (tamil) "எதுவும் கிடைக்கவில்லை" else "No places found",
-                        fontSize = 12.sp, color = ON_DARK_LABEL
-                    )
-                }
-                results.forEach { p ->
-                    PickerRowPlace(p, tamil, selected = false) { pickedPlace = it }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
-                    value = latText,
-                    onValueChange = { latText = it },
-                    label = { Text(if (tamil) "அட்சரேகை" else "Latitude") },
-                    modifier = Modifier.weight(1f),
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(if (tamil) "இடத்தைத் தேடுங்கள்" else "Search place") },
+                    modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = skyFieldColors()
                 )
-                OutlinedTextField(
-                    value = lonText,
-                    onValueChange = { lonText = it },
-                    label = { Text(if (tamil) "தீர்க்கரேகை" else "Longitude") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    colors = skyFieldColors()
-                )
-            }
-            TextButton(
-                onClick = { customPoint?.let { pickedPlace = it } },
-                enabled = customPoint != null,
-                colors = skyTextButtonColors()
-            ) {
-                Text(
-                    if (tamil) "இந்த ஆயத்தொலைகளைப் பயன்படுத்து"
-                    else "Use these coordinates"
-                )
-            }
-            Text(
-                "✓ " + chosenPlace.name(tamil) + "  •  " +
-                    String.format(Locale.US, "%.4f, %.4f", chosenPlace.lat, chosenPlace.lon),
-                color = SSKY, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (query.isBlank()) {
-                // One row per place (owner 0.8.18). The current place, the
-                // places saved in profiles and the frequent cities used to be
-                // concatenated blindly, so பள்ளப்பட்டி / திண்டுக்கல் showed up
-                // two or three times. Rows are now keyed on the normalised
-                // name plus coordinates rounded to 3 decimals (~110 m), and
-                // the header names ONLY the frequent list — it is suppressed
-                // entirely while a search query is active.
-                val seen = mutableSetOf<String>()
-                val chosenPoint = PlaceAtlas.pointKey(chosenPlace.lat, chosenPlace.lon)
-                PlaceAtlas.dedupeRows(listOf(currentPlace) + savedPlaces, seen).forEach { place ->
-                    PickerRowPlace(
-                        place,
-                        tamil,
-                        selected = PlaceAtlas.pointKey(place.lat, place.lon) == chosenPoint
-                    ) { pickedPlace = it }
+                if (query.isNotBlank()) {
+                    if (results.isEmpty()) {
+                        Text(
+                            if (tamil) "எதுவும் கிடைக்கவில்லை" else "No places found",
+                            fontSize = 12.sp, color = ON_DARK_LABEL
+                        )
+                    }
+                    results.forEach { picked ->
+                        PickerRowPlace(picked, tamil, selected = false) { pickedPlace = it }
+                    }
                 }
-                val frequentRows = PlaceAtlas.dedupeRows(frequent, seen)
-                if (frequentRows.isNotEmpty()) {
+                Text(
+                    "✓ " + chosenPlace.name(tamil) + "  •  " +
+                        String.format(Locale.US, "%.4f, %.4f", chosenPlace.lat, chosenPlace.lon),
+                    color = SSKY, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (query.isBlank()) {
+                    // One row per place (owner 0.8.18): de-duplicated on the
+                    // normalised name + coordinates (3-decimal point key).
+                    val seen = mutableSetOf<String>()
+                    val chosenPoint = PlaceAtlas.pointKey(chosenPlace.lat, chosenPlace.lon)
+                    PlaceAtlas.dedupeRows(listOf(currentPlace) + savedPlaces, seen)
+                        .forEach { place ->
+                            PickerRowPlace(
+                                place, tamil,
+                                selected = PlaceAtlas.pointKey(place.lat, place.lon) == chosenPoint
+                            ) { pickedPlace = it }
+                        }
+                    val frequentRows = PlaceAtlas.dedupeRows(frequent, seen)
+                    if (frequentRows.isNotEmpty()) {
+                        Text(
+                            if (tamil) "அடிக்கடி பயன்படுத்தியவை" else "Frequently used",
+                            color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                        )
+                        frequentRows.forEach { place ->
+                            PickerRowPlace(
+                                place, tamil,
+                                selected = PlaceAtlas.pointKey(place.lat, place.lon) == chosenPoint
+                            ) { pickedPlace = it }
+                        }
+                    }
+                }
+                TextButton(
+                    onClick = { showCustom = !showCustom },
+                    colors = skyTextButtonColors()
+                ) {
                     Text(
-                        if (tamil) "அடிக்கடி பயன்படுத்தியவை" else "Frequently used",
-                        color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                        (if (tamil) "தனி ஆயத்தொலைவுகள்" else "Custom coordinates") +
+                            if (showCustom) " ▾" else " ▸"
                     )
-                    frequentRows.forEach { place ->
-                        PickerRowPlace(
-                            place,
-                            tamil,
-                            selected = PlaceAtlas.pointKey(place.lat, place.lon) == chosenPoint
-                        ) { pickedPlace = it }
+                }
+                if (showCustom) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = latText,
+                            onValueChange = { latText = it },
+                            label = { Text(if (tamil) "அட்சரேகை" else "Latitude") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            colors = skyFieldColors()
+                        )
+                        OutlinedTextField(
+                            value = lonText,
+                            onValueChange = { lonText = it },
+                            label = { Text(if (tamil) "தீர்க்கரேகை" else "Longitude") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            colors = skyFieldColors()
+                        )
+                    }
+                    TextButton(
+                        onClick = { customPoint?.let { pickedPlace = it } },
+                        enabled = customPoint != null,
+                        colors = skyTextButtonColors()
+                    ) {
+                        Text(
+                            if (tamil) "இந்த ஆயத்தொலைகளைப் பயன்படுத்து"
+                            else "Use these coordinates"
+                        )
                     }
                 }
             }
-            // 1-tap bridge (owner 0.8.19): the full KP chart for exactly the
-            // date, time and place shown in this sheet.
-            TextButton(
-                onClick = {
-                    val date = parsedDate
-                    val time = parsedTime
-                    if (date != null && time != null) {
-                        onOpenChart(date, time, pickedPlace ?: currentPlace)
-                    }
-                },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth(),
-                colors = skyTextButtonColors()
-            ) {
-                Text(
-                    if (tamil) "இந்த நேர ஜாதகம் காட்டு" else "Open Chart for This Time",
-                    fontWeight = FontWeight.Bold
-                )
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(pickedPlace) }, colors = skyTextButtonColors()) {
+                Text(if (tamil) "சரி" else "OK", fontWeight = FontWeight.Bold)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    colors = skyTextButtonColors()
-                ) {
-                    Text(if (tamil) "ரத்து" else "Cancel")
-                }
-                TextButton(
-                    onClick = {
-                        val date = parsedDate
-                        val time = parsedTime
-                        if (date != null && time != null) onApply(date, time, pickedPlace)
-                    },
-                    enabled = valid,
-                    modifier = Modifier.weight(1f),
-                    colors = skyTextButtonColors()
-                ) {
-                    Text(if (tamil) "பயன்படுத்து" else "Apply")
-                }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, colors = skyTextButtonColors()) {
+                Text(if (tamil) "ரத்து" else "Cancel")
             }
         }
-    }
+    )
 }
 
 @Composable
@@ -2284,102 +2212,6 @@ private fun QuickJumpStrip(
             }
         }
     }
-}
-
-/** Sunrise/sunset for one civil day at one place, fetched once per date. */
-private data class PulseDay(val sunrise: Instant, val sunset: Instant, val nextSunrise: Instant)
-
-/**
- * Panchangam Pulse card (owner 0.8.20). Offline: reuses the same Swiss
- * Ephemeris sunrise/sunset, hora and Kalam functions as the Panchangam
- * screen, so the numbers match everywhere in the app.
- */
-@Composable
-private fun PanchangamPulseCard(tamil: Boolean, date: LocalDate?, time: LocalTime?, place: Place) {
-    val context = LocalContext.current
-    val zone = remember(place.zoneId) {
-        runCatching { ZoneId.of(place.zoneId) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
-    }
-    var day by remember { mutableStateOf<PulseDay?>(null) }
-    var dayLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(date, place.lat, place.lon, zone) {
-        dayLoaded = false
-        day = if (date == null) null else withContext(Dispatchers.IO) {
-            runCatching {
-                SwissEphBridge.ensureEphemerisFiles(context)
-                val t = PanchangamEngine.sunTimesForDay(date, zone, place.lat, place.lon)
-                val sr = t.sunrise
-                val ss = t.sunset
-                if (sr == null || ss == null) null
-                else PulseDay(sr, ss, t.nextSunrise ?: sr.plusSeconds(86_400))
-            }.getOrNull()
-        }
-        dayLoaded = true
-    }
-    val pulseDay = day
-    val at: Instant? = if (date != null && time != null) {
-        date.atTime(time).atZone(zone).toInstant()
-    } else null
-    val weekday = date?.dayOfWeek
-    val hora: Graha? = if (pulseDay != null && at != null && weekday != null) {
-        PanchangamEngine.horaLordAt(pulseDay.sunrise, pulseDay.sunset, pulseDay.nextSunrise, at, weekday)
-    } else null
-    val rahu = if (pulseDay != null && weekday != null) {
-        PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.RAHU_KALAM, weekday, pulseDay.sunrise, pulseDay.sunset)
-    } else null
-    val yama = if (pulseDay != null && weekday != null) {
-        PanchangamEngine.kalamWindow(PanchangamEngine.KalamKind.YAMAGANDAM, weekday, pulseDay.sunrise, pulseDay.sunset)
-    } else null
-    fun clock(i: Instant): String {
-        val lt = i.atZone(zone).toLocalTime()
-        return String.format(Locale.US, "%02d:%02d", lt.hour, lt.minute)
-    }
-    val inRahu = rahu != null && at != null && !at.isBefore(rahu.first) && at.isBefore(rahu.second)
-    val inYama = yama != null && at != null && !at.isBefore(yama.first) && at.isBefore(yama.second)
-
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF0F1B36)).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            if (tamil) "பஞ்சாங்க துடிப்பு" else "Panchangam Pulse",
-            color = GOLD, fontSize = 13.sp, fontWeight = FontWeight.Bold
-        )
-        if (pulseDay != null) {
-            InfoRow(
-                if (tamil) "சூரிய உதயம் / அஸ்தமனம்" else "Sunrise / Sunset",
-                clock(pulseDay.sunrise) + " / " + clock(pulseDay.sunset)
-            )
-        } else {
-            InfoRow(
-                if (tamil) "சூரிய உதயம் / அஸ்தமனம்" else "Sunrise / Sunset",
-                if (dayLoaded) "—" else "…"
-            )
-        }
-        if (hora != null) {
-            InfoRow(
-                if (tamil) "தற்போதைய ஹோரை" else "Current hora",
-                hora.name(tamil)
-            )
-        }
-        if (inRahu) {
-            PulseBadge(if (tamil) "⚠ ராகு காலம்" else "⚠ Rahu Kalam", WARN_CORAL)
-        } else if (inYama) {
-            PulseBadge(if (tamil) "⚠ எமகண்டம்" else "⚠ Yamagandam", WARN_AMBER)
-        }
-    }
-}
-
-@Composable
-private fun PulseBadge(text: String, color: Color) {
-    Text(
-        text,
-        modifier = Modifier.clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.18f))
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-        color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold
-    )
 }
 
 /** Lagna detail card: rasi + DMS, nakshatra, KP chain, sky position, direction. */

@@ -258,6 +258,10 @@ class PoruthamExplanationTest {
         assertTrue(PoruthamEngine.cslAssessment(listOf(5, 12), true).contains("கலவை"))
 
         val (mutualEn, mutualTa) = PoruthamEngine.punarpuExplanation(true, true, true)
+        assertTrue(
+            mutualTa.contains("புனர்பூ தோஷம் என்பது ஜாதகத்தில் சந்திரன்–சனி தொடர்பால் ஏற்படும்")
+        )
+        assertFalse(mutualTa.contains("சந்திரனும் சனியும் இணைந்துள்ளன"))
         assertTrue(mutualEn.contains("BOTH"))
         assertTrue(mutualEn.contains("balances"))
         assertTrue(mutualTa.contains("பரஸ்பர"))
@@ -267,6 +271,10 @@ class PoruthamExplanationTest {
         val (absentEn, absentTa) = PoruthamEngine.punarpuExplanation(false, false, false)
         assertTrue(absentEn.contains("absent"))
         assertTrue(absentTa.contains("இல்லை"))
+        assertFalse(absentTa.contains("சந்திரனும் சனியும் இணைந்துள்ளன"))
+        assertTrue(
+            oneSidedTa.contains("புனர்பூ தோஷம் என்பது ஜாதகத்தில் சந்திரன்–சனி தொடர்பால் ஏற்படும்")
+        )
     }
 
     // ---------- overall verdict synthesis ----------
@@ -279,9 +287,17 @@ class PoruthamExplanationTest {
             ten, fakeStellar(6, 8, 4, 10), fakeKp(true, true, listOf("2027"))
         )
         assertEquals(PoruthamEngine.OverallVerdictKind.MODERATE, summary.verdict)
-        assertTrue(summary.verdictEn.contains("Moderate"))
-        assertTrue(summary.verdictTa.contains("நடுத்தர பொருத்தம்"))
-        assertTrue(summary.verdictBilingual.contains(" / "))
+        assertEquals("Moderate Match — Review Cautions", summary.verdictEn)
+        assertEquals("நடுத்தர பொருத்தம் — கவனிக்க வேண்டியவை உண்டு", summary.verdictTa)
+        assertEquals(summary.verdictTa, summary.verdict(true))
+        assertEquals(summary.verdictEn, summary.verdict(false))
+        assertFalse(summary.verdict(true).contains(" / "))
+        assertFalse(summary.verdict(false).contains(" / "))
+        // Practical-note phrasing (owner 0.8.23 fix).
+        assertTrue(
+            summary.interpretationTa.contains("இந்த இணை நன்றாகப் பொருந்தி வரக்கூடியது")
+        )
+        assertFalse(summary.interpretationTa.contains("இணை வேலை செய்யக்கூடியது"))
         assertEquals(2, summary.stellarFavourableCount)
         assertAllBilingual(summary)
         assertTrue(summary.watchoutsEn.any { it.contains("shadashtaka") })
@@ -471,6 +487,9 @@ class PoruthamExplanationTest {
         )
         val summary = PoruthamEngine.overallSummary(ten, stellar, kp)
         assertAllBilingual(summary)
-        assertTrue(summary.verdictBilingual.contains(" / "))
+        assertEquals(summary.verdictTa, summary.verdict(true))
+        assertEquals(summary.verdictEn, summary.verdict(false))
+        assertFalse(summary.verdict(true).contains(" / "))
+        assertFalse(summary.verdict(false).contains(" / "))
     }
 }

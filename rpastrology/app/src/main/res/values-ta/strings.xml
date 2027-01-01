@@ -112,7 +112,7 @@
     <string name="maps_pick_hint">குறிப்பு: Google Maps-இல் இடத்தைத் தேடி, சரியான இடத்தில் நீண்ட நேரம் அழுத்தி Share → RP Astrology தேர்ந்தால் இங்கே தானாக நிரம்பும் (Plus Code-களும்: எ.கா. WQ6Q+84X).</string>
     <string name="maps_not_found">இந்த போனில் Google Maps கிடைக்கவில்லை</string>
     <string name="saved_profiles">சேமித்த ஜாதகங்கள்</string>
-    <string name="save_profile">ஜாதகத்தைச் சேமி</string>
+    <string name="save_profile">சேமி</string>
     <string name="profile_saved">சேமிக்கப்பட்டது</string>
     <string name="no_profiles">சேமித்த ஜாதகங்கள் இல்லை.</string>
     <string name="load_profile">ஏற்றுக</string>
