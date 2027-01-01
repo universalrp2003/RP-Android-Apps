@@ -37,7 +37,13 @@ import kotlinx.coroutines.*
     Dialog({open=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge);TextButton({open=false}){Text(tr("Close"))}}
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    // v3.23 review: one tap, not "open the dialog, scroll to the bottom, open the
+                    // prices". Today's numbers are the reason most owners open this screen at all.
+                    TextButton({pricesOpen=true}){Text(tr("Daily price alerts"))}
+                    TextButton({open=false}){Text(tr("Close"))}
+                }
                 Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     var name by remember {mutableStateOf(p.getString("name","").orEmpty())}
                     var hour by remember {mutableIntStateOf(p.getInt("hour",20))}
@@ -82,7 +88,7 @@ import kotlinx.coroutines.*
                         }
                     }
                     Text(tr("News and the morning briefing wait for this hour as well as sunrise."),style=MaterialTheme.typography.labelSmall,color=TextSecondary)
-                    val switches=listOf("greeting" to tr("Morning greeting"),"calendar" to tr("Calendar, moon phase and sun times"),"weather" to tr("Temperature and rain outlook"),"battery" to tr("Battery and charging"),"morningUsage" to tr("Morning usage in MB"),"evening" to tr("Automatic evening summary"),"nightUsage" to tr("Wi-Fi and mobile usage in MB"),"nightBattery" to tr("Battery and sampled drops"),"nightWeather" to tr("Tomorrow’s rain outlook"),"nightSun" to tr("Tomorrow’s sunrise"),"nightWarnings" to tr("Active weather warnings"))
+                    val switches=listOf("greeting" to tr("Morning greeting"),"calendar" to tr("Calendar, moon phase and sun times"),"weather" to tr("Temperature and rain outlook"),"morningUsage" to tr("Morning usage in MB"),"evening" to tr("Automatic evening summary"),"nightUsage" to tr("Wi-Fi and mobile usage in MB"),"nightBattery" to tr("Battery and sampled drops"),"nightWeather" to tr("Tomorrow’s rain outlook"),"nightSun" to tr("Tomorrow’s sunrise"),"nightWarnings" to tr("Active weather warnings"))
                     switches.forEach { (key,label)->
                         if(key=="evening"){
                             HorizontalDivider()
@@ -95,7 +101,7 @@ import kotlinx.coroutines.*
                             HorizontalDivider()
                             Text(tr("Tomorrow’s preview"),style=MaterialTheme.typography.titleMedium)
                             Text(timing);Text(tomorrow)
-                            Text(tr("Earliest target and expected voice only. Preview speaks as tomorrow; live battery, alerts and headlines are not predicted."))
+                            Text(tr("Earliest target and expected voice only. Preview speaks as tomorrow; live alerts and headlines are not predicted."))
                             Row {
                                 TextButton({Announcer.speakNow(c,tomorrow,lang)},enabled=tomorrow.isNotBlank()){Text(tr("Play preview"))}
                                 TextButton({Announcer.stop()}){Text(tr("Stop reading"))}

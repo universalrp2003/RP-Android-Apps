@@ -44,7 +44,7 @@ fun RainWatchSettingsPanel() {
             Text(watchWords("Desired lead time—not guaranteed arrival time. Android may delay background checks. Shorter selection does not improve the weather source's accuracy.",
                 "விரும்பும் முன்னறிவிப்பு நேரம் மட்டுமே; மழை தொடங்கும் உறுதியான நேரமல்ல. ஆண்ட்ராய்டு பின்னணி சரிபார்ப்பைத் தாமதிக்கலாம். குறைந்த நேரத்தைத் தேர்வதால் வானிலைத் தரவின் துல்லியம் உயராது."))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf(15,30,60).forEach { value ->
-                FilterChip(lead==value,{lead=value;SavedRainWatches.setLead(context,value);schedule()},label={Text("$value min / நிமி")})
+                FilterChip(lead==value,{lead=value;SavedRainWatches.setLead(context,value);schedule()},label={Text("$value " + watchWords("min", "நிமி"))})
             } }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text(watchWords("Current GPS / existing fallback watch", "தற்போதைய GPS / பழைய மாற்று இடக் கண்காணிப்பு"),Modifier.weight(1f))

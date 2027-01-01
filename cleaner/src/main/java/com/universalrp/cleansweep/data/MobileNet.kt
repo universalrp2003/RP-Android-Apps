@@ -614,6 +614,19 @@ object MobileNet {
     /** "HTTP 403" and friends are status lines, not IP data. */
     private fun String.isHttpError(): Boolean = startsWith("HTTP ")
 
+    /**
+     * The autonomous-system number as digits only.
+     *
+     * ipinfo reports `"org": "AS4755 Airtel"` — the prefix already there — while ipwho.is reports
+     * `"asn": 4755`, and the screen renders one "AS<number>" label of its own. Folding every source
+     * through here is what stops the screen printing "ASAS4755". Anything that is not a number after
+     * the prefix is dropped rather than shown, because a stray org string inside the AS label is
+     * worse than no AS at all.
+     */
+    internal fun normalizeAsn(raw: String?): String? =
+        raw?.trim()?.removePrefix("AS")?.removePrefix("as")?.trim()
+            ?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+
     private data class IpEndpoint(
         val label: String,
         val url: String,
@@ -628,7 +641,7 @@ object MobileNet {
                 IpInfo(
                     ip = json.optString("ip").takeIf { it.isNotBlank() },
                     isp = org?.substringAfter(" ", org),
-                    asn = org?.substringBefore(" ")?.takeIf { it.startsWith("AS") },
+                    asn = normalizeAsn(org?.substringBefore(" ")),
                     city = json.optString("city").takeIf { it.isNotBlank() },
                     country = json.optString("country").takeIf { it.isNotBlank() },
                     network = null,
@@ -648,7 +661,7 @@ object MobileNet {
                     ip = ip,
                     isp = connection?.optString("isp")?.takeIf { it.isNotBlank() }
                         ?: json.optString("isp").takeIf { it.isNotBlank() },
-                    asn = connection?.optString("asn")?.takeIf { it.isNotBlank() },
+                    asn = normalizeAsn(connection?.optString("asn")),
                     city = json.optString("city").takeIf { it.isNotBlank() },
                     country = json.optString("country").takeIf { it.isNotBlank() },
                     network = null,

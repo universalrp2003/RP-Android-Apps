@@ -21,8 +21,10 @@ fun NewsTopicSettings(onChange: () -> Unit) {
     var language by remember { mutableStateOf(NewsPreferences.language(context)) }
     val editing by NewsBulletinEditor.status.collectAsState()
     Text(watchWords("News topics", "செய்தித் தலைப்புகள்"),style=MaterialTheme.typography.titleMedium)
-    Text(watchWords("All topics are selected by default. Customise your topics below; up to eight fresh stories per bulletin, never filler. Unavailable categories may be empty.",
-        "இயல்பில் எல்லாத் தலைப்புகளும் தேர்வு செய்யப்படும். கீழே விருப்பத் தலைப்புகளை மாற்றலாம்; ஒரு வாசிப்பில் எட்டு புதிய செய்திகள் வரை; நிரப்புச் செய்தி இல்லை. கிடைக்காத தலைப்பு காலியாக இருக்கலாம்."))
+    // "Core topics", not "all topics": the owner can switch topics off, and the read caps at eight
+    // stories, so promising that everything is selected was never true.
+    Text(watchWords("Core topics are selected by default. Customise your topics below; up to eight fresh stories per bulletin, never filler. Unavailable categories may be empty.",
+        "முக்கியத் தலைப்புகள் இயல்பாக தேர்வு செய்யப்பட்டிருக்கும். கீழே விருப்பத் தலைப்புகளை மாற்றலாம்; ஒரு வாசிப்பில் எட்டு புதிய செய்திகள் வரை; நிரப்புச் செய்தி இல்லை. கிடைக்காத தலைப்பு காலியாக இருக்கலாம்."))
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         NewsPreferences.allCategories().forEach { category ->
             FilterChip(selected=category in topics,onClick={
@@ -90,7 +92,7 @@ fun BatteryIntakeSettings() {
             } }
             Text(watchWords("Stable duration", "நீடிக்கும் நேரம்"))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf(60_000L,120_000L,180_000L).forEach { value ->
-                FilterChip(settings.stableMs==value,{settings=settings.copy(stableMs=value);ChargeAnnouncementSettings.save(context,settings)},label={Text("${value/60_000} min / நிமி")})
+                FilterChip(settings.stableMs==value,{settings=settings.copy(stableMs=value);ChargeAnnouncementSettings.save(context,settings)},label={Text("${value/60_000} " + watchWords("min", "நிமி"))})
             } }
             }
             WatchSwitch("Allow charger announcements during quiet hours", "அமைதி நேரத்திலும் சார்ஜ் அறிவிப்புகளை அனுமதி",quiet) {

@@ -1783,7 +1783,7 @@ object Lang {
         "Tomorrow’s sunrise" to "நாளைய சூரிய உதயம்",
         "Active weather warnings" to "நடப்பு வானிலை எச்சரிக்கைகள்",
         "Tomorrow’s preview" to "நாளைய முன்னோட்டம்",
-        "Earliest target and expected voice only. Preview speaks as tomorrow; live battery, alerts and headlines are not predicted." to "தொடங்கக்கூடிய நேரமும் எதிர்பார்க்கும் குரலும் மட்டும். நாளை போல வாசிக்கும். பேட்டரி, எச்சரிக்கைகள், செய்திகள் முன்கூட்டியே கணிக்கப்படாது.",
+        "Earliest target and expected voice only. Preview speaks as tomorrow; live alerts and headlines are not predicted." to "தொடங்கக்கூடிய நேரமும் எதிர்பார்க்கும் குரலும் மட்டும். நாளை போல வாசிக்கும். எச்சரிக்கைகள், செய்திகள் முன்கூட்டியே கணிக்கப்படாது.",
         "Play preview" to "மாதிரி வாசிப்பு",
         "Evening • first hourly check after" to "மாலை • தேர்ந்த நேரத்திற்குப் பின் முதல் மணிநேரச் சோதனை",
         "Requires voice and Daily alerts. Quiet hours apply. Usage is from local midnight, not a carrier bill." to "குரல் மற்றும் தினசரி எச்சரிக்கைகள் தேவை. அமைதி நேரம் பொருந்தும். பயன்பாடு உள்ளூர் நள்ளிரவு முதல்; இது சேவை வழங்குநரின் கணக்கல்ல.",

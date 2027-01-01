@@ -1,6 +1,8 @@
 package com.universalrp.cleansweep.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,15 +27,21 @@ import com.universalrp.cleansweep.voice.NewsPlaybackProgress
  * selected headline itself — the same verified URL the headline strip and the article list use —
  * never from a generated summary, so the story you hear and the article you open are the same story.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NewsPlaybackControls(onStop: () -> Unit, modifier: Modifier = Modifier) {
     val progress by NewsPlaybackProgress.state.collectAsState()
     if (!progress.reading) return
     val uriHandler = LocalUriHandler.current
-    Row(
+    // A flow row, not a row. Tamil is the wider language here — "அடுத்த செய்தியைத் தவிர்" and
+    // "கட்டுரையைத் திற" plus the status word do not fit one line at body width, and in a Row with
+    // softWrap = false the last button simply left the screen. This row appears and disappears while
+    // the bulletin speaks, so the clipping only ever happened during a read.
+    FlowRow(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             tr(if (progress.manual) "Reading news…" else "Automatic news"),

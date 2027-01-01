@@ -8,9 +8,18 @@ import java.util.Locale
 
 internal object Briefings {
     fun prefs(c:Context)=c.getSharedPreferences("daily_programme",0)
-    // v3.23: "nightHeadlines" joins "evening"/"morningUsage" as opt-in. A new thing to be spoken out
-    // loud is never switched on underneath the owner by an update.
-    fun on(c:Context,key:String)=prefs(c).getBoolean(key,key !in setOf("evening","morningUsage","nightHeadlines"))
+    /**
+     * Which briefing sections the owner left on.
+     *
+     * v3.23 review: an owner who switched briefings on expects a briefing, so only two things are still
+     * opt-in — the automatic evening summary, which starts speaking unprompted every evening from then
+     * on, and the morning usage line, which reports on the owner's own phone. The headline read inside
+     * the evening summary now defaults ON: those are stories the owner already asked to have read, the
+     * read still cannot leave 22:00-06:00 IST, and the earphones/Bluetooth guard still applies. An
+     * update must not start saying something new underneath the owner — that rule is held by the quiet
+     * hours and the headphones gate here, rather than by shipping the section silent.
+     */
+    fun on(c:Context,key:String)=prefs(c).getBoolean(key,key !in setOf("evening","morningUsage"))
 
     /**
      * v3.23 — the owner's earliest morning hour for the first news/briefing of the day.
@@ -103,7 +112,10 @@ internal object Briefings {
         if(on(c,"calendar"))add(calendar)
         // The preview reads tomorrow's timeline but must speak it as today, alongside today's calendar.
         if(on(c,"weather"))add(forecast(c,ta,preview,prefixAsToday = preview))
-        if(!preview && on(c,"battery"))add(battery(c,ta))
+        // v3.23 review: no battery line in the morning briefing. The charge announcer already says the
+        // battery every time it moves, so this was the one sentence in the briefing that repeated
+        // something the owner can read on the lock screen. The evening summary keeps its battery and
+        // sampled-drop lines — those are the figures nobody can look up at nine at night.
         if(!preview && on(c,"morningUsage"))add(usage(c,ta))
         // v3.23 — fuel and market changes join the morning briefing when they cross the thresholds.
         if(!preview && priceSpeech.isNotBlank())add(priceSpeech)
@@ -111,7 +123,8 @@ internal object Briefings {
 
     /**
      * Today's morning briefing as it would read right now, for the "Play today's morning briefing now"
-     * control. Battery and usage are live (unlike tomorrow's preview, which must not predict them).
+     * control. Usage is live (unlike tomorrow's preview, which must not predict it). There is no
+     * battery line here any more, so the preview and the live briefing finally say the same things.
      */
     /**
      * v3.23 — the name to show for the voice a briefing will use.

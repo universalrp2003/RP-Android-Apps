@@ -134,11 +134,20 @@ object DailyPricesRepo {
     private const val KEY_GROCERY = "price_category_grocery"
 
     /**
-     * Master switch, default OFF. This is a new spoken feature, and Live Guard's standing rule is
-     * that the announcer never starts saying something new until the owner asks for it. The three
-     * category switches are ON once this one is.
+     * Master switch, default ON.
+     *
+     * v3.23 review: the owner installed Live Guard to be told when something about their phone or
+     * their money changed, and a price line is the least surprising announcement in the app. It is on
+     * from the first boot, along with the three category switches under it.
+     *
+     * "On" is not "chatty". The announcer still speaks only when [DailyPricesPolicy.pending] finds a
+     * same-day change that crossed that item's threshold — petrol or diesel by 50 paise a litre, gold
+     * by 50 rupees a gram, silver by 2 rupees a gram, a grocery item by 5 rupees a kilo or 15 per cent
+     * — and a change is said once a day. With no significant change today this says nothing at all,
+     * in either language, on either briefing: that silence is the contract, and it is pinned by
+     * DailyPricesPolicyTest rather than by a switch.
      */
-    fun alertsEnabled(c: Context): Boolean = prefs(c).getBoolean(KEY_ALERTS_ON, false)
+    fun alertsEnabled(c: Context): Boolean = prefs(c).getBoolean(KEY_ALERTS_ON, true)
     fun setAlertsEnabled(c: Context, enabled: Boolean) { prefs(c).edit().putBoolean(KEY_ALERTS_ON, enabled).apply() }
 
     fun categoryEnabled(c: Context, category: DailyPricesPolicy.Category): Boolean {
