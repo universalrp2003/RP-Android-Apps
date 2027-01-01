@@ -19,7 +19,9 @@ object BalancedNewsPolicy {
     private val science = listOf("science", "scientist", "research", "discovery", "invention", "isro", "nasa", "space", "satellite", "astronomers", "scientific", "innovation", "discovered", "கண்டறி", "ஆராய்ச்சியாளர்", "அறிவியல்", "விஞ்ஞான", "ஆராய்ச்சி", "ஆய்வு", "கண்டுபிடி", "விண்வெளி", "இஸ்ரோ", "நாசா", "செயற்கைக்கோள்")
     private val cyber = listOf("phishing", "malware", "ransomware", "cyber", "security update", "security flaw", "privacy", "data breach", "sms scam", "தனியுரிமை", "தரவு கசிவு", "வங்கி மோசடி", "otp", "சைபர்", "இணைய மோசடி", "ஆன்லைன் மோசடி", "யுபிஐ", "யு.பி.ஐ", "டிஜிட்டல் கைது", "digital arrest", "upi", "sms", "android security", "mobile scam", "online scam", "phone scam", "தீம்பொருள்", "பாதுகாப்பு புதுப்பிப்பு", "குறுஞ்செய்தி", "இணைய பாதுகாப்பு")
     private val environment = listOf("climate", "biodiversity", "wildlife", "conservation", "pollution", "environment", "forest", "flood", "water", "habitat", "ecology", "வனம்", "காடு", "காடுகள்", "நீர்", "cyclone", "காலநிலை", "சுற்றுச்சூழல்", "பல்லுயிர்", "வனவிலங்கு", "மாசு", "நீர்நிலை", "வெள்ளம்", "புயல்", "மழை")
-    private val state = listOf("tamil nadu", "tamilnadu", "chennai", "pudukkottai", "tiruchi", "madurai", "coimbatore", "தமிழக", "தமிழ்நா", "சென்னை", "புதுக்கோட்டை", "திருச்சி", "மதுரை", "கோவை")
+    // The STATE term list now lives below TN_DISTRICT_TERMS as
+    // `private val state = stateUmbrella + TN_DISTRICT_TERMS`, so every district name counts as
+    // a Tamil Nadu story instead of only the four cities this list used to carry.
     private val india = listOf("india", "delhi", "supreme court", "parliament", "rbi", "இந்திய", "டெல்லி", "உச்சநீதிமன்ற", "உச்ச நீதிமன்ற", "நாடாளுமன்ற", "ரிசர்வ் வங்கி")
     private val world = listOf("united nations", "united states", "ukraine", "russia", "china", "japan", "sri lanka", "pakistan", "europe", "gaza", "israel", "அமெரிக்க", "ஐநா", "ஐ.நா", "உக்ரைன்", "ரஷ்ய", "சீனா", "ஜப்பான்", "இலங்கை", "பாகிஸ்தான்", "ஐரோப்ப", "காசா", "இஸ்ரேல்")
 
