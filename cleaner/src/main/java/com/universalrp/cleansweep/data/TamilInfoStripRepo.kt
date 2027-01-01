@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.universalrp.cleansweep.BuildConfig
+import com.universalrp.weather.WeatherPlaceCandidate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -185,6 +186,27 @@ object TamilInfoStripRepo {
         NewsPolicy.todayForLanguage(fetched, System.currentTimeMillis(), ZoneId.systemDefault(), tamil = false)
     }
 
+    /**
+     * One extra feed for the owner's saved Home Place, ahead of every other source.
+     *
+     * v3.23 review: the saved place used only to reorder whatever the statewide feeds happened to
+     * carry, so on a day when no publisher mentioned Tiruchirappalli the local bucket was filled by
+     * some other district and the owner heard "local news" about a town 200 km away. This asks Google
+     * News directly for the place and its district over the last two days.
+     *
+     * Nothing special happens around it on purpose: it is a normal entry in the same feed list, so it
+     * inherits the six-hour backoff when it starts answering 403 or 5xx, the shared eighteen-second
+     * deadline, the clean-headline filter, and the today-only date gate. With no saved place it returns
+     * an empty list and the fetch looks exactly like it did before.
+     */
+    internal fun localPlaceFeeds(context: Context, tamil: Boolean): List<Triple<String, String, String>> =
+        localPlaceFeeds(WeatherAlertStore.savedPlace(context), tamil)
+
+    /** The same thing without a Context, so a test can hand it a saved place directly. */
+    internal fun localPlaceFeeds(place: WeatherPlaceCandidate?, tamil: Boolean): List<Triple<String, String, String>> =
+        if (place == null) emptyList()
+        else NewsLocalPlace.feedsFor(place.name, place.details, place.latitude, place.longitude, tamil)
+
     private fun localScope(now: Long, zone: ZoneId) = zone.id + "|" + java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
 
     @Synchronized fun shownToday(context: Context): Set<String> =
@@ -246,7 +268,7 @@ object TamilInfoStripRepo {
         val general = if (tamil) TAMIL_RSS_FEEDS else ENGLISH_RSS_FEEDS
         // Interleave specialist and general sources so a slow first category cannot starve the others.
         val specialist = selectedTopicFeeds(context, tamil) + specialistFeeds(tamil)
-        val feeds = (0 until maxOf(general.size, specialist.size)).flatMap { index ->
+        val feeds = localPlaceFeeds(context, tamil) + (0 until maxOf(general.size, specialist.size)).flatMap { index ->
             listOfNotNull(general.getOrNull(index), specialist.getOrNull(index))
         } + cyberFraudFeeds(tamil)
         val fetched = if (internet) fetchFeeds(feeds, prefs) else emptyList()

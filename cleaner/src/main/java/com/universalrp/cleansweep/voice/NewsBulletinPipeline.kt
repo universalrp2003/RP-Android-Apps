@@ -47,7 +47,19 @@ object NewsBulletinPipeline {
         val zone = ZoneId.systemDefault()
         // v3.23 — the saved Home Place from Weather alerts (never a live location fix: this is a name
         // the user typed, so no new permission and no new data leaves the phone) orders the STATE quota.
-        val homePlace = com.universalrp.cleansweep.data.WeatherAlertStore.savedPlace(context)?.name.orEmpty()
+        // v3.23 review: the district is part of the string now. A headline that says "Chengalpattu
+        // district" belongs in the local bucket of an owner living in that district even when the
+        // reporter never wrote the town's name, and the saved name alone would not have found it. The
+        // district is looked up from the place the owner already saved, so still no new permission and
+        // no new data leaves the phone.
+        val savedPlace = com.universalrp.cleansweep.data.WeatherAlertStore.savedPlace(context)
+        val homePlace = if (savedPlace == null) "" else com.universalrp.cleansweep.data.NewsLocalPlace.searchQuery(
+            savedPlace.name,
+            com.universalrp.cleansweep.data.NewsLocalPlace.districtFor(
+                savedPlace.name, savedPlace.details, savedPlace.latitude, savedPlace.longitude,
+            ),
+            tamil,
+        )
         val nativePool = BalancedNewsPolicy.select(items, announced, recent, tamil, now, zone, rotation, perCategoryMultiplier = 3, enabled = enabled, homePlace = homePlace)
         currentCoroutineContext().ensureActive()
         var edited = nativePool
