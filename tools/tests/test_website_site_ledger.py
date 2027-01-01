@@ -68,8 +68,14 @@ class SiteLedgerPageTest(unittest.TestCase):
     def test_main_page_and_sitemap_link_the_official_listing(self):
         index = (SITE / 'index.html').read_text(encoding='utf-8')
         sitemap = (SITE / 'sitemap.xml').read_text(encoding='utf-8')
-        self.assertIn('href="site-ledger.html"', index)
-        self.assertIn('Site Ledger', index)
+        header = index.split('<header>', 1)[1].split('</header>', 1)[0]
+        hero = re.search(r'<div class="hero-links">(.*?)</div>', header, re.S).group(1)
+        card_start = index.index('<h2 id="app-site-ledger"')
+        card = index[card_start:index.index('</article>', card_start)]
+        self.assertNotIn('New · Site Ledger', hero)
+        self.assertNotIn('href="site-ledger.html"', hero)
+        self.assertIn('href="site-ledger.html"', card)
+        self.assertIn('Site Ledger', card)
         self.assertIn('https://universalrp2003.github.io/RP-Android-Apps/site-ledger.html', sitemap)
 
 
