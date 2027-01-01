@@ -73,7 +73,7 @@ fun AboutDialog(language: AppLanguage, onDismiss: () -> Unit) {
                 Text(text("license"), style = MaterialTheme.typography.bodyMedium)
                 Text(text("aboutFont"), style = MaterialTheme.typography.bodyMedium)
                 TextButton(
-                    onClick = { openLink("https://universalrp2003.github.io/RP-Android-Apps/") },
+                    onClick = { openLink("https://universalrp2003.github.io/RP-Android-Apps/site-ledger.html") },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(text("aboutWebsite")) }
                 TextButton(

@@ -130,8 +130,8 @@ object L10n {
         "about" to Localized("About", "பற்றி"),
         "version" to Localized("Version", "பதிப்பு"),
         "aboutCandidate" to Localized(
-            "Development candidate · not published yet",
-            "மேம்பாட்டுப் பதிப்பு · இன்னும் வெளியிடப்படவில்லை",
+            "Public release · offline construction-site ledger",
+            "பொதுப் பதிப்பு · கட்டுமான சைட் வருகை மற்றும் கூலி கணக்கு — முழுவதும் ஆஃப்லைன்.",
         ),
         "aboutTagline" to Localized(
             "Offline construction-site attendance and wage ledger.",
