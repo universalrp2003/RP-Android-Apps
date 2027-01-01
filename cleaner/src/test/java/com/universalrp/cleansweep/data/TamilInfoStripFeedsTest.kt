@@ -72,7 +72,9 @@ class TamilInfoStripFeedsTest {
             tamil.first().second.startsWith("Google News"))
         assertTrue(tamil.first().third, "சென்னை" in URLDecoder.decode(tamil.first().third, "UTF-8"))
         assertTrue(english.first().third, english.first().third.contains("Chennai"))
-        assertTrue(english.first().third, english.first().third.contains("when:2d"))
+        // The freshness window, read back out of the encoding: `when:2d` goes on the wire as
+        // `when%3A2d`, because the query is a percent-encoded parameter and not raw text.
+        assertTrue(english.first().third, URLDecoder.decode(english.first().third, "UTF-8").contains("when:2d"))
         assertTrue(tamil.first().third, tamil.first().third.endsWith("&hl=ta&gl=IN&ceid=IN:ta"))
         assertFalse(tamil.first().third, tamil.first().third.contains(" "))
     }
