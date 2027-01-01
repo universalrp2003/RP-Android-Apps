@@ -81,7 +81,7 @@ class DailyPricesParseTest {
 
     @Test fun noItemsArrayMeansNoItemsAndNoCrash() {
         listOf(null, "", "{}", "[]", "{\"items\": {}}", "{\"items\": \"today\"}").forEach { raw ->
-            assertEquals("parse($raw)", emptyList(), DailyPricesRepo.parse(raw))
+            assertEquals("parse($raw)", emptyList<DailyPricesPolicy.Item>(), DailyPricesRepo.parse(raw))
         }
     }
 
@@ -104,7 +104,7 @@ class DailyPricesParseTest {
         // A 64 KB cap can cut the file mid-array. That must read as "nothing new", not as half a day
         // of prices, and it must not throw out of the caller's runCatching either.
         val cut = LIVE_PAYLOAD.substring(0, LIVE_PAYLOAD.length / 2)
-        assertEquals(emptyList(), DailyPricesRepo.parse(cut))
+        assertEquals(emptyList<DailyPricesPolicy.Item>(), DailyPricesRepo.parse(cut))
     }
 
     @Test fun aJsonNullIsNeverReadAsTheWordNull() {
