@@ -22,15 +22,15 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.23",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.23/CleanSweep-v3.23.apk",
-      "size": 2923652,
-      "sha256": "5f9bd6233099c318197743811c5e8d090f264adfa23aed1ba8b0c3e888429714",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.23",
+      "version": "3.24",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.24/CleanSweep-v3.24.apk",
+      "size": 2924168,
+      "sha256": "138199c54f80cbcb0aaef0eedb929f02eea9f6609d5c2c18f3856cb6f99fa58f",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.24",
       "category": "daily",
       "offlineOnly": false,
-      "whatsNewEn": "The news bulletin now looks after its own sources: nine feeds that had stopped answering are replaced by five verified ones, and a feed that fails rests for six hours instead of spending your data. New daily price alerts for fuel, gold, silver and groceries, all 38 Tamil Nadu districts, and your saved Home Place read first.",
-      "whatsNewTa": "செய்தி அறிக்கை இப்போது தன் ஊடகங்களையும் பார்த்துக்கொள்கிறது: பதில் தராத ஒன்பது இணைப்புகளுக்குப் பதிலாக உறுதிசெய்த ஐந்து சேர்க்கப்பட்டன; பழுதான ஊடகம் ஆறு மணி நேரம் ஓய்வு எடுக்கும். புதிய தினசரி விலை எச்சரிக்கைகள் (பெட்ரோல், டீசல், தங்கம், வெள்ளி, காய்கறி), 38 தமிழ்நாடு மாவட்டங்கள், சேமித்த உங்கள் ஊர் முதலில் படிக்கப்படும்."
+      "whatsNewEn": "The daily price alerts now reach the phone: the price screen loads its own numbers, prints one rupee sign per row, and stays silent about a price it does not actually have. Gold, silver and vegetable figures are converted to the unit they are spoken in and read from more sources than before.",
+      "whatsNewTa": "தினசரி விலை எச்சரிக்கைகள் இப்போது கைபேசியில் உண்மையாகவே தெரியும்: விலைத் திரை தானாக எண்களைப் படிக்கும், ஒவ்வொரு வரிசையிலும் ஒரே ரூபாய் குறி, இல்லாத விலையைச் சொல்லாது. தங்கம், வெள்ளி, காய்கறி எண்கள் இப்போது பேசப்படும் அலகிற்கு மாற்றப்பட்டு, முன்பதை விட அதிக ஊடகங்களிலிருந்து படிக்கப்படும்."
     },
     {
       "id": "radio",

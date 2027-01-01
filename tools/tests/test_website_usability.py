@@ -38,10 +38,10 @@ class WebsiteUsabilityTest(unittest.TestCase):
             self.assertRegex(label, r'^\d{2} [A-Z][a-z]{2} \d{4}$')
 
     def test_changed_tag_and_stale_date_are_rejected(self):
-        stamp = self.evidence['releases']['live-guard-v3.23']
+        stamp = self.evidence['releases']['live-guard-v3.24']
         for stale in [self.source.replace('datetime="' + stamp + '"', 'datetime="2025-01-01T01:00:00Z"', 1),
                       self.source.replace('data-release-tag="daily-vault-v0.6">30 Dec 2026<', 'data-release-tag="daily-vault-v0.6">31 Dec 2026<', 1),
-                      self.source.replace('data-release-tag="live-guard-v3.23"', 'data-release-tag="live-guard-v0.0"', 1)]:
+                      self.source.replace('data-release-tag="live-guard-v3.24"', 'data-release-tag="live-guard-v0.0"', 1)]:
             with self.assertRaises(ValueError):
                 dates.check(stale, self.evidence)
 
@@ -60,12 +60,12 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_refresh_repairs_date_tag_after_a_pinned_release_changes(self):
         # Corrupt the table row's tag only; the download link still names the release, so
         # refresh can recover the date from real evidence.
-        live = self.source.index('data-release-tag="live-guard-v3.23"')
+        live = self.source.index('data-release-tag="live-guard-v3.24"')
         row_start = self.source.rindex('<tr>', 0, live)
         row_end = self.source.index('</tr>', live) + len('</tr>')
         row = self.source[row_start:row_end]
         stale = (self.source[:row_start]
-                 + row.replace('data-release-tag="live-guard-v3.23"', 'data-release-tag="old-version"')
+                 + row.replace('data-release-tag="live-guard-v3.24"', 'data-release-tag="old-version"')
                  + self.source[row_end:])
         self.assertNotEqual(stale, self.source)
         source, evidence = dates.refresh(stale, lambda tag: {'tag_name': tag, 'published_at': self.evidence['releases'][tag]})
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 25)
         localization.verify_newest_first(site, ids)
-        # Live Guard 3.23 (1 Jan 2027, 09:00 UTC) is the newest release, so its card leads.
+        # Live Guard 3.24 (1 Jan 2027, 10:36 UTC) is the newest release, so its card leads.
         self.assertEqual(ids[:14], ['app-live-guard', 'app-rpastrology', 'app-rp-vocal-remover-studio', 'app-voice-notes', 'app-daily-vault', 'app-animal-sounds', 'app-daily-collection', 'app-weekly-money', 'app-vasanthi-ai', 'app-elderly-launcher', 'app-oor-arivippu', 'app-pulseeq', 'app-kurippu', 'app-ramesh-radio'])
 
         # Moving the oldest card to the front must be rejected.
