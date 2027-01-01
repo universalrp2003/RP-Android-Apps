@@ -24,6 +24,12 @@
 - The exact published bytes were **not installed on a phone**; CI compiled, unit-tested, regression-gated (106 suites / 1096 declarations), badging-verified and hash-verified them. Not verified on hardware: the six-hour feed cooldown, the Google News district feed response shape, spoken bulletins on a real voice engine, the price sheet against live publishers, `FlowRow` wrapping at large font scales, and the in-app update from 3.22.
 - Bilingual notes: [`releases/live-guard-v3.23.md`](../releases/live-guard-v3.23.md). `releases/latest-tag.txt` advanced to `live-guard-v3.23` for the next permission delta.
 
+## RP Astrology 0.8.23
+
+- [RP-Astrology-v0.8.23.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.23/RP-Astrology-v0.8.23.apk): 12,385,938 bytes; SHA-256 `96d09f24ca28b1ae776e898aa93b2d062b8aa1a8bf34cdf751b237868733e6ec`; code 50. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.23) · notes: `releases/rp-astrology-v0.8.23.md`
+- Published 2027-01-01T15:34:12Z (release 506614104, asset 984457814) by [run 53158761683](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/53158761683) (`rp-astrology-release.yml` dispatched from `main` with `publish=true` on merge `87ffab3` of PR #613). The size and SHA-256 were read from the release API after publication.
+- The candidate run for source `7acd09a` (`53154998997`) passed before the merge, and the owner verified that candidate on a phone. Test count: the unit suite runs in CI; the total is recorded in that run's log.
+
 ## RP Astrology 0.8.22
 
 - [RP-Astrology-v0.8.22.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk): 12,353,214 bytes; SHA-256 `7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88`; code 49. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22) · notes: `releases/rp-astrology-v0.8.22.md`

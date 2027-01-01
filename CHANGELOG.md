@@ -21,6 +21,14 @@ This file indexes all published **RP Ideas** Android applications at [`universal
 - **0 new permissions, 0 new dependencies**, bilingual Tamil/English. The floating magnifier lens that existed mid-branch was removed before release (`b6dfe3ce3`); nothing in this build can see the screen.
 - Not installed on a phone before publication — CI built, tested, badging-checked and hash-verified the published bytes.
 
+## Published — RP Astrology 0.8.23 / code 50 (1 January 2027)
+
+- [RP Astrology 0.8.23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.23): [RP-Astrology-v0.8.23.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.23/RP-Astrology-v0.8.23.apk), 12,385,938 bytes, SHA-256 `96d09f24ca28b1ae776e898aa93b2d062b8aa1a8bf34cdf751b237868733e6ec`. Notes: `releases/rp-astrology-v0.8.23.md`.
+- Bilingual Porutham explanations for all ten poruthams, the Lagna/Star stellar counts, CSL signifyings and Punarpu, gathered into an Overall Verdict card (Strong / Moderate / Caution) with strengths and watch-outs — on screen and in the PDF. Rajju and Vedha gates are labelled unambiguously (ரஜ்ஜு பொருத்தம் உண்டு · வேத தோஷம் இல்லை).
+- Compact warm Home: RP Now ruling planets, Today's Forecast, five quick-tool tiles, a streamlined birth form, compact saved-profile cards, and a sandalwood/indigo palette in Light and Dark.
+- Live Sky: the combined Date · Time · Place sheet is replaced by two small dialogs (date/time via the clock chip, place via the place chip), each applying on OK.
+- Zero new permissions, zero new dependencies, still 100% offline, bilingual Tamil/English. Swiss Ephemeris, KP cusp and Porutham math unchanged.
+
 ## Published — RP Astrology 0.8.22 / code 49 (31 December 2026)
 
 - [RP Astrology 0.8.22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.22): [RP-Astrology-v0.8.22.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.22/RP-Astrology-v0.8.22.apk), 12,353,214 bytes, SHA-256 `7e7d537d4fb56f5112930a98f65645442f7d7a8dcf2ee8c08c8b5122e8b2bf88`. Notes: `releases/rp-astrology-v0.8.22.md`.
