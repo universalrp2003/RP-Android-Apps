@@ -127,6 +127,8 @@ def main():
     checks.append(('Daily-Collection-v1.1.apk', json.loads((ROOT/'docs/daily-collection-1.1-publication-receipt.json').read_text())))
     current_names.add('CleanSweep-v3.24.apk')
     checks.append(('CleanSweep-v3.24.apk', json.loads((ROOT/'docs/live-guard-3.24-publication-receipt.json').read_text())))
+    current_names.add('Site-Ledger-v1.0.apk')
+    checks.append(('Site-Ledger-v1.0.apk', json.loads((ROOT/'docs/site-ledger-1.0-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.23.apk', json.loads((ROOT/'docs/live-guard-3.23-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.22.apk', json.loads((ROOT/'docs/live-guard-3.22-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.21.apk', json.loads((ROOT/'docs/live-guard-3.21-publication-receipt.json').read_text())))

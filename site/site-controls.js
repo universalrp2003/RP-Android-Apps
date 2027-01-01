@@ -10,7 +10,7 @@
   var groups = {
     'sms-guard': 'security', 'live-guard': 'security', 'secret-message': 'security', 'phone-to-phone': 'security',
     'ramesh-radio': 'media', 'pulseeq': 'media', 'rp-vocal-remover-studio': 'media',
-    'kurippu': 'productivity', 'daily-collection': 'productivity', 'weekly-money': 'productivity', 'daily-vault': 'productivity', 'voice-notes': 'productivity',
+    'kurippu': 'productivity', 'daily-collection': 'productivity', 'weekly-money': 'productivity', 'daily-vault': 'productivity', 'voice-notes': 'productivity', 'site-ledger': 'productivity',
     'animal-sounds': 'utility', 'oor-arivippu': 'utility', 'elderly-launcher': 'utility', 'vasanthi-ai': 'utility', 'tamilan-store': 'utility',
     'tv-guard': 'utility', 'smart-file-manager': 'utility', 'speechengine': 'utility', 'voiceengine': 'utility', 'announcer': 'utility', 'smart-gallery': 'media',
     'system-app-disabler': 'utility', 'tamilan-keyboard': 'utility'

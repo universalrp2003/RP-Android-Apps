@@ -53,6 +53,8 @@ fun AppScreenshots(appId: String, tamil: Boolean) {
         if (tamil) "உரிமையாளர் அளித்த விசைப்பலகைத் திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied keyboard screens · tap to enlarge"
     } else if (appId == "phonetophone") {
         if (tamil) "உரிமையாளர் அளித்த Phone to Phone 1.3.3 திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied Phone to Phone 1.3.3 screens · tap to enlarge"
+    } else if (appId == "sitekanakku") {
+        if (tamil) "உரிமையாளர் அளித்த Site Ledger 1.0 திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied Site Ledger 1.0 screens · tap to enlarge"
     } else if (appId == "smsguard" || appId == "dailyvault" || appId == "weeklymoney" || appId == "filemanager" || appId == "smartgallery" || appId == "announcer" || appId == "voiceengine" || appId == "speechengine") {
         if (tamil) "உரிமையாளர் அளித்த திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied app screens · tap to enlarge"
     } else {

@@ -1,7 +1,7 @@
 package com.universalrp.updates
 
 /**
- * One list, all twenty-six RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
+ * One list, all twenty-seven RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
  *
  * Every app's About screen renders this shared directory so adding or bumping an app
  * keeps every app in sync automatically.
@@ -270,6 +270,16 @@ object SisterApps {
             aboutLabel = "RP Speech Recognition Engine (குரல் தட்டச்சு) — GitHub release",
         ),
         SisterApp(
+            id = "sitekanakku",
+            name = "Site Ledger",
+            tamilName = "சைட் கணக்கு",
+            tagPrefix = "site-ledger",
+            version = "1.0",
+            publishedVersion = "1.0",
+            packageName = "com.universalrp.sitekanakku",
+            aboutLabel = "Site Ledger (சைட் கணக்கு) — GitHub release",
+        ),
+        SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
             tagPrefix = "tamilan-store", version = "0.35", publishedVersion = "0.35",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
@@ -285,7 +295,7 @@ object SisterApps {
         "Legacy Mirror Repository" to LEGACY_MIRROR_URL,
     )
 
-    /** `label to url` for all twenty-six RP Ideas Android apps. */
+    /** `label to url` for all twenty-seven RP Ideas Android apps. */
     fun releaseLinks(): List<Pair<String, String>> =
         all.map { it.aboutLabel to releaseUrl(it) }
 

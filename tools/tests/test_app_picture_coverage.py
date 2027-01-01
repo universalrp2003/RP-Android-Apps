@@ -24,6 +24,7 @@ APP_CARDS = {
     'tamilkeyboard': 'tamilan-keyboard', 'phonetophone': 'phone-to-phone',
     'filemanager': 'smart-file-manager', 'speechengine': 'speechengine', 'voiceengine': 'voiceengine', 'announcer': 'announcer', 'smartgallery': 'smart-gallery',
     'rpastrology': 'rpastrology',
+    'sitekanakku': 'site-ledger',
 }
 # Daily Collection has its own launcher icon, not owner screenshots.
 PENDING = {'dailycollection'}

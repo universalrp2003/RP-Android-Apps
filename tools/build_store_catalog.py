@@ -70,12 +70,20 @@ def generate(snapshot, releases):
 
 def write_catalogs(result, directory):
     directory = Path(directory)
+    # Site Ledger joins the current v13 feed and the explicitly published legacy catalog.json
+    # endpoint. It is not added to the frozen v2-v12 identity sets used by older Store APKs.
+    # Keep it out of the peeling pipeline and reattach it only to those two current outputs.
+    site_ledger = [a for a in result['apps'] if a['id'] == 'sitekanakku']
+    if len(site_ledger) > 1 or (site_ledger and site_ledger[0]['packageName'] != 'com.universalrp.sitekanakku'):
+        raise ValueError('Unexpected Site Ledger catalog identity')
+    result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'sitekanakku'])
     speech = [a for a in result['apps'] if a['id'] == 'speechengine']
     if speech:
         astro = [a for a in result['apps'] if a['id'] == 'rpastrology']
-        if len(speech) != 1 or speech[0]['packageName'] != 'com.universalrp.speechengine' or len(result['apps']) != 24 + len(astro):
+        current = dict(result, apps=result['apps'] + site_ledger)
+        if len(speech) != 1 or speech[0]['packageName'] != 'com.universalrp.speechengine' or len(current['apps']) != 24 + len(astro) + len(site_ledger):
             raise ValueError('Unexpected speech engine catalog identity')
-        directory.joinpath('catalog-v13.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+        directory.joinpath('catalog-v13.json').write_text(json.dumps(current, ensure_ascii=False, indent=2)+'\n')
         result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'speechengine'])
         # RP Astrology joined with the v13 feed (0.8.6); older Store endpoints
         # do not know it (same peel pattern as Smart File Manager at v8), so
@@ -136,8 +144,11 @@ def write_catalogs(result, directory):
     if len(v2['apps']) != 13: raise ValueError('Store0.13 endpoint must retain its 13 identities')
     directory.joinpath('catalog-v2.json').write_text(json.dumps(v2, ensure_ascii=False, indent=2)+'\n')
     legacy = dict(v4, apps=[a for a in v4['apps'] if a['id'] not in LEGACY_EXCLUDED | {'weeklymoney', 'animalvoice'}])
-    if len(legacy['apps']) != 10:
-        raise ValueError('Legacy Store endpoint must retain exactly10 approved suite entries')
+    # The public catalog.json endpoint is intentionally also the promotion target for Site Ledger.
+    # Older snapshots without that entry retain the original ten-entry compatibility contract.
+    legacy = dict(legacy, apps=legacy['apps'] + site_ledger)
+    if len(legacy['apps']) != 10 + len(site_ledger):
+        raise ValueError('Legacy Store endpoint must retain its approved suite entries plus Site Ledger when present')
     directory.joinpath('catalog.json').write_text(json.dumps(legacy, ensure_ascii=False, indent=2)+'\n')
 
 def main():

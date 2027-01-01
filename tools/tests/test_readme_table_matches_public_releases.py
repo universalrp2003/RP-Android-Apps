@@ -21,12 +21,12 @@ class ReadmeTableMatchesPublicReleasesTest(unittest.TestCase):
         row = re.compile(r'^### (.+)\n\n[^\n]+\n\n\*\*\[Download APK · ([\d.]+)\]\(('
                          + re.escape(BASE) + r'/download/([a-z0-9.-]+)/([^/)]+))\)', re.M)
         rows = row.findall(README)
-        self.assertEqual(25, len(rows), 'the README directory lists the twenty-five regular apps')
+        self.assertEqual(26, len(rows), 'the README directory lists the twenty-six regular apps')
         apps = self.sister_apps()
         # The shared SisterApps directory now lists every public app, including the seven
         # standalone-module apps (Speech/Voice engines, Announcer, Smart Gallery, Kurippu,
         # Tamilan Keyboard, Phone to Phone) that were previously supplied from the catalog.
-        self.assertEqual(26, len(apps))
+        self.assertEqual(27, len(apps))
         seen = set()
         for title, version, url, tag, asset in rows:
             prefix, published = tag.rsplit('-v', 1)[0], tag.rsplit('-v', 1)[1]

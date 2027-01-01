@@ -241,6 +241,14 @@ Swiss Ephemeris துல்லியத்துடன் 100% இணையம�
 
 [Official website](https://universalrp2003.github.io/RP-Android-Apps/#app-rpastrology)
 
+## Site Ledger · சைட் கணக்கு
+
+Offline Tamil/English construction-site attendance and wage ledger. Manage sites, maistries, work roles and daily rates; record attendance, calculate settlements with advances and carry-forward, share a report or save a PDF, and restore a manual JSON backup. CI and signed-build checks passed; no physical-device test or Play Protect clearance is claimed.
+
+இணையமின்றி கட்டுமான சைட் வருகை மற்றும் கூலி கணக்கு. சைட்கள், மேஸ்திரி, வேலை வகைகள் மற்றும் தினசரி விகிதங்களை நிர்வகித்து, முன்பணம் மற்றும் முந்தைய மீதியுடன் கணக்குத் தீர்வு, PDF அறிக்கை மற்றும் கைமுறை JSON காப்பைப் பயன்படுத்தலாம். CI மற்றும் கையொப்பமிடப்பட்ட கட்டமைப்பு சோதனைகள் நிறைவடைந்தன; உண்மை கைபேசிச் சோதனை அல்லது Play Protect அனுமதிச் சான்று கூறப்படவில்லை.
+
+[Official website](https://universalrp2003.github.io/RP-Android-Apps/#app-site-ledger) · [Standalone guide](https://universalrp2003.github.io/RP-Android-Apps/site-ledger.html)
+
 ## Tamilan Store · தமிழன்
 
 An optional first-party app store for the RP Ideas apps — the same signed APKs as this website, in one place. Browse the catalogue with versions and sizes, search it, and install or update in one tap: every download is size- and SHA-256-checked against the published value before Android's installer is offered . Downloads are owned by Android's own download manager: turning the screen off no longer stops one, and the transfer you started is picked up again when you reopen the app instead of starting over — but only that one transfer, and each app in a batch still needs its own review. A failed download or refresh never wipes the last good catalogue. Size, SHA-256, package, version and pinned signer are all checked before Android's installer is handed the file, and a downgrade or a different signer fails closed. No account, no ads and no analytics — but it is not independent of me: it lists only RP Ideas apps, not the wider Android catalogue, and it never installs anything without your confirmation.
