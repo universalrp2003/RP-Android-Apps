@@ -169,9 +169,13 @@ class CarriedForward(unittest.TestCase):
 
     def test_every_item_is_published_with_both_language_labels_and_a_rupee_unit(self):
         """The sheet and the spoken sentence both need the Tamil label; a missing one is a broken build."""
-        document = f.build_document(None, TODAY, "2027-01-04T01:00:00Z",
-                                    read={key: (f.SANITY[key][0], "sample") for key in f.CATALOG},
-                                    bullion_open=True)
+        # Distinct readings, one per item. Every key at its own sanity floor would look like the
+        # shape the duplicate guard rejects — three grocery items sharing a number from one source
+        # is a mandi table read wrong, so the fixture has to be a market, not a grid of floors.
+        read = {key: (f.SANITY[key][0] + 1 + index, "sample") for index, key in enumerate(f.CATALOG)}
+        for key, (value, source) in read.items():
+            self.assertTrue(f.sane(key, value), f"{key} {value} is outside its own plausible range")
+        document = f.build_document(None, TODAY, "2027-01-04T01:00:00Z", read=read, bullion_open=True)
         self.assertEqual([], f.validate(document))
         for row in document["items"]:
             self.assertEqual(TODAY, row["date"])
@@ -293,7 +297,63 @@ class UnitsAndFallbacks(unittest.TestCase):
         self.assertEqual(len(f.CATALOG), len({m["label_en"] for m in f.CATALOG.values()}))
         self.assertEqual(len(f.CATALOG), len({m["label_ta"] for m in f.CATALOG.values()}))
 
-class MisParseDefence(unittest.TestCase):
+class SharedCellDefence(unittest.TestCase):
+    """The 1 January 2027 live run read ₹64 as the price of tomato, onion *and* potato at once.
+
+    That is not a market, it is one table cell reached by three item names because `PRICE` had just
+    learned to read whole numbers and the loose "name, then some digits" pattern crossed a column
+    boundary. The producer now asks the government table before the mandi range table, and
+    `validate()` refuses to publish a number that three grocery items share from one source: a
+    missing vegetable price is honest in the sheet, a wrong one gets spoken as fact.
+    """
+
+    def grocery(self, *pairs):
+        rows = []
+        for key, price in pairs:
+            meta = f.CATALOG[key]
+            rows.append({"key": key, "category": meta["category"], "unit": meta["unit"],
+                         "label_en": meta["label_en"], "label_ta": meta["label_ta"],
+                         "price": price, "prev_price": None, "date": YESTERDAY, "source": "s"})
+        return {"schema": f.SCHEMA, "generated_at_utc": "2027-01-04T01:00:00Z",
+                "timezone": "Asia/Kolkata", "date_ist": YESTERDAY, "items": rows}
+
+    def test_three_grocery_items_sharing_one_price_is_rejected(self):
+        problems = f.validate(self.grocery(("tomato", 64.0), ("onion", 64.0), ("potato", 64.0)))
+        self.assertTrue(any("one table cell was read as several prices" in text for text in problems),
+                        problems)
+
+    def test_two_items_may_legitimately_cost_the_same(self):
+        self.assertEqual([], f.validate(self.grocery(("tomato", 64.0), ("onion", 64.0))))
+
+    def test_the_same_price_from_different_sources_is_not_this_failure(self):
+        rows = self.grocery(("tomato", 64.0), ("onion", 64.0))
+        rows["items"][1]["source"] = "other"
+        rows["items"].append(dict(rows["items"][0], key="potato", source="third"))
+        self.assertEqual([], f.validate(rows))
+
+    def test_a_price_carried_forward_from_an_earlier_day_is_not_counted(self):
+        # Only numbers dated `date_ist` are today's readings. A file published yesterday legitimately
+        # repeats a price across items and must not trip the guard today.
+        rows = self.grocery(("tomato", 64.0), ("onion", 64.0), ("potato", 64.0))
+        rows["date_ist"] = TODAY
+        self.assertEqual([], f.validate(rows))
+
+    def test_the_authority_table_is_asked_before_the_mandi_range_table(self):
+        for key in ("tomato", "onion", "potato"):
+            self.assertEqual("https://fcainfoweb.nic.in/", f.SOURCES[key][0][0], key)
+
+    def test_the_mandi_row_form_still_reads_when_the_authority_page_has_nothing(self):
+        page = "<tr><td>Tomato</td><td>38</td><td>52</td></tr>"
+        self.assertEqual(38.0, f.read_price("tomato", page, f.SOURCES["tomato"][1][1]))
+
+    def test_a_name_that_is_not_a_row_still_does_not_steal_a_neighbouring_cell(self):
+        # The loose pattern stays as a last resort, but it is only reached after the row form.
+        urls = [url for url, _ in f.SOURCES["tomato"]]
+        self.assertEqual(2, len(urls))
+        self.assertIn("vegetablemarketprice.com", urls[1])
+
+
+
     def test_the_range_check_rejects_the_numbers_a_mis_parse_produces(self):
         self.assertTrue(f.sane("petrol", 105.5))
         self.assertFalse(f.sane("petrol", 2026.0))     # a year

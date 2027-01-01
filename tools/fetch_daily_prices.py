@@ -125,6 +125,14 @@ PRICE = r"(?:₹|Rs\.?|INR)?\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+
 # before `per_gram` ever got the chance to convert it.
 GOLD_UNIT = r"\s*(?:per\s+|/|in\s+)?[0-9]{0,4}\s*(?:g|gm|grams?|kg|kilograms?)(?![a-z])"
 
+# Grocery order matters, and 1 January 2027 is the evidence. The FCAI table is the government's own
+# commodity feed — one row per item, price with paise. Koyambedu publishes a mandi *range* table
+# (min · max · modal in adjacent cells), and once `PRICE` could read a whole number the loose
+# "item name, then some digits" pattern started landing on a neighbouring cell: the same ₹64 came
+# back for tomato, onion *and* potato in one run. Three vegetables do not share a modal price; a
+# market day does not look like that, a mis-read does. So the authority page is asked first, the
+# mandi's row form (a cell whose own text is the item name) is the fallback, and `validate()` now
+# refuses to publish a price that three grocery items share from one source.
 # (url, patterns) per key. Patterns are tried in order and the first sane capture wins, so a page
 # redesign costs one item and not the whole file.
 SOURCES: dict[str, list[tuple[str, list[str]]]] = {
@@ -167,9 +175,9 @@ SOURCES: dict[str, list[tuple[str, list[str]]]] = {
     "dal": [("https://fcainfoweb.nic.in/", [r"(?:Tur|Arhar|Toor)?\s*Dal[^0-9<]{0,60}" + PRICE])],
     "oil": [("https://fcainfoweb.nic.in/", [r"(?:Cooking\s*)?Oil[^0-9<]{0,60}" + PRICE])],
     "onion": [
+        ("https://fcainfoweb.nic.in/", [r"Onion[^0-9<]{0,60}" + PRICE]),
         ("https://vegetablemarketprice.com/market/koyambedu/today",
          [r">\s*Onion\s*<[^0-9]{0,40}" + PRICE, r"Onion[^0-9<]{0,40}" + PRICE]),
-        ("https://fcainfoweb.nic.in/", [r"Onion[^0-9<]{0,60}" + PRICE]),
     ],
     # Small onion is the one item that had exactly one page and two spellings, and it came back
     # null. Koyambedu lists it as "Small Onion", "Mini Onion", "Sambar Onion" or "Chinna Onion"
@@ -184,12 +192,12 @@ SOURCES: dict[str, list[tuple[str, list[str]]]] = {
          [r"(?:Small|Sambar|Chinna)\s*Onion[^0-9<]{0,60}" + PRICE,
           r"Onion\s*\((?:Small|Sambar)\)[^0-9<]{0,60}" + PRICE]),
     ],
-    "potato": [("https://vegetablemarketprice.com/market/koyambedu/today",
-                [r"Potato[^0-9<]{0,40}" + PRICE]),
-               ("https://fcainfoweb.nic.in/", [r"Potato[^0-9<]{0,60}" + PRICE])],
-    "tomato": [("https://vegetablemarketprice.com/market/koyambedu/today",
-                [r"Tomato[^0-9<]{0,40}" + PRICE]),
-               ("https://fcainfoweb.nic.in/", [r"Tomato[^0-9<]{0,60}" + PRICE])],
+    "potato": [("https://fcainfoweb.nic.in/", [r"Potato[^0-9<]{0,60}" + PRICE]),
+               ("https://vegetablemarketprice.com/market/koyambedu/today",
+                [r">\s*Potato\s*<[^0-9]{0,40}" + PRICE, r"Potato[^0-9<]{0,40}" + PRICE])],
+    "tomato": [("https://fcainfoweb.nic.in/", [r"Tomato[^0-9<]{0,60}" + PRICE]),
+               ("https://vegetablemarketprice.com/market/koyambedu/today",
+                [r">\s*Tomato\s*<[^0-9]{0,40}" + PRICE, r"Tomato[^0-9<]{0,40}" + PRICE])],
 }
 
 # The pages above are fetched at most once each per run, however many keys read them.
@@ -358,6 +366,9 @@ def validate(document: dict) -> list[str]:
         problems.append("items is missing or empty")
         return problems
     seen = set()
+    # {source, price} -> grocery keys read as exactly that today. See the note above `SOURCES`:
+    # three items sharing one number is a table read wrong, not a market.
+    shared: dict = {}
     for row in items:
         key = row.get("key") if isinstance(row, dict) else None
         if not key or key not in CATALOG:
@@ -374,10 +385,18 @@ def validate(document: dict) -> list[str]:
             if value is not None and not isinstance(value, (int, float)):
                 problems.append(f"{key}: {field} is {value!r}, not a number or null")
         price, prior = row.get("price"), row.get("prev_price")
+        meta = CATALOG.get(key)
+        if (meta and meta["category"] == "grocery" and isinstance(price, (int, float))
+                and stamp == today):
+            shared.setdefault((row.get("source"), price), []).append(key)
         if isinstance(price, (int, float)) and isinstance(prior, (int, float)) and prior:
             expected = round(price - prior, 4)
             if row.get("delta") is None or abs(row["delta"] - expected) > 0.011:
                 problems.append(f"{key}: delta {row.get('delta')} does not match price-prev {expected}")
+    for (source, price), keys in sorted(shared.items(), key=lambda kv: (-len(kv[1]), str(kv[0]))):
+        if len(keys) >= 3:
+            problems.append(f"{', '.join(sorted(keys))} all read as {price} from {source}: one table "
+                            "cell was read as several prices, which is a mis-parse and not a market")
     return problems
 
 

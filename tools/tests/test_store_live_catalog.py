@@ -373,9 +373,9 @@ class GalleryCatalogTest(unittest.TestCase):
         sounds["offlineOnly"] = False
         guard = next(app for app in expected if app["id"] == "liveguard")
         self.assertEqual(guard["version"], "3.19")  # immutable Store 0.30 fallback
-        receipt = json.loads((ROOT/"docs/live-guard-3.23-publication-receipt.json").read_text())
+        receipt = json.loads((ROOT/"docs/live-guard-3.24-publication-receipt.json").read_text())
         guard.update(version=receipt["version"], size=receipt["bytes"], url=receipt["url"],
-                     sha256=receipt["apk_sha256"], releaseUrl=guard["releaseUrl"].replace("v3.19", "v3.23"))
+                     sha256=receipt["apk_sha256"], releaseUrl=guard["releaseUrl"].replace("v3.19", "v3.24"))
         keyboard = next(a for a in expected if a["id"] == "tamilkeyboard")
         pin = json.loads((ROOT/"docs/tamilan-keyboard-1.23-publication-receipt.json").read_text())
         keyboard.update(version=pin["version"], size=pin["bytes"], url=pin["url"], sha256=pin["apk_sha256"], releaseUrl=pin["release_url"])
