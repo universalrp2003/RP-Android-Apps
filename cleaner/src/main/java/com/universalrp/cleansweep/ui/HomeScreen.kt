@@ -289,6 +289,8 @@ fun HomeScreen(
                 onStopSpeaking = { vm.stopSpeakingNow() },
                 newsVoiceBusy = state.newsVoiceBusy,
                 voiceSpeaking = state.voiceSpeaking,
+                newsReplayAvailable = state.newsReplayAvailable,
+                onReplayNews = { vm.replayTodaysNewsNow() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -462,6 +464,8 @@ fun HomeScreen(
                                 onStopSpeaking = { vm.stopSpeakingNow() },
                                 newsVoiceBusy = state.newsVoiceBusy,
                                 voiceSpeaking = state.voiceSpeaking,
+                                newsReplayAvailable = state.newsReplayAvailable,
+                                onReplayNews = { vm.replayTodaysNewsNow() },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(
@@ -706,6 +710,9 @@ fun TamilInfoStrip(
     onStopSpeaking: () -> Unit = {},
     newsVoiceBusy: Boolean = false,
     voiceSpeaking: Boolean = false,
+    /** v3.23 — today's bulletin already spoke stories that can be heard again. */
+    newsReplayAvailable: Boolean = false,
+    onReplayNews: () -> Unit = {},
     /** 2.95: the opening minute holds the saved headlines and starts no feed fetch. */
     startupPending: Boolean = false,
     modifier: Modifier = Modifier,
@@ -761,7 +768,10 @@ fun TamilInfoStrip(
                     androidx.compose.material3.OutlinedButton(onClick = onStopSpeaking) {
                         Text(tr("Stop reading"), maxLines = 1, softWrap = false)
                     }
+                    NewsReplayChip(available = newsReplayAvailable, onReplay = onReplayNews, enabled = !newsVoiceBusy)
                 }
+                // v3.23 — while a bulletin is speaking: Stop, Skip next, Open article.
+                NewsPlaybackControls(onStop = onStopSpeaking)
                 HorizontalDivider(color = OutlineC)
                 if (items.isEmpty()) Text(tr(empty))
                 items.take(com.universalrp.cleansweep.data.NewsPolicy.MAX_ITEMS).forEach { item ->
@@ -801,6 +811,9 @@ fun TamilInfoStrip(
             }
             Text(headline?.title ?: tr(empty), style = MaterialTheme.typography.bodySmall, color = TextPrimary,
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp))
+            if (newsVoiceBusy && voiceSpeaking) {
+                NewsPlaybackControls(onStop = onStopSpeaking, modifier = Modifier.padding(start = 4.dp))
+            }
         }
     }
 }

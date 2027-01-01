@@ -22,6 +22,73 @@ object BalancedNewsPolicy {
     private val state = listOf("tamil nadu", "tamilnadu", "chennai", "pudukkottai", "tiruchi", "madurai", "coimbatore", "தமிழக", "தமிழ்நா", "சென்னை", "புதுக்கோட்டை", "திருச்சி", "மதுரை", "கோவை")
     private val india = listOf("india", "delhi", "supreme court", "parliament", "rbi", "இந்திய", "டெல்லி", "உச்சநீதிமன்ற", "உச்ச நீதிமன்ற", "நாடாளுமன்ற", "ரிசர்வ் வங்கி")
     private val world = listOf("united nations", "united states", "ukraine", "russia", "china", "japan", "sri lanka", "pakistan", "europe", "gaza", "israel", "அமெரிக்க", "ஐநா", "ஐ.நா", "உக்ரைன்", "ரஷ்ய", "சீனா", "ஜப்பான்", "இலங்கை", "பாகிஸ்தான்", "ஐரோப்ப", "காசா", "இஸ்ரேல்")
+
+    /** The umbrella terms, kept separate so the district list below stays exactly what its name says. */
+    private val stateUmbrella = listOf("tamil nadu", "tamilnadu", "தமிழக", "தமிழ்நாடு", "தமிழ்நா")
+
+    /**
+     * v3.23 — all 38 Tamil Nadu districts, in the English spellings used by the state government
+     * plus the common alternatives and the Tamil spellings a Tamil-language headline actually uses.
+     *
+     * Only five cities were listed before, so a genuine district-level story — a Virudhunagar
+     * factory fire, a Mayiladuthurai flood, a Kallakurichi road accident — had no state marker at
+     * all and was dropped as "uncertain" instead of filling the STATE quota. Alternatives matter
+     * too: headlines say "Trichy", "Coimbatore" or "Kovai", "Tuticorin" or "Thoothukudi",
+     * "Ooty" or "Nilgiris", and the older romanisations (Kanchipuram, Villupuram, Tanjore) are
+     * still what several publishers print.
+     */
+    val TN_DISTRICT_TERMS = listOf(
+        "ariyalur", "அரியலூர்",
+        "chengalpattu", "செங்கல்பட்டு",
+        "chennai", "சென்னை",
+        "coimbatore", "kovai", "கோயம்புத்தூர்", "கோவை",
+        "cuddalore", "கடலூர்",
+        "dharmapuri", "தருமபுரி", "தர்மபுரி",
+        "dindigul", "திண்டுக்கல்",
+        "erode", "ஈரோடு",
+        "kallakurichi", "kallakurini", "கள்ளக்குறிச்சி",
+        "kancheepuram", "kanchipuram", "காஞ்சிபுரம்",
+        "kanyakumari", "kanjkumari", "nagercoil", "nagarcoil", "கன்னியாகுமரி", "நாகர்கோவில்",
+        "karur", "கரூர்",
+        "krishnagiri", "கிருஷ்ணகிரி",
+        "madurai", "மதுரை",
+        "mayiladuthurai", "mayuram", "மயிலாடுதுறை",
+        "nagapattinam", "நாகப்பட்டினம்",
+        "namakkal", "நாமக்கல்",
+        "nilgiris", "ooty", "நீலகிரி", "ஊட்டி",
+        "perambalur", "பெரம்பலூர்",
+        "pudukkottai", "புதுக்கோட்டை",
+        "ramanathapuram", "rameswaram", "இராமநாதபுரம்",
+        "ranipet", "இராணிப்பேட்டை", "ராணிப்பேட்டை",
+        "salem", "சேலம்",
+        "sivaganga", "சிவகங்கை",
+        "tenkasi", "தென்காசி", "தேன்காசி",
+        "thanjavur", "tanjore", "தஞ்சாவூர்", "தஞ்சை",
+        "theni", "தேனி",
+        "thoothukudi", "tuticorin", "தூத்துக்குடி",
+        "tiruchirappalli", "tiruchirapalli", "trichy", "tiruchi", "திருச்சிராப்பள்ளி", "திருச்சி",
+        "tirunelveli", "nellai", "திருநெல்வேலி", "நெல்லை",
+        "tirupathur", "tirupattur", "திருப்பத்தூர்",
+        "tiruppur", "திருப்பூர்",
+        "tiruvallur", "திருவள்ளூர்",
+        "tiruvannamalai", "thiruvannamalai", "tiruvannamalai", "திருவண்ணாமலை",
+        "tiruvarur", "திருவாரூர்",
+        "vellore", "வேலூர்",
+        "viluppuram", "villupuram", "விழுப்புரம்",
+        "virudhunagar", "விருதுநகர்",
+    )
+
+    /** English spelling of each of the 38 districts, for the completeness test. */
+    val TN_DISTRICT_NAMES = listOf(
+        "Ariyalur", "Chengalpattu", "Chennai", "Coimbatore", "Cuddalore", "Dharmapuri", "Dindigul",
+        "Erode", "Kallakurichi", "Kancheepuram", "Kanyakumari", "Karur", "Krishnagiri", "Madurai",
+        "Mayiladuthurai", "Nagapattinam", "Namakkal", "Nilgiris", "Perambalur", "Pudukkottai",
+        "Ramanathapuram", "Ranipet", "Salem", "Sivaganga", "Tenkasi", "Thanjavur", "Theni",
+        "Thoothukudi", "Tiruchirappalli", "Tirunelveli", "Tirupathur", "Tiruppur", "Tiruvallur",
+        "Tiruvannamalai", "Tiruvarur", "Vellore", "Viluppuram", "Virudhunagar",
+    )
+
+    private val state = stateUmbrella + TN_DISTRICT_TERMS
     private fun has(text: String, terms: List<String>) = terms.any { term ->
         if (term.all { it.code < 128 }) Regex("(?<![a-z])" + Regex.escape(term) + "(?![a-z])").containsMatchIn(text)
         else text.contains(term)
@@ -99,6 +166,7 @@ object BalancedNewsPolicy {
         items: List<NewsHeadline>, announced: Set<String>, recentTitles: List<String>, tamil: Boolean,
         nowMs: Long, zone: ZoneId, rotation: Int, perCategoryMultiplier: Int = 1,
         enabled: Set<Category> = DEFAULT_CATEGORIES,
+        homePlace: String = "",
     ): List<NewsHeadline> {
         require(perCategoryMultiplier in 1..3)
         val valid = items.map { it.copy(title = NewsSpeechSanitizer.cleanHeadline(it.title, it.source)) }
@@ -115,9 +183,17 @@ object BalancedNewsPolicy {
             buckets.drop(Math.floorMod(rotation, buckets.size)) + buckets.take(Math.floorMod(rotation, buckets.size))
         for (bucket in orderedBuckets) {
             val candidates = valid.filter { category(it) == bucket }
-            // Prefer rotation, then source diversity, then freshness within today's pool.
-            val ordered = candidates.sortedWith(compareByDescending<NewsHeadline> { subtopicScore(it, rotation) }
-                .thenBy { publishers[it.source] ?: 0 }.thenByDescending { it.publishedAtMs })
+            // v3.23: inside the STATE quota only, the user's saved Home Place wins the ordering —
+            // a story about their own district is read first. Quotas stay ceilings and no story is
+            // invented or promoted across categories, so a home match never takes a WORLD or SCIENCE
+            // slot; it only decides which STATE stories occupy the three STATE slots and in what order.
+            // Then rotation, then source diversity, then freshness within today's pool.
+            val localFirst = bucket == Category.STATE && homePlace.isNotBlank()
+            val ordered = candidates.sortedWith(
+                compareByDescending<NewsHeadline> { localFirst && isHomePlaceStory(it, homePlace) }
+                    .thenByDescending { subtopicScore(it, rotation) }
+                    .thenBy { publishers[it.source] ?: 0 }
+                    .thenByDescending { it.publishedAtMs })
             for (item in ordered) {
                 if (picked.count { category(it) == bucket } >= (if (active == DEFAULT_CATEGORIES) bucket.quota else maxOf(1, 8 / active.size)) * perCategoryMultiplier) break
                 if (picked.any { sameEvent(it.title, item.title) ||
@@ -127,6 +203,31 @@ object BalancedNewsPolicy {
             }
         }
         return picked.take(8 * perCategoryMultiplier)
+    }
+
+    /** Words of a saved place that can identify a local headline. */
+    private val placeNoise = setOf("taluk", "taluka", "tehsil", "district", "dist", "dt", "city", "town",
+        "village", "pin", "code", "india", "தமிழ்நாடு", "தமிழக", "மாவட்டம்", "வட்டம்", "நகரம்", "கிராமம்")
+
+    /**
+     * Locality words from the user's saved Home Place, e.g. `"Madurai, Tamil Nadu 625001"` →
+     * `["madurai"]`. Numbers (PIN codes) are never used: a five-digit match inside a phone number
+     * or a year is not evidence that a story is about the user's town.
+     */
+    fun homePlaceTerms(homePlace: String): List<String> = homePlace
+        .lowercase(Locale.ROOT)
+        .split(Regex("[^\\p{L}\\p{M}\\p{N}]+"))
+        .filter { it.length >= 3 && it !in placeNoise && it.any(Char::isLetter) }
+        .distinct().take(4)
+
+    /** True when the story names the user's saved place. Empty place is never a match. */
+    fun isHomePlaceStory(item: NewsHeadline, homePlace: String): Boolean =
+        isHomePlaceStory(item, homePlaceTerms(homePlace))
+
+    /** Same check against pre-computed terms, so a selection pass decodes the place once. */
+    fun isHomePlaceStory(item: NewsHeadline, terms: List<String>): Boolean {
+        if (terms.isEmpty()) return false
+        return has((item.title + " " + item.description).lowercase(Locale.ROOT), terms)
     }
 
     /** AI can choose an exact source sentence, never supply arbitrary generated facts. */

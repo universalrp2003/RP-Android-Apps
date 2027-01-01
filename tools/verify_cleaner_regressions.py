@@ -43,10 +43,23 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.LiveGuard283PolicyTest": 7,
     "com.universalrp.cleansweep.data.SavedRainWatchPreferencesTest": 5,
     "com.universalrp.cleansweep.weather.LiveGuard283ForecastTest": 7,
-    "com.universalrp.cleansweep.voice.NewsPlaybackPlanTest": 8,
+    # v3.23: +6 cases for the section transitions ("அடுத்து …"), the closing line, and the rule
+    # that only the last clip of a story marks it read.
+    "com.universalrp.cleansweep.voice.NewsPlaybackPlanTest": 14,
     "com.universalrp.cleansweep.voice.NewsTimingPolicyTest": 14,
-    "com.universalrp.cleansweep.voice.BriefingsTest": 2,
+    # v3.23: +10 cases. The morning outlook no longer guesses a temperature, the voice line shows
+    # a name and never a raw profile id, and the evening summary waits for media instead of
+    "com.universalrp.cleansweep.voice.BriefingsTest": 12,
     "com.universalrp.cleansweep.voice.NewsAutoScheduleTest": 19,
+    # v3.23 news and price work. Each of these is the only thing that keeps a specific promise:
+    # a backoff that survives a restart, a bulletin you can skip to the next story, a replay of
+    # what was read today, a price sentence built only from numbers dated today, and home-place
+    # ordering inside the state bucket rather than across the whole bulletin.
+    "com.universalrp.cleansweep.data.FeedBackoffPolicyTest": 15,
+    "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 15,
+    "com.universalrp.cleansweep.data.TamilNaduDistrictsPolicyTest": 10,
+    "com.universalrp.cleansweep.voice.NewsPlaybackProgressTest": 9,
+    "com.universalrp.cleansweep.voice.NewsReadBatchTest": 8,
     "com.universalrp.cleansweep.data.NewsTranslationPolicyTest": 24,
     "com.universalrp.cleansweep.voice.NewsTranslatorTest": 8,
     "com.universalrp.cleansweep.data.BalancedNewsPolicyTest": 27,

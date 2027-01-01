@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "8f7b066",
+  "derived_at_commit": "3d7c859",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -16,12 +16,12 @@
     "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
-    "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 28 of them are named in PRIVACY.md by hostname.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 101 distinct hosts, all classified in the tiers below; 28 of them are named in PRIVACY.md by hostname.",
     "One exception to the TLS finding: 16 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 912,
+    "kotlin_files_scanned": 919,
     "module_count": 29,
     "min_sdk_values": {
       "26": [
@@ -234,7 +234,7 @@
       "docs.virustotal.com": 1,
       "en.wikipedia.org": 9,
       "feeds.bbci.co.uk": 3,
-      "feeds.feedburner.com": 1,
+      "feeds.feedburner.com": 3,
       "generativelanguage.googleapis.com": 1,
       "geocoding-api.open-meteo.com": 1,
       "github.com": 58,
@@ -243,17 +243,19 @@
       "india.mongabay.com": 1,
       "indianexpress.com": 1,
       "integrate.api.nvidia.com": 1,
-      "ipapi.co": 1,
       "ipinfo.io": 1,
+      "ipwho.is": 1,
       "mb-api.abuse.ch": 1,
-      "news.google.com": 8,
+      "news.google.com": 12,
       "nl1.api.radio-browser.info": 1,
       "nominatim.openstreetmap.org": 1,
       "oai.endpoints.kepler.ai.cloud.ovh.net": 1,
       "oor-family-relay": 1,
       "openrouter.ai": 2,
+      "pib.gov.in": 2,
       "platform.openai.com": 1,
       "pollinations.ai": 1,
+      "raw.githubusercontent.com": 1,
       "rbi.org.in": 1,
       "rsmcnewdelhi": 2,
       "rsmcnewdelhi.imd.gov.in": 6,
@@ -266,7 +268,7 @@
       "security.cloudflare-dns.com": 1,
       "shizuku.rikka.app": 4,
       "speech.platform.bing.com": 1,
-      "speed.cloudflare.com": 3,
+      "speed.cloudflare.com": 2,
       "standard.relay.metered.ca": 3,
       "stream.rcast.net": 1,
       "stun.cloudflare.com": 2,
@@ -298,11 +300,12 @@
       "www.puthiyathalaimurai.com": 1,
       "www.thehindu.com": 3,
       "www.tom-orrow.io": 1,
+      "www.vikatan.com": 2,
       "www.virustotal.com": 2,
       "www.w3.org": 1,
       "zenodo.org": 3
     },
-    "endpoint_count": 98,
+    "endpoint_count": 101,
     "public_key_markers": {
       "openmls_native_suite": {
         "file": "secretmessage/native/src/lib.rs",
@@ -375,12 +378,14 @@
       "geocoding-api.open-meteo.com",
       "india.mongabay.com",
       "indianexpress.com",
-      "ipapi.co",
       "ipinfo.io",
+      "ipwho.is",
       "mb-api.abuse.ch",
       "news.google.com",
       "nl1.api.radio-browser.info",
+      "pib.gov.in",
       "platform.openai.com",
+      "raw.githubusercontent.com",
       "rbi.org.in",
       "rsmcnewdelhi",
       "rsmcnewdelhi.imd.gov.in",
@@ -416,6 +421,7 @@
       "www.puthiyathalaimurai.com",
       "www.thehindu.com",
       "www.tom-orrow.io",
+      "www.vikatan.com",
       "www.virustotal.com",
       "www.w3.org",
       "zenodo.org"
@@ -430,7 +436,7 @@
       "speech.platform.bing.com",
       "www.virustotal.com"
     ],
-    "privacy_md_total_hosts": 98
+    "privacy_md_total_hosts": 101
   },
   "checks": {
     "no_tls_control_vocabulary_in_production_kotlin": true,
@@ -576,16 +582,16 @@
         "mentions": 4,
         "why": "SMS Guard revision-pinned Tamil voice downloads with size and SHA-256 checks: IP, model path and request metadata, not speech text."
       },
-      "ipapi.co": {
-        "mentions": 1,
-        "why": "Public-IP plus approximate locality lookup."
-      },
       "ipinfo.io": {
         "mentions": 1,
         "why": "Public-IP plus approximate locality lookup."
       },
+      "ipwho.is": {
+        "mentions": 1,
+        "why": "Public-IP plus approximate locality lookup; Live Guard's middle IP-echo fallback after ipinfo.io and before api.ipify.org. Added in v3.23 when ipapi.co and speed.cloudflare.com/meta were dropped: both answer HTTP 403 to a plain app request, so the chain never reached a usable answer."
+      },
       "speed.cloudflare.com": {
-        "mentions": 3,
+        "mentions": 2,
         "why": "Speed test: test traffic only, connection metadata by nature."
       },
       "stun.cloudflare.com": {
@@ -709,7 +715,7 @@
         "why": "BBC Tamil / science RSS."
       },
       "feeds.feedburner.com": {
-        "mentions": 1,
+        "mentions": 3,
         "why": "Feedburner-hosted publisher feeds (NDTV and others)."
       },
       "india.mongabay.com": {
@@ -721,12 +727,20 @@
         "why": "Referenced alongside the New Indian Express feed."
       },
       "news.google.com": {
-        "mentions": 8,
+        "mentions": 12,
         "why": "Google News RSS."
       },
       "nl1.api.radio-browser.info": {
         "mentions": 1,
         "why": "Ramesh Radio station directory mirror."
+      },
+      "pib.gov.in": {
+        "mentions": 2,
+        "why": "Press Information Bureau press-release feed in Tamil and English, used for government announcements and fraud advisories."
+      },
+      "raw.githubusercontent.com": {
+        "mentions": 1,
+        "why": "Live Guard's daily essential-price file, published by GitHub Actions to this repository's own orphan daily-prices branch. Static public JSON: the request carries no account, device identifier or location, and GitHub sees the device IP address and normal request metadata. Deliberately NOT in integrity_protected_downloads - the file is parsed defensively and every number in it is date-stamped, but it carries no checksum or signature, so calling it integrity-protected would be false."
       },
       "rsmcnewdelhi.imd.gov.in": {
         "mentions": 6,
@@ -744,13 +758,9 @@
         "mentions": 1,
         "why": "Legacy station stream URL in the station seed."
       },
-      "tamil.gizbot.com": {
-        "mentions": 1,
-        "why": "Tamil science/technology feed."
-      },
       "tamil.news18.com": {
         "mentions": 3,
-        "why": "News18 Tamil RSS."
+        "why": "News18 Tamil RSS, requested by Ramesh Radio's station screen. Live Guard retired its two News18 feeds in v3.23 because both stopped answering."
       },
       "tamil.oneindia.com": {
         "mentions": 3,
@@ -764,18 +774,6 @@
         "mentions": 1,
         "why": "Security news feed."
       },
-      "www.cisa.gov": {
-        "mentions": 1,
-        "why": "CISA advisories feed."
-      },
-      "www.dailythanthi.com": {
-        "mentions": 1,
-        "why": "Tamil Nadu news feed."
-      },
-      "www.dinamani.com": {
-        "mentions": 2,
-        "why": "Tamil Nadu news feed."
-      },
       "www.gdacs.org": {
         "mentions": 11,
         "why": "GDACS disaster alerts."
@@ -788,17 +786,13 @@
         "mentions": 1,
         "why": "Science news feed."
       },
-      "www.newindianexpress.com": {
-        "mentions": 1,
-        "why": "Tamil Nadu news feed."
-      },
-      "www.puthiyathalaimurai.com": {
-        "mentions": 1,
-        "why": "Tamil news feed."
-      },
       "www.thehindu.com": {
         "mentions": 3,
         "why": "The Hindu science RSS."
+      },
+      "www.vikatan.com": {
+        "mentions": 2,
+        "why": "Vikatan Tamil news feed, added in the v3.23 feed repair (live-checked 200 OK)."
       }
     },
     "not_a_request_strings": {
@@ -838,6 +832,10 @@
         "mentions": 1,
         "why": "A synthetic phishing example inside a demo message body, not a destination."
       },
+      "tamil.gizbot.com": {
+        "mentions": 1,
+        "why": "Retired Gizbot Tamil science/technology feed URL, kept only as text in the retirement list; it no longer answers."
+      },
       "thumb.wikimedia.org": {
         "mentions": 20,
         "why": "Attribution thumbnail URLs recorded alongside reference media."
@@ -849,6 +847,26 @@
       "www.apache.org": {
         "mentions": 1,
         "why": "Apache NOTICE wording in Smart File Manager's licences dialog (ToolScreens.kt); shown as text, never fetched or opened."
+      },
+      "www.cisa.gov": {
+        "mentions": 1,
+        "why": "Retired CISA alerts feed URL, kept only as text in the retirement list; the app request was refused with 403, and the same advisories are reachable through the security feeds that were kept."
+      },
+      "www.dailythanthi.com": {
+        "mentions": 1,
+        "why": "Retired Thanthi Tamil Nadu feed URL, kept only as text in the retirement list; the feed returned 404."
+      },
+      "www.dinamani.com": {
+        "mentions": 2,
+        "why": "Retired Dinamani Tamil Nadu and India feed URLs, kept only as text in the retirement list; both returned 404."
+      },
+      "www.newindianexpress.com": {
+        "mentions": 1,
+        "why": "Retired New Indian Express Tamil Nadu collection URL, kept only as text in the retirement list; the .rss collection returned 404."
+      },
+      "www.puthiyathalaimurai.com": {
+        "mentions": 1,
+        "why": "Retired Puthiya Thalaimurai feed URL, kept only as text in the retirement list; it returned 404."
       },
       "www.w3.org": {
         "mentions": 1,

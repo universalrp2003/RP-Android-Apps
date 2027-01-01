@@ -33,6 +33,43 @@ object TamilInfoStripRepo {
     private const val SHOWN_DAY = "shown_local_day"
     private const val LAST_OUTCOME = "today_outcome"
 
+    /** v3.23: one compact `url -> "failures|cooldownUntilMs"` record for the whole source pool. */
+    private const val BACKOFF = "feed_backoff_v1"
+
+    /**
+     * v3.23 — the nine URLs that live HTTP checks proved dead (404 or 403). Pinned by a regression
+     * test so a copy/paste from an older list cannot silently bring one back.
+     */
+    internal val RETIRED_FEED_URLS = listOf(
+        "https://www.dailythanthi.com/rss/tamilnadu",
+        "https://www.dinamani.com/%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D%E0%AE%A8%E0%AE%BE%E0%AE%9F%E0%AF%81/rssxml",
+        "https://www.dinamani.com/%E0%AE%87%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%BF%E0%AE%AF%E0%AE%BE/rssxml",
+        "https://www.puthiyathalaimurai.com/rss.xml",
+        "https://tamil.oneindia.com/rss/feeds/tamil-international-fb.xml",
+        "https://tamil.news18.com/commonfeeds/v1/tam/rss/tamil-nadu.xml",
+        "https://tamil.news18.com/commonfeeds/v1/tam/rss/national.xml",
+        "https://tamil.gizbot.com/rss/feeds/tamil-scitech-fb.xml",
+        "https://www.newindianexpress.com/api/v1/collections/tamil-nadu.rss",
+        "https://www.cisa.gov/cybersecurity-advisories/alerts.xml",
+    )
+
+    /** v3.23 — replacements added with the retired feeds removed, each live-checked 200 OK. */
+    internal val NEW_VERIFIED_FEED_URLS = listOf(
+        "https://www.vikatan.com/stories.rss",
+        "https://news.google.com/rss/search?q=%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D%E0%AE%A8%E0%AE%BE%E0%AE%9F%E0%AF%81&hl=ta&gl=IN&ceid=IN:ta",
+        "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx1YlY4U0FuUmhHZ0pKVGlnQVAB?hl=ta&gl=IN&ceid=IN:ta",
+        "https://feeds.feedburner.com/TheHackersNews",
+        "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+    )
+
+    /** Static, non-generated feed URLs for both languages. Search feeds are built at runtime. */
+    internal fun configuredFeedUrls(tamil: Boolean): List<String> =
+        (if (tamil) TAMIL_RSS_FEEDS else ENGLISH_RSS_FEEDS).map { it.third } + specialistFeedsStatic(tamil).map { it.third }
+
+    /** The specialist feeds whose URL is a constant (the Tamil ones are generated searches). */
+    private fun specialistFeedsStatic(tamil: Boolean): List<Triple<String, String, String>> =
+        if (tamil) listOf(TAMIL_TECHNOLOGY_FEED) else ENGLISH_SPECIALIST_FEEDS
+
     private const val ITEMS_EN = "dated_headlines_en_v1"
     private const val LAST_ATTEMPT_EN = "today_fetch_attempt_en"
     private const val FETCH_DAY_EN = "today_fetch_day_en"
@@ -44,30 +81,33 @@ object TamilInfoStripRepo {
     private const val RETRY_MS = 2 * 60 * 1000L
 
     private val TAMIL_RSS_FEEDS = listOf(
-        // Tamil Nadu News
-        Triple("தமிழ்நாடு", "தினத்தந்தி தமிழ்நாடு", "https://www.dailythanthi.com/rss/tamilnadu"),
-        Triple("தமிழ்நாடு", "தினமணி தமிழ்நாடு", "https://www.dinamani.com/%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D%E0%AE%A8%E0%AE%BE%E0%AE%9F%E0%AF%81/rssxml"),
-        Triple("தமிழ்நாடு", "News18 தமிழ்நாடு", "https://tamil.news18.com/commonfeeds/v1/tam/rss/tamil-nadu.xml"),
-        // National / India News
-        Triple("இந்தியா", "News18 இந்தியா", "https://tamil.news18.com/commonfeeds/v1/tam/rss/national.xml"),
-        Triple("இந்தியா", "தினமணி இந்தியா", "https://www.dinamani.com/%E0%AE%87%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%BF%E0%AE%AF%E0%AE%BE/rssxml"),
-        Triple("செய்திகள்", "புதிய தலைமுறை", "https://www.puthiyathalaimurai.com/rss.xml"),
-        // International News
+        // Tamil Nadu News.
+        // v3.23: dailythanthi (404), dinamani TN + India (404), News18 Tamil Nadu + national (403)
+        // and puthiyathalaimurai (404) are gone — live-checked dead paths. Vikatan and a Google News
+        // Tamil Nadu search feed replace them, both verified 200 OK.
+        Triple("தமிழ்நாடு", "விகடன்", "https://www.vikatan.com/stories.rss"),
+        Triple("தமிழ்நாடு", "Google News தமிழ்நாடு",
+            "https://news.google.com/rss/search?q=%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D%E0%AE%A8%E0%AE%BE%E0%AE%9F%E0%AF%81&hl=ta&gl=IN&ceid=IN:ta"),
+        // International News. `tamil-international-fb.xml` answered 404; Google News' own Tamil
+        // "world" topic feed (a stable topic id, not a search) covers it.
+        Triple("சர்வதேசம்", "Google News உலகம்",
+            "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx1YlY4U0FuUmhHZ0pKVGlnQVAB?hl=ta&gl=IN&ceid=IN:ta"),
         Triple("செய்திகள்", "BBC Tamil", "https://feeds.bbci.co.uk/tamil/rss.xml"),
-        Triple("சர்வதேசம்", "Oneindia சர்வதேசம்", "https://tamil.oneindia.com/rss/feeds/tamil-international-fb.xml"),
         // General & Trending
         Triple("செய்திகள்", "Oneindia Tamil", "https://tamil.oneindia.com/rss/feeds/tamil-news-fb.xml"),
         Triple("செய்திகள்", "Google News Tamil", "https://news.google.com/rss?hl=ta&gl=IN&ceid=IN:ta"),
     )
 
     private val ENGLISH_RSS_FEEDS = listOf(
-        // Tamil Nadu News (English)
+        // Tamil Nadu News (English). `newindianexpress.com/api/v1/collections/tamil-nadu.rss` was 403.
         Triple("Tamil Nadu", "The Hindu Tamil Nadu", "https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss"),
-        Triple("Tamil Nadu", "New Indian Express TN", "https://www.newindianexpress.com/api/v1/collections/tamil-nadu.rss"),
         // India News (English)
         Triple("India", "The Hindu India", "https://www.thehindu.com/news/national/feeder/default.rss"),
         Triple("Top News", "NDTV Top Stories", "https://feeds.feedburner.com/ndtvnews-top-stories"),
         Triple("India", "Indian Express India", "https://indianexpress.com/section/india/feed/"),
+        // India / Government (Press Information Bureau). New in v3.23: an official first-hand source
+        // for national announcements, verified 200 OK.
+        Triple("India", "PIB India", "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3"),
         // World & Top Headlines (English)
         Triple("World", "BBC World News", "https://feeds.bbci.co.uk/news/world/rss.xml"),
         Triple("Top News", "Google News India", "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"),
@@ -97,23 +137,36 @@ object TamilInfoStripRepo {
         )
     }
 
+    private val TAMIL_TECHNOLOGY_FEED = Triple("Science", "Oneindia Tamil Technology",
+        "https://tamil.oneindia.com/rss/feeds/tamil-technology-fb.xml")
+
+    /**
+     * v3.23 — English specialist feeds. Constants only, so the exact URL list is testable without
+     * Android's `Uri.encode`; the Tamil equivalents are generated searches.
+     */
+    private val ENGLISH_SPECIALIST_FEEDS = listOf(
+        Triple("Science", "NASA", "https://www.nasa.gov/news-release/feed/"),
+        // v3.23: `cisa.gov/cybersecurity-advisories/alerts.xml` answers 403. The Hackers News
+        // is a live-verified 200 OK security feed and carries the same kind of actionable
+        // exploitation news the bulletin warns about.
+        Triple("Cyber", "The Hackers News", "https://feeds.feedburner.com/TheHackersNews"),
+        Triple("Environment", "Mongabay India", "https://india.mongabay.com/feed/"),
+        Triple("Science", "The Hindu Science", "https://www.thehindu.com/sci-tech/science/feeder/default.rss"),
+        Triple("Cyber", "BleepingComputer", "https://www.bleepingcomputer.com/feed/"),
+        Triple("Environment", "BBC Science & Environment", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
+    )
+
     private fun specialistFeeds(tamil: Boolean): List<Triple<String, String, String>> {
-        if (!tamil) return listOf(
-            Triple("Science", "NASA", "https://www.nasa.gov/news-release/feed/"),
-            Triple("Cyber", "CISA", "https://www.cisa.gov/cybersecurity-advisories/alerts.xml"),
-            Triple("Environment", "Mongabay India", "https://india.mongabay.com/feed/"),
-            Triple("Science", "The Hindu Science", "https://www.thehindu.com/sci-tech/science/feeder/default.rss"),
-            Triple("Cyber", "BleepingComputer", "https://www.bleepingcomputer.com/feed/"),
-            Triple("Environment", "BBC Science & Environment", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
-        )
+        if (!tamil) return ENGLISH_SPECIALIST_FEEDS
         fun search(category: String, query: String) = Triple(category, "Google News Tamil",
             "https://news.google.com/rss/search?q=" + android.net.Uri.encode(query + " when:1d") + "&hl=ta&gl=IN&ceid=IN:ta")
         return listOf(
             search("Science", "அறிவியல் கண்டுபிடிப்பு OR விண்வெளி OR இஸ்ரோ"),
             search("Cyber", "இணைய மோசடி OR குறுஞ்செய்தி மோசடி OR ஆண்ட்ராய்டு பாதுகாப்பு"),
             search("Environment", "காலநிலை OR சுற்றுச்சூழல் OR பல்லுயிர் OR நீர்நிலை"),
-            Triple("Science", "Oneindia Tamil Technology", "https://tamil.oneindia.com/rss/feeds/tamil-technology-fb.xml"),
-            Triple("Science", "Tamil Gizbot Science", "https://tamil.gizbot.com/rss/feeds/tamil-scitech-fb.xml"),
+            TAMIL_TECHNOLOGY_FEED,
+            // v3.23: `tamil.gizbot.com/rss/feeds/tamil-scitech-fb.xml` answered 403 and is gone.
+            // The Google News Tamil science search above already covers the category.
         )
     }
 
@@ -127,7 +180,8 @@ object TamilInfoStripRepo {
     suspend fun getEnglishSpecialistsForTranslation(context: Context): List<NewsHeadline> = withContext(Dispatchers.IO) {
         currentCoroutineContext().ensureActive()
         val feeds = specialistFeeds(false) + ENGLISH_RSS_FEEDS + selectedTopicFeeds(context, false)
-        val fetched = fetchFeeds(feeds).flatMap { it.items }
+        val fetched = fetchFeeds(feeds, context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+            .flatMap { it.items }
         NewsPolicy.todayForLanguage(fetched, System.currentTimeMillis(), ZoneId.systemDefault(), tamil = false)
     }
 
@@ -195,7 +249,7 @@ object TamilInfoStripRepo {
         val feeds = (0 until maxOf(general.size, specialist.size)).flatMap { index ->
             listOfNotNull(general.getOrNull(index), specialist.getOrNull(index))
         } + cyberFraudFeeds(tamil)
-        val fetched = if (internet) fetchFeeds(feeds) else emptyList()
+        val fetched = if (internet) fetchFeeds(feeds, prefs) else emptyList()
         currentCoroutineContext().ensureActive()
         // Re-evaluate date AND timezone after networking, including midnight/time-zone changes during a fetch.
         val finished = System.currentTimeMillis(); val finishedZone = ZoneId.systemDefault(); val finishedDay = localScope(finished, finishedZone)
@@ -223,15 +277,54 @@ object TamilInfoStripRepo {
         prefs.edit().putString(shownDayKey, day).putStringSet(shownSetKey, keys).apply()
     }
 
-    private data class FeedResult(val success: Boolean, val items: List<NewsHeadline>)
-    private suspend fun fetchFeeds(feeds: List<Triple<String, String, String>>): List<FeedResult> = coroutineScope {
+    private data class FeedResult(val success: Boolean, val items: List<NewsHeadline>, val code: Int = FeedBackoffPolicy.HTTP_STATUS_UNKNOWN)
+
+    /**
+     * Fetches the source pool with a per-feed six-hour pause for sources that are proven dead.
+     *
+     * v3.23: a 403/404/5xx answer, or two consecutive failures of any kind, records a cooldown and
+     * the feed is not asked again until it expires. That keeps a dead publisher from eating part of
+     * the shared 18-second budget on every single cycle. The state lives in one compact
+     * SharedPreferences record so it survives process death — background bulletins often start a
+     * fresh process, and a cooldown that resets every time would be useless.
+     */
+    @Synchronized private fun loadBackoff(prefs: SharedPreferences?): Map<String, FeedBackoffPolicy.State> {
+        if (prefs == null) return emptyMap()
+        return runCatching {
+            val raw = prefs.getString(BACKOFF, null) ?: return emptyMap()
+            val json = JSONObject(raw)
+            json.keys().asSequence().associateWith { FeedBackoffPolicy.decode(json.optString(it).takeIf { value -> value.isNotBlank() }) }
+        }.getOrDefault(emptyMap())
+    }
+
+    @Synchronized private fun saveBackoff(prefs: SharedPreferences?, states: Map<String, FeedBackoffPolicy.State>) {
+        if (prefs == null) return
+        val json = JSONObject()
+        states.forEach { (url, state) -> json.put(url, FeedBackoffPolicy.encode(state)) }
+        prefs.edit().putString(BACKOFF, json.toString()).apply()
+    }
+
+    private suspend fun fetchFeeds(feeds: List<Triple<String, String, String>>, prefs: SharedPreferences? = null): List<FeedResult> = coroutineScope {
         val limit = Semaphore(4)
         val deadline = System.nanoTime() + 18_000_000_000L // one bounded budget for the expanded, interleaved source pool.
-        feeds.map { (category, publisher, url) -> async(Dispatchers.IO) {
+        val startedAt = System.currentTimeMillis()
+        val states = HashMap(loadBackoff(prefs))
+        val lock = Any()
+        val readyUrls = FeedBackoffPolicy.select(feeds.map { it.third }, states, startedAt).toSet()
+        val pool = feeds.filter { it.third in readyUrls }
+        val results = pool.map { (category, publisher, url) -> async(Dispatchers.IO) {
             limit.withPermit {
                 currentCoroutineContext().ensureActive()
                 fun remainingMs() = ((deadline - System.nanoTime()) / 1_000_000).coerceAtMost(3_000).toInt()
-                if (remainingMs() <= 0) return@withPermit FeedResult(false, emptyList())
+                fun settle(code: Int, items: List<NewsHeadline>): FeedResult {
+                    if (prefs != null) synchronized(lock) {
+                        val previous = states[url] ?: FeedBackoffPolicy.State()
+                        states[url] = if (code in 200..299) FeedBackoffPolicy.afterSuccess(previous)
+                            else FeedBackoffPolicy.afterFailure(previous, code, System.currentTimeMillis())
+                    }
+                    return FeedResult(code in 200..299, items, code)
+                }
+                if (remainingMs() <= 0) return@withPermit settle(FeedBackoffPolicy.HTTP_STATUS_UNKNOWN, emptyList())
                 var connection: HttpURLConnection? = null
                 try {
                     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -240,12 +333,13 @@ object TamilInfoStripRepo {
                         setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
                     }
                     connection = conn
-                    if (conn.responseCode != 200 || remainingMs() <= 0) return@withPermit FeedResult(false, emptyList())
+                    val status = conn.responseCode
+                    if (status != 200 || remainingMs() <= 0) return@withPermit settle(status, emptyList())
                     val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                         val chars = CharArray(NewsPolicy.MAX_FEED_CHARS + 1); var count = 0
                         while (count < chars.size) {
                             currentCoroutineContext().ensureActive()
-                            if (remainingMs() <= 0) return@withPermit FeedResult(false, emptyList())
+                            if (remainingMs() <= 0) return@withPermit settle(FeedBackoffPolicy.HTTP_STATUS_UNKNOWN, emptyList())
                             conn.readTimeout = remainingMs().coerceAtLeast(1)
                             val n = reader.read(chars, count, chars.size - count)
                             if (n < 0) break
@@ -254,12 +348,14 @@ object TamilInfoStripRepo {
                         String(chars, 0, count)
                     }
                     currentCoroutineContext().ensureActive()
-                    FeedResult(true, NewsPolicy.parseFeed(raw, category, publisher))
+                    settle(200, NewsPolicy.parseFeed(raw, category, publisher))
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { FeedResult(false, emptyList()) }
+                catch (e: Exception) { settle(FeedBackoffPolicy.HTTP_STATUS_UNKNOWN, emptyList()) }
                 finally { connection?.disconnect() }
             }
         } }.awaitAll()
+        if (prefs != null) saveBackoff(prefs, states)
+        results
     }
 
     private fun loadCache(raw: String?): List<NewsHeadline> = runCatching {

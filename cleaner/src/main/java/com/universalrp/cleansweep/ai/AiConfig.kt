@@ -89,8 +89,10 @@ enum class AiProvider(
     val suggestedModels: List<String>
         get() = when (this) {
             FREE -> listOf("kilo-auto/free", "openai", "gpt-oss-120b")
+            // v3.23: "gemini-3.8-flash" was never a released model id — guessing one is how a
+            // settings screen ends up offering a request that can only answer "model not found".
             GEMINI -> listOf(
-                "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-flash-latest",
+                "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-flash-latest",
             )
             NVIDIA -> listOf(
                 "meta/llama-3.3-70b-instruct",
@@ -98,9 +100,10 @@ enum class AiProvider(
                 "mistralai/mistral-nemotron",
                 "qwen/qwen2.5-72b-instruct",
             )
+            // v3.23: "google/gemini-2.0-flash-exp:free" is retired upstream. The provider's own
+            // "Load models" button is the authority; these are only starting examples.
             OPENROUTER -> listOf(
                 "meta-llama/llama-3.3-70b-instruct:free",
-                "google/gemini-2.0-flash-exp:free",
                 "deepseek/deepseek-chat-v3-0324:free",
                 "qwen/qwen-2.5-72b-instruct:free",
             )

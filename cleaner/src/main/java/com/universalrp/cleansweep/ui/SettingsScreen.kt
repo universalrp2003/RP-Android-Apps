@@ -198,7 +198,14 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                         androidx.compose.material3.OutlinedButton(onClick = { vm.stopSpeakingNow() }) {
                             Text(tr("Stop reading"), maxLines = 1, softWrap = false)
                         }
+                        NewsReplayChip(
+                            available = state.newsReplayAvailable,
+                            onReplay = { vm.replayTodaysNewsNow() },
+                            enabled = !state.newsVoiceBusy,
+                        )
                     }
+                    // v3.23 — compact controls while a bulletin is speaking.
+                    NewsPlaybackControls(onStop = { vm.stopSpeakingNow() })
                     NewsBulletinStatus()
                 }
             }

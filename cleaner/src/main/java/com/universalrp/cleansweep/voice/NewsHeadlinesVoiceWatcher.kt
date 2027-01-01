@@ -63,6 +63,14 @@ object NewsHeadlinesVoiceWatcher {
     private const val KEY_SPOKEN_KEYS_TA = "news_spoken_keys_ta"
     private const val KEY_SPOKEN_DAY_EN = "news_spoken_day_en"
     private const val KEY_SPOKEN_KEYS_EN = "news_spoken_keys_en"
+    // v3.23 — today's already-read batch, kept so "Replay today's read news" has something to replay.
+    private const val KEY_READ_DAY_TA = "news_read_day_ta"
+    private const val KEY_READ_ITEMS_TA = "news_read_items_ta"
+    private const val KEY_READ_DAY_EN = "news_read_day_en"
+    private const val KEY_READ_ITEMS_EN = "news_read_items_en"
+    // v3.23 — opt-in (default OFF): automatic bulletins only when earphones/Bluetooth are connected.
+    private const val KEY_HEADPHONES_ONLY = "news_voice_headphones_only"
+    private const val MAX_READ_BATCH = 24
     private const val UNIQUE_WORK = "liveguard_news_voice_periodic"
 
     private fun prefs(context: Context) =
@@ -106,6 +114,21 @@ object NewsHeadlinesVoiceWatcher {
         val norm = NewsSpeechSanitizer.normalizeIntervalMinutes(minutes)
         prefs(context).edit().putInt(KEY_INTERVAL_MIN, norm).apply()
         syncSchedule(context, intervalChanged = true)
+    }
+
+    /**
+     * v3.23 — "Auto-news only on earphones / Bluetooth", default OFF.
+     *
+     * When ON, an automatic bulletin waits for a wired, USB or Bluetooth audio output instead of
+     * coming out of the speaker where other people hear it. A manual tap is always allowed: the
+     * owner asked for the news, so the guard exists for unrequested playback only.
+     */
+    fun headphonesOnly(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_HEADPHONES_ONLY, false)
+
+    fun setHeadphonesOnly(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HEADPHONES_ONLY, enabled).apply()
+        syncSchedule(context)
     }
 
     fun lastSuccessful(context: Context): Long = prefs(context).getLong(KEY_LAST_AUTO_SPOKEN_MS, 0L)
@@ -212,6 +235,95 @@ object NewsHeadlinesVoiceWatcher {
 
     }
 
+    // --------------------------------------------------------------------------- read batch
+
+    /**
+     * v3.23 — remembers the stories today's bulletins actually read, per language.
+     *
+     * A manual "Read today's news" that finds nothing new used to answer with a count of zero and
+     * nothing else, even though the same stories were read an hour ago. Storing the exact batch makes
+     * "Replay today's read news" possible. Only the headline fields the bulletin needs are kept —
+     * title, summary, category, source and link — never anything the user typed or listened to.
+     */
+    @Synchronized
+    internal fun recordReadBatch(context: Context, headlines: List<NewsHeadline>, tamil: Boolean, nowMs: Long = clockMs()) {
+        if (headlines.isEmpty()) return
+        val p = prefs(context)
+        val dayKey = if (tamil) KEY_READ_DAY_TA else KEY_READ_DAY_EN
+        val itemsKey = if (tamil) KEY_READ_ITEMS_TA else KEY_READ_ITEMS_EN
+        val scope = dayScope(nowMs, ZoneId.systemDefault())
+        val stored = if (p.getString(dayKey, null) == scope) decodeReadBatch(p.getString(itemsKey, null)) else emptyList()
+        val merged = (stored + headlines).distinctBy { it.key }.takeLast(MAX_READ_BATCH)
+        p.edit().putString(dayKey, scope).putString(itemsKey, encodeReadBatch(merged)).commit()
+    }
+
+    /** Stories already read today, oldest first. Empty after midnight or when nothing finished. */
+    @Synchronized
+    fun readBatchToday(context: Context, tamil: Boolean, nowMs: Long = clockMs()): List<NewsHeadline> {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val dayKey = if (tamil) KEY_READ_DAY_TA else KEY_READ_DAY_EN
+        val itemsKey = if (tamil) KEY_READ_ITEMS_TA else KEY_READ_ITEMS_EN
+        if (p.getString(dayKey, null) != dayScope(nowMs, ZoneId.systemDefault())) return emptyList()
+        return decodeReadBatch(p.getString(itemsKey, null))
+    }
+
+    fun canReplayToday(context: Context, tamil: Boolean = com.universalrp.cleansweep.data.NewsPreferences.tamil(context),
+                       nowMs: Long = clockMs()): Boolean = readBatchToday(context, tamil, nowMs).isNotEmpty()
+
+    private fun encodeReadBatch(items: List<NewsHeadline>): String = JSONArray().apply {
+        items.forEach { item -> put(JSONObject().put("cat", item.category).put("title", item.title)
+            .put("src", item.source).put("published", item.publishedAtMs).put("link", item.link)
+            .put("description", item.description).put("spoken", item.spokenText).put("translated", item.translated)) }
+    }.toString()
+
+    private fun decodeReadBatch(raw: String?): List<NewsHeadline> = runCatching {
+        val array = JSONArray(raw ?: "[]")
+        (0 until minOf(array.length(), MAX_READ_BATCH)).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title")
+            val time = item.optLong("published", 0L)
+            if (title.isBlank() || time <= 0L) null else NewsHeadline(
+                category = item.optString("cat"), title = title, source = item.optString("src"),
+                publishedAtMs = time, link = item.optString("link"), description = item.optString("description"),
+                spokenText = item.optString("spoken"), translated = item.optBoolean("translated"),
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    /**
+     * v3.23 — replays the stories that were read earlier today, ignoring the "already announced"
+     * filter (that is the whole point). Returns the number of stories queued, `0` when nothing was
+     * read today, and `-1` when the HD voice could not finish the read.
+     */
+    suspend fun replayTodayHeadlines(context: Context): Int = withContext(Dispatchers.IO) {
+        withManualRead { replayManual(context) }
+    }
+
+    private suspend fun replayManual(context: Context): Int {
+        val app = context.applicationContext
+        val tamil = com.universalrp.cleansweep.data.NewsPreferences.tamil(app)
+        val lang = if (tamil) AppLang.TA else AppLang.EN
+        val batch = readBatchToday(app, tamil)
+        if (batch.isEmpty()) return 0
+        val script = NewsSpeechSanitizer.buildBulletinSpeech(batch, tamil = tamil)
+        if (script.isBlank()) return 0
+        return if (playBatch(app, batch, lang, manual = true, replay = true)) batch.size else -1
+    }
+
+    /**
+     * v3.23 — "Skip next" for the compact playback controls. Jumps the running bulletin to the first
+     * clip of the following story; when the current story is the last one, the read stops instead.
+     */
+    fun skipNextStory(): Boolean {
+        val target = NewsPlaybackProgress.nextStoryClip()
+        if (target < 0) { Announcer.stop(); return false }
+        NewsPlaybackProgress.jumpedTo(target)
+        Announcer.skipNewsForwardTo(target)
+        return true
+    }
+
+    fun isReadingNow(): Boolean = NewsPlaybackProgress.state.value.reading
+
     private const val KEY_RECENT_EVENTS = "news_recent_events_v1"
     private const val KEY_ROTATION = "news_successful_bulletins_v1"
     private const val HISTORY_MS = 7 * 24 * 60 * 60_000L
@@ -226,6 +338,28 @@ object NewsHeadlinesVoiceWatcher {
         }
     }.getOrDefault(emptyList())
 
+    /**
+     * v3.23 — the evening summary's optional "top 3 unread headlines". Reads today's already-fetched
+     * pool (no forced refresh: the summary is not a reason to spend data on new sockets) and runs the
+     * same balanced selection the spoken bulletin uses, so an evening headline is a story this app
+     * would have been willing to read at all.
+     */
+    suspend fun topUnreadForEvening(context: Context, tamil: Boolean, limit: Int = 3): List<NewsHeadline> = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        val snapshot = TamilInfoStripRepo.getItemsForLanguage(app, forceRefresh = false, tamil = tamil)
+        prepareBalancedBatch(app, snapshot.items, tamil).take(limit)
+    }
+
+    /**
+     * Records the stories the evening summary actually spoke. They were heard, so the next bulletin
+     * must not read them again — and they belong in today's replayable batch.
+     */
+    fun consumeEveningHeadlines(context: Context, headlines: List<NewsHeadline>, tamil: Boolean) {
+        if (headlines.isEmpty()) return
+        markHeadlinesAnnounced(context, headlines, tamil, clockMs(), completeBulletin = false)
+        recordReadBatch(context, headlines, tamil)
+    }
+
     private suspend fun prepareBalancedBatch(context: Context, items: List<NewsHeadline>, tamil: Boolean): List<NewsHeadline> {
         val now = System.currentTimeMillis()
         val prepared = NewsBulletinPipeline.prepare(context, items, tamil,
@@ -234,6 +368,14 @@ object NewsHeadlinesVoiceWatcher {
         return prepared.filter { NewsPolicy.isToday(it.publishedAtMs, readyAt, ZoneId.systemDefault()) }
     }
 
+    /**
+     * v3.23 — the earphones/Bluetooth rule on its own, so it is testable without an AudioManager:
+     * a guarded automatic bulletin waits unless a personal audio output is connected. A manual read
+     * never calls this, which is what keeps "tap and it reads" true.
+     */
+    fun headphonesGuard(headphonesOnly: Boolean, headphonesConnected: Boolean): String? =
+        if (headphonesOnly && !headphonesConnected) "headphones" else null
+
     fun automaticBlockReason(context: Context, checkMedia: Boolean = true): String? {
         val app = context.applicationContext
         if (!Announcer.enabled(app) || !isEnabled(app)) return "disabled"
@@ -241,6 +383,9 @@ object NewsHeadlinesVoiceWatcher {
         if (manualReads.get() > 0) return "manual_busy"
         if (app.getSystemService(PowerManager::class.java)?.isInteractive == true) return "screen_on"
         if (checkMedia && app.getSystemService(AudioManager::class.java)?.isMusicActive == true) return "media"
+        // v3.23 — the earphones/Bluetooth guard. Checked after "media" so a call or music still
+        // reports the reason the owner can act on first.
+        headphonesGuard(headphonesOnly(app), com.universalrp.cleansweep.data.AudioOutputPolicy.headphonesConnected(app))?.let { return it }
         val localHour = Instant.ofEpochMilli(clockMs()).atZone(ZoneId.systemDefault()).hour
         if (NewsSpeechSanitizer.isNightNewsQuietHour(localHour) || Announcer.inQuietHours(app) || Announcer.inSilentPlace(app)) return "quiet"
         return null
@@ -254,7 +399,8 @@ object NewsHeadlinesVoiceWatcher {
         fun blocked(reason: String): Boolean { if (reason!="interval") DayJournal.skipped(app,"NEWS_HEADLINES",reason); NewsAutoSchedule.result(app, reason); return false }
         val now = clockMs()
         val place = TamilDayPreamble.placeFor(app)
-        if (now < TamilDayPreamble.firstNewsAt(place, place.localDateOf(now))) return blocked("sunrise")
+        // v3.23 — the earliest-hour chips apply to the automatic read as well, not only to the schedule.
+        if (now < TamilDayPreamble.firstNewsAt(place, place.localDateOf(now), Briefings.morningEarliestHour(app))) return blocked("sunrise")
         automaticBlockReason(app)?.let { return blocked(it) }
         if (dueAt(app, now) > now) return blocked("interval")
         if (!com.universalrp.voice.SharedNeuralVoiceEngine.hasInternet(app)) return blocked("offline")
@@ -302,7 +448,8 @@ object NewsHeadlinesVoiceWatcher {
         val snapshot = TamilInfoStripRepo.getItemsForLanguage(app, forceRefresh = true, tamil = tamil)
         val batch = prepareBalancedBatch(app, snapshot.items, tamil)
         // A repeated manual tap is not permission to replay already-read or recycled stories.
-        if (batch.isEmpty()) return 0
+        // The card offers "Replay today's read news" as its own action when nothing new is left.
+        if (batch.isEmpty()) return 0 // the UI offers "Replay today's read news" via canReplayToday()
         val newsScript = NewsSpeechSanitizer.buildBulletinSpeech(batch, tamil = tamil)
         val script = prependWeatherSafetyLead(app, newsScript, tamil)
         if (script.isBlank()) return 0
@@ -311,19 +458,27 @@ object NewsHeadlinesVoiceWatcher {
         return batch.size
     }
 
-    private suspend fun playBatch(app: Context, batch: List<NewsHeadline>, lang: AppLang, manual: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+    /** [replay] = true reads today's already-read batch again: no day preamble, no new disaster reservation. */
+    private suspend fun playBatch(app: Context, batch: List<NewsHeadline>, lang: AppLang, manual: Boolean = false,
+                                  replay: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         val fingerprint=com.universalrp.cleansweep.data.NewsPreferences.fingerprint(app)
         if(batch.any {it.preferenceFingerprint.isNotEmpty() && it.preferenceFingerprint!=fingerprint}) return@withContext false
         val tamil = lang == AppLang.TA
-        val (lead, preambleDate) = bulletinLeadAndDayPreamble(app, tamil)
+        // A replay is headlines only. The day's calendar line was spent on the read that first spoke
+        // it, and re-reserving a disaster draft here would consume an alert the user did not ask for.
+        val leadInfo = if (replay) BulletinLead("", null, emptyList()) else bulletinLeadAndDayPreamble(app, tamil)
+        val lead = leadInfo.text
+        val preambleDate = leadInfo.day
         if (batch.isEmpty()) return@withContext false
         val updates = com.universalrp.cleansweep.data.NewsDisasterUpdates
-        val draft = updates.prepare(app)?.let { updates.reserve(app, it.events, it.origin, System.currentTimeMillis(), it.fingerprint) }
+        val draft = if (replay) null else updates.prepare(app)?.let { updates.reserve(app, it.events, it.origin, System.currentTimeMillis(), it.fingerprint) }
         var completed = false
         try {
             val plan = NewsPlaybackPlan.build(batch, tamil, lead) +
                 draft?.text(tamil)?.let { text -> NewsSpeechSanitizer.splitForHd(NewsSpeechSanitizer.forSpeech(text)).map { NewsPlaybackPlan.Part(it) } }.orEmpty()
             if (plan.isEmpty()) return@withContext false
+            // v3.23 - the News card's Stop / Skip next / Open article controls follow this session state.
+            NewsPlaybackProgress.start(plan, batch, manual)
             val spoken = Announcer.speakNewsBulletinAndWait(
                 context = app, text = plan.joinToString(" ") { it.text }, language = lang, manual = manual,
                 newsParts = plan.map { it.text },
@@ -334,10 +489,14 @@ object NewsHeadlinesVoiceWatcher {
                 onPartCompleted = { part ->
                     val now = System.currentTimeMillis()
                     recordAudibleActivity(app, now)
+                    NewsPlaybackProgress.clipCompleted(part)
                     plan.getOrNull(part)?.completedHeadline?.let { index ->
                         val item = batch[index]
-                        if (NewsPolicy.isToday(item.publishedAtMs, now, ZoneId.systemDefault()))
+                        if (NewsPolicy.isToday(item.publishedAtMs, now, ZoneId.systemDefault())) {
                             markHeadlinesAnnounced(app, listOf(item), tamil, now, completeBulletin = false)
+                            // Remembered story by story, so an interrupted read can still be replayed.
+                            recordReadBatch(app, listOf(item), tamil, now)
+                        }
                     }
                 },
             )
@@ -347,8 +506,14 @@ object NewsHeadlinesVoiceWatcher {
             // it has actually been heard, so a cancelled or failed read leaves it pending for the next
             // bulletin instead of silently losing today's date.
             if (spoken) preambleDate?.let { TamilDayPreamble.markOpened(app, it) }
+            if (spoken) recordReadBatch(app, batch, tamil)
+            // Claimed only now: a read that never completed must leave the price change pending.
+            if (spoken && leadInfo.priceItems.isNotEmpty()) runCatching {
+                com.universalrp.cleansweep.data.DailyPricesRepo.markAnnounced(app, leadInfo.priceItems)
+            }
             spoken
         } finally {
+            NewsPlaybackProgress.finish()
             if (draft != null) updates.finish(app, draft, completed)
         }
     }
@@ -378,7 +543,13 @@ object NewsHeadlinesVoiceWatcher {
      * for blankness keep using the side-effect-free helper above, otherwise the day's single line would
      * be spent on a check that never says anything out loud.
      */
-    private fun bulletinLeadAndDayPreamble(context: Context, tamil: Boolean): Pair<String, java.time.LocalDate?> {
+    /**
+     * What to say before today's headlines, plus what that text consumed: the day's calendar line and
+     * any price changes that were folded in.
+     */
+    internal data class BulletinLead(val text: String, val day: java.time.LocalDate?, val priceItems: List<com.universalrp.cleansweep.data.DailyPricesPolicy.Item>)
+
+    private fun bulletinLeadAndDayPreamble(context: Context, tamil: Boolean): BulletinLead {
         // The Tamil day, not the civil date, and nothing at all before sunrise. The owner asked for the
         // straightforward version on 10 December 2026: "dont announce date and other details if news
         // announced before sunrise, just announce date etc details after sunrise news announcement so all
@@ -397,8 +568,14 @@ object NewsHeadlinesVoiceWatcher {
         // The date is handed back only when its line is in the text, so the caller can spend it on
         // success and leave tomorrow's first bulletin untouched if this one never got spoken.
         val opening = if (dayText.isBlank()) "" else Briefings.morning(context, tamil, dayText)
-        return listOf(leadText, opening).filter { it.isNotBlank() }.joinToString(" ").trim() to
-            today.takeIf { dayText.isNotBlank() }
+        // v3.23 — a significant fuel or market change is part of the morning briefing. It is read even
+        // when the day's calendar line was already spent, because the price is what the owner wants to
+        // hear; the dedupe record keeps it to once a day per published number.
+        val (priceText, priceItems) = runCatching {
+            com.universalrp.cleansweep.data.DailyPricesRepo.briefingSpeech(context, tamil, morning = true)
+        }.getOrDefault("" to emptyList())
+        return BulletinLead(listOf(leadText, opening, priceText).filter { it.isNotBlank() }.joinToString(" ").trim(),
+            today.takeIf { dayText.isNotBlank() }, priceItems)
     }
 }
 

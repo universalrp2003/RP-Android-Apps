@@ -1,0 +1,113 @@
+# Live Guard — daily essential prices for the change alerts (v3.23).
+#
+# Reads public fuel / bullion / market price pages and writes `daily-prices.json` to a dedicated
+# ORPHAN branch named `daily-prices`. Nothing on this path ever touches `main`:
+#
+#   * `main` is never written, so Pages (which watches its `site/` tree) is not rebuilt twice a day
+#     by a data refresh;
+#   * the branch holds exactly one file, so its history stays tiny and the app's raw-URL read of
+#     `daily-prices/daily-prices.json` is a small, static, cacheable object;
+#   * the commit is made with the workflow token, and such a push starts no other workflow.
+#
+# Twice a day, deliberately:
+#   01:00 UTC = 06:30 IST  — after the 06:00 IST daily fuel revision.
+#   07:30 UTC = 13:00 IST  — after the IBJA weekday bullion update.
+# A missed or failed run is harmless: every item keeps the date it was actually read on, and Live
+# Guard speaks an item only when that date is today. So a dead source is silence, never stale news.
+#
+# Covered by tools/tests/test_daily_prices_workflow.py and tools/tests/test_fetch_daily_prices.py.
+name: Live Guard daily prices
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: liveguard-daily-prices
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    # Scheduled workflows only run from the default branch, so this is where the branch is created.
+    if: github.repository == 'universalrp2003/RP-Android-Apps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7 (SHA-pinned; Node 24)
+        with:
+          python-version: "3.12"
+
+      # Before the working tree is switched to the orphan branch, where the tools disappear.
+      - name: Test the fetcher's schema and delta maths
+        run: python3 -m unittest discover -s tools/tests -p test_fetch_daily_prices.py -v
+
+      - name: Keep the fetcher outside the checkout
+        run: cp tools/fetch_daily_prices.py "$RUNNER_TEMP/fetch_daily_prices.py"
+
+      - name: Switch to the daily-prices branch (create it when missing)
+        run: |
+          set -euo pipefail
+          BRANCH=daily-prices
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch --depth 1 origin "$BRANCH"
+            git checkout -b "$BRANCH" FETCH_HEAD
+            echo "previous snapshot: $(wc -c < daily-prices.json 2>/dev/null || echo 0) bytes"
+          else
+            echo "No $BRANCH branch yet; creating it as an orphan."
+            git checkout --orphan "$BRANCH"
+            git rm -rf --cached . >/dev/null
+            rm -f daily-prices.json
+          fi
+
+      - name: Build the price file
+        run: |
+          set -euo pipefail
+          # The script never returns 0 for a file it would itself reject, so a bad run stops here.
+          python3 "$RUNNER_TEMP/fetch_daily_prices.py" \
+            --output daily-prices.json --previous daily-prices.json | tee "$RUNNER_TEMP/prices.log"
+          cp daily-prices.json "$RUNNER_TEMP/daily-prices.json"
+          {
+            echo "## Live Guard daily prices"
+            echo ""
+            echo '```'
+            cat "$RUNNER_TEMP/prices.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Re-reads the file from disk and judges it without writing anything, immediately before the
+      # commit step decides whether to stage it.
+      - name: Check the file that is about to be committed
+        run: python3 "$RUNNER_TEMP/fetch_daily_prices.py" --check --output daily-prices.json
+
+      - name: Commit only to the daily-prices branch
+        run: |
+          set -euo pipefail
+          git config user.name "daily-prices-bot"
+          git config user.email "daily-prices-bot@users.noreply.github.com"
+          git add daily-prices.json
+          if git diff --cached --quiet; then
+            echo "daily-prices.json is unchanged; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Update daily essential prices ($(date -u +%Y-%m-%dT%H:%MZ))"
+          # A manual dispatch and the schedule can overlap; rebase rather than force-push, so a
+          # published snapshot is never replaced by an older one.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:daily-prices; then
+              echo "Published to the daily-prices branch."
+              exit 0
+            fi
+            git pull --rebase origin daily-prices >/dev/null 2>&1 || true
+            sleep 5
+          done
+          echo "::error title=daily-prices::Could not push the daily-prices branch."
+          exit 1

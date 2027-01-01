@@ -557,9 +557,12 @@ object MobileNet {
     /**
      * Public IP, ISP and city — one small request, only when the user taps the button.
      *
-     * Four independent providers are tried in turn, because a single one is not enough in
-     * practice: Cloudflare answers 403 through some VPNs and carriers (exactly what the user
-     * hit on Airtel + VPN), and a provider being down must not turn into "no answer".
+     * Three independent providers are tried in turn, because a single one is not enough in
+     * practice, and a provider being down must not turn into "no answer".
+     *
+     * v3.23: `speed.cloudflare.com/meta` and `ipapi.co/json/` both answer HTTP 403 to the app's
+     * plain GET (live-verified), so they are gone. `ipinfo.io/json` is the primary; `ipwho.is`
+     * and `api.ipify.org?format=json` are the fallbacks (all three live-verified 200 OK).
      */
     suspend fun publicIp(): IpInfo =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -618,21 +621,6 @@ object MobileNet {
     )
 
     private val IP_ENDPOINTS: List<IpEndpoint> = listOf(
-        IpEndpoint("Cloudflare", "https://speed.cloudflare.com/meta") { text ->
-            try {
-                val json = org.json.JSONObject(text)
-                IpInfo(
-                    ip = json.optString("clientIp").takeIf { it.isNotBlank() },
-                    isp = json.optString("asOrganization").takeIf { it.isNotBlank() },
-                    asn = json.optString("asn").takeIf { it.isNotBlank() },
-                    city = json.optString("city").takeIf { it.isNotBlank() },
-                    country = json.optString("country").takeIf { it.isNotBlank() },
-                    network = json.optString("httpProtocol").takeIf { it.isNotBlank() },
-                )
-            } catch (e: Exception) {
-                null
-            }
-        },
         IpEndpoint("ipinfo.io", "https://ipinfo.io/json") { text ->
             try {
                 val json = org.json.JSONObject(text)
@@ -649,15 +637,20 @@ object MobileNet {
                 null
             }
         },
-        IpEndpoint("ipapi.co", "https://ipapi.co/json/") { text ->
+        IpEndpoint("ipwho.is", "https://ipwho.is/") { text ->
             try {
                 val json = org.json.JSONObject(text)
-                IpInfo(
-                    ip = json.optString("ip").takeIf { it.isNotBlank() },
-                    isp = json.optString("org").takeIf { it.isNotBlank() },
-                    asn = json.optString("asn").takeIf { it.isNotBlank() },
+                // ipwho.is reports a failure with {"success":false,"message":"..."} and no IP.
+                val failed = json.has("success") && !json.optBoolean("success", true)
+                val connection = json.optJSONObject("connection")
+                val ip = json.optString("ip").takeIf { it.isNotBlank() }
+                if (failed || ip == null) null else IpInfo(
+                    ip = ip,
+                    isp = connection?.optString("isp")?.takeIf { it.isNotBlank() }
+                        ?: json.optString("isp").takeIf { it.isNotBlank() },
+                    asn = connection?.optString("asn")?.takeIf { it.isNotBlank() },
                     city = json.optString("city").takeIf { it.isNotBlank() },
-                    country = json.optString("country_name").takeIf { it.isNotBlank() },
+                    country = json.optString("country").takeIf { it.isNotBlank() },
                     network = null,
                 )
             } catch (e: Exception) {

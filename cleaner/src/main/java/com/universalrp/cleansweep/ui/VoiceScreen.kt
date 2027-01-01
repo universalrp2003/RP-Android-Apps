@@ -210,6 +210,38 @@ fun VoiceScreen(state: UiState, vm: MainViewModel) {
                         androidx.compose.material3.OutlinedButton(onClick = { vm.stopSpeakingNow() }) {
                             Text(tr("Stop reading"), maxLines = 1, softWrap = false)
                         }
+                        NewsReplayChip(
+                            available = state.newsReplayAvailable,
+                            onReplay = { vm.replayTodaysNewsNow() },
+                            enabled = !state.newsVoiceBusy,
+                        )
+                    }
+                    // v3.23 — Stop / Skip next / Open article, visible only while a bulletin is speaking.
+                    NewsPlaybackControls(onStop = { vm.stopSpeakingNow() })
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tr("Auto-news only on earphones / Bluetooth"),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                tr("Automatic news waits for wired, USB or Bluetooth audio. A manual tap always reads."),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = state.newsVoiceHeadphonesOnly,
+                            onCheckedChange = { vm.setNewsVoiceHeadphonesOnly(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFF03202B),
+                                checkedTrackColor = AccentCyan,
+                            ),
+                        )
                     }
                     NewsBulletinStatus()
                     NewsTopicSettings { vm.stopSpeakingNow() }

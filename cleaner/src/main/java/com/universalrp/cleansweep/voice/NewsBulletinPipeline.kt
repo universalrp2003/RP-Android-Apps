@@ -45,7 +45,10 @@ object NewsBulletinPipeline {
         val enabled = com.universalrp.cleansweep.data.NewsPreferences.categories(context)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val nativePool = BalancedNewsPolicy.select(items, announced, recent, tamil, now, zone, rotation, perCategoryMultiplier = 3, enabled = enabled)
+        // v3.23 — the saved Home Place from Weather alerts (never a live location fix: this is a name
+        // the user typed, so no new permission and no new data leaves the phone) orders the STATE quota.
+        val homePlace = com.universalrp.cleansweep.data.WeatherAlertStore.savedPlace(context)?.name.orEmpty()
+        val nativePool = BalancedNewsPolicy.select(items, announced, recent, tamil, now, zone, rotation, perCategoryMultiplier = 3, enabled = enabled, homePlace = homePlace)
         currentCoroutineContext().ensureActive()
         var edited = nativePool
         var english = emptyList<NewsHeadline>()
@@ -56,12 +59,12 @@ object NewsBulletinPipeline {
         val budget = RequestBudget(AiRequestPolicy.Use.NEWS)
         withTimeoutOrNull(AiRequestPolicy.Use.NEWS.budgetMs) {
             edited = NewsBulletinEditor.edit(context, nativePool, tamil, budget)
-            val nativeSelected = BalancedNewsPolicy.select(edited, announced, recent, tamil, System.currentTimeMillis(), ZoneId.systemDefault(), rotation, enabled = enabled)
+            val nativeSelected = BalancedNewsPolicy.select(edited, announced, recent, tamil, System.currentTimeMillis(), ZoneId.systemDefault(), rotation, enabled = enabled, homePlace = homePlace)
             val missing = enabled.filter { category -> nativeSelected.none { BalancedNewsPolicy.category(it) == category } }.toSet()
             if (tamil && com.universalrp.cleansweep.data.NewsPreferences.translate(context) && missing.isNotEmpty() && config.ready && config.provider != AiProvider.FREE && budget.remainingMs() >= 8_000L) {
                 attempted = true
                 val fetched = TamilInfoStripRepo.getEnglishSpecialistsForTranslation(context)
-                english = BalancedNewsPolicy.select(fetched, announced, recent, false, System.currentTimeMillis(), ZoneId.systemDefault(), rotation, perCategoryMultiplier = 3, enabled = enabled)
+                english = BalancedNewsPolicy.select(fetched, announced, recent, false, System.currentTimeMillis(), ZoneId.systemDefault(), rotation, perCategoryMultiplier = 3, enabled = enabled, homePlace = homePlace)
                     .filter { BalancedNewsPolicy.category(it) in missing }
                     .groupBy { BalancedNewsPolicy.category(it) }.values.flatMap { it.take(2) }
                 translated = NewsTranslator.translate(config, english, budget)
@@ -71,7 +74,7 @@ object NewsBulletinPipeline {
         val readyAt = System.currentTimeMillis()
         // Date is evaluated again after all networking. Valid AI rejections are never resurrected by a later timeout.
         if (fingerprint != com.universalrp.cleansweep.data.NewsPreferences.fingerprint(context)) return@withContext emptyList()
-        val final = BalancedNewsPolicy.select(edited + translated, announced, recent, tamil, readyAt, ZoneId.systemDefault(), rotation, enabled = enabled)
+        val final = BalancedNewsPolicy.select(edited + translated, announced, recent, tamil, readyAt, ZoneId.systemDefault(), rotation, enabled = enabled, homePlace = homePlace)
         // A weather item that asks the listener a question, or counts districts without naming one, is a
         // promise the bulletin cannot keep. Counted so the Settings row can say so instead of "Filtered out".
         fun teases(category: BalancedNewsPolicy.Category) = items.count { item ->

@@ -133,8 +133,12 @@ class ReleaseGateTests(unittest.TestCase):
         # evidence for the RELEASED 3.14 APK - it is re-based at publish time, not now.
         # Widget daily high/low label + disaster distance cases (11 Dec 2026) add one case each to
         # CompactWidgetPolicyTest and DisasterWidgetCacheTest, moving the pinned total to 995. Live Guard 3.20 adds the Margazhi boundary test.
-        self.assertEqual(998, sum(expected.values()))
-        self.assertEqual(97, len(expected))
+        # v3.23 adds five suites (feed backoff, daily prices, TN districts, bulletin progress,
+        # today's read batch) and grows NewsPlaybackPlanTest and BriefingsTest with the skip / replay /
+        # price / forecast cases: +73 cases over the 3.22 gate. Same numbers as
+        # tools/verify_cleaner_next_update_source.py, which is the point of pinning them twice.
+        self.assertEqual(1071, sum(expected.values()))
+        self.assertEqual(102, len(expected))
         self.assertNotIn('assembleRelease', s)
 
     def test_candidate_gate_keeps_installed_bytes_before_instrumentation(self):
