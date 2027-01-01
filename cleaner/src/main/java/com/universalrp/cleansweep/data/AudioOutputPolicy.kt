@@ -20,7 +20,11 @@ object AudioOutputPolicy {
     /** Kinds of personal audio output the guard accepts. */
     enum class Route { WIRED, USB, BLUETOOTH_CLASSIC, BLUETOOTH_LE }
 
-    private val PERSONAL_TYPES = mapOf(
+    /**
+     * `Map<Int, Route>` written out, so a missing platform constant is one readable error instead of
+     * a cascade of "cannot infer type parameter" on every line that touches this map.
+     */
+    private val PERSONAL_TYPES: Map<Int, Route> = mapOf(
         AudioDeviceInfo.TYPE_WIRED_HEADSET to Route.WIRED,
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES to Route.WIRED,
         AudioDeviceInfo.TYPE_USB_HEADSET to Route.USB,
@@ -28,7 +32,10 @@ object AudioOutputPolicy {
         AudioDeviceInfo.TYPE_USB_DEVICE to Route.USB,
         AudioDeviceInfo.TYPE_BLUETOOTH_SCO to Route.BLUETOOTH_CLASSIC,
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to Route.BLUETOOTH_CLASSIC,
-        AudioDeviceInfo.TYPE_BLUETOOTH_LE to Route.BLUETOOTH_LE,
+        // Android 12's LE-audio route is `TYPE_BLE_HEADSET` (there is no TYPE_BLUETOOTH_LE constant).
+        // The same name Ramesh Radio's announcer app already uses; it is a compile-time int, so the
+        // comparison is simply false on a phone old enough not to have the route.
+        AudioDeviceInfo.TYPE_BLE_HEADSET to Route.BLUETOOTH_LE,
     )
 
     /** Personal-audio outputs Android currently reports as available for playback. Empty when unknown. */
