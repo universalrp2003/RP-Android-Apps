@@ -43,8 +43,9 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.LiveGuard283PolicyTest": 7,
     "com.universalrp.cleansweep.data.SavedRainWatchPreferencesTest": 5,
     "com.universalrp.cleansweep.weather.LiveGuard283ForecastTest": 7,
-    # v3.23: +6 cases for the section transitions ("அடுத்து …"), the closing line, and the rule
-    # that only the last clip of a story marks it read.
+    # v3.23: the closing line, and the rule that only the last clip of a story marks it read. The
+    # section transitions this used to pin ("அடுத்து …") were taken out in review, and the suite now
+    # asserts that nothing is spoken between two stories instead. Same fourteen cases, different promise.
     "com.universalrp.cleansweep.voice.NewsPlaybackPlanTest": 14,
     "com.universalrp.cleansweep.voice.NewsTimingPolicyTest": 14,
     # v3.23: +10 cases. The morning outlook no longer guesses a temperature, the voice line shows
@@ -58,7 +59,15 @@ EXPECTED = {
     # The gate counts one suite per class, so the feed-list cases that used to sit in this file
     # now live in TamilInfoStripFeedsTest.kt beside its own number.
     "com.universalrp.cleansweep.data.FeedBackoffPolicyTest": 10,
-    "com.universalrp.cleansweep.data.TamilInfoStripFeedsTest": 5,
+    # v3.23 review: +3 cases for the saved Home Place's own search feed — that it is added, that no
+    # saved place adds nothing, and that it sits in the same list the six-hour backoff reads.
+    "com.universalrp.cleansweep.data.TamilInfoStripFeedsTest": 8,
+    # v3.23 review: the saved place mapped to its district and turned into a query, and the floating
+    # magnifier lens's zoom/crop arithmetic. Both are pure, both are promises.
+    "com.universalrp.cleansweep.data.NewsLocalPlaceTest": 11,
+    "com.universalrp.cleansweep.notify.LensGeometryTest": 12,
+    # v3.23: the ASN is stored as digits so the Mobile screen's own "AS" label cannot double it.
+    "com.universalrp.cleansweep.data.MobileAsnIdentityTest": 4,
     "com.universalrp.cleansweep.data.DailyPricesPolicyTest": 15,
     "com.universalrp.cleansweep.data.TamilNaduDistrictsPolicyTest": 10,
     "com.universalrp.cleansweep.voice.NewsPlaybackProgressTest": 9,
