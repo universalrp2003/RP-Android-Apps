@@ -73,7 +73,7 @@ class SolarSystemEngineTest {
         val mu = SolarSystemEngine.MU_SUN_AU_DAY
         val velMag = sqrt(mu * (2.0 / 1.05 - 1.0 / 1.5))
         val orbit = SolarSystemEngine.orbitFromState(
-            Vec3(1.05, 0.0, 0.0), Vec3(0.0, velMag, 0.0), mu
+            SkyProjectionEngine.Vec3(1.05, 0.0, 0.0), SkyProjectionEngine.Vec3(0.0, velMag, 0.0), mu
         )
         close(1.5, orbit.semiMajorAxisAu, 0.02, "elliptical a")
         close(0.3, orbit.eccentricity, 0.02, "elliptical e")

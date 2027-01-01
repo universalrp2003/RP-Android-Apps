@@ -81,9 +81,9 @@ object SolarSystemEngine {
         /** Heliocentric longitude rate, °/day. */
         val speedLonDegDay: Double,
         /** Position, AU: x toward sidereal 0°, y toward 90°, z north. */
-        val posAu: Vec3,
+        val posAu: SkyProjectionEngine.Vec3,
         /** Velocity, AU/day, same frame. */
-        val velAuDay: Vec3
+        val velAuDay: SkyProjectionEngine.Vec3
     )
 
     /** Kepler ellipse: elements plus the drawn polyline (AU, sidereal x/y). */
@@ -146,11 +146,11 @@ object SolarSystemEngine {
         val sinLat = sin(latRad)
         val cosLon = cos(lonRad)
         val sinLon = sin(lonRad)
-        val pos = Vec3(r * cosLat * cosLon, r * cosLat * sinLon, r * sinLat)
+        val pos = SkyProjectionEngine.Vec3(r * cosLat * cosLon, r * cosLat * sinLon, r * sinLat)
         val lonDot = Math.toRadians(xx[3])
         val latDot = Math.toRadians(xx[4])
         val rDot = xx[5]
-        val vel = Vec3(
+        val vel = SkyProjectionEngine.Vec3(
             rDot * cosLat * cosLon - r * sinLat * cosLon * latDot -
                 r * cosLat * sinLon * lonDot,
             rDot * cosLat * sinLon - r * sinLat * sinLon * latDot +
@@ -170,12 +170,12 @@ object SolarSystemEngine {
     }
 
     /** Rz(−A): sidereal longitude = tropical − ayanamsa. */
-    private fun rotateSidereal(pos: Vec3, vel: Vec3, ayanamsaDeg: Double): Pair<Vec3, Vec3> {
+    private fun rotateSidereal(pos: SkyProjectionEngine.Vec3, vel: SkyProjectionEngine.Vec3, ayanamsaDeg: Double): Pair<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3> {
         if (ayanamsaDeg == 0.0) return pos to vel
         val a = Math.toRadians(ayanamsaDeg)
         val c = cos(a)
         val s = sin(a)
-        fun rot(v: Vec3) = Vec3(v.x * c + v.y * s, -v.x * s + v.y * c, v.z)
+        fun rot(v: SkyProjectionEngine.Vec3) = SkyProjectionEngine.Vec3(v.x * c + v.y * s, -v.x * s + v.y * c, v.z)
         return rot(pos) to rot(vel)
     }
 
@@ -185,12 +185,12 @@ object SolarSystemEngine {
      * drawn polyline smooth at any zoom. Orbital inclination is honoured —
      * points are computed in 3D and projected onto the ecliptic plane.
      */
-    fun orbitFromState(pos: Vec3, vel: Vec3, mu: Double, samples: Int = 72): Orbit {
+    fun orbitFromState(pos: SkyProjectionEngine.Vec3, vel: SkyProjectionEngine.Vec3, mu: Double, samples: Int = 72): Orbit {
         val r = norm(pos)
         val h = cross(pos, vel)
         val hLen = norm(h).coerceAtLeast(1e-12)
         val vh = cross(vel, h)
-        val eVec = Vec3(
+        val eVec = SkyProjectionEngine.Vec3(
             vh.x / mu - pos.x / r,
             vh.y / mu - pos.y / r,
             vh.z / mu - pos.z / r
@@ -273,17 +273,17 @@ object SolarSystemEngine {
         return SolarFrame(jdUt, ayanamsaDeg, states, orbits, moonOrbitAu)
     }
 
-    private fun norm(v: Vec3): Double = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+    private fun norm(v: SkyProjectionEngine.Vec3): Double = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 
-    private fun dot(a: Vec3, b: Vec3): Double = a.x * b.x + a.y * b.y + a.z * b.z
+    private fun dot(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): Double = a.x * b.x + a.y * b.y + a.z * b.z
 
-    private fun cross(a: Vec3, b: Vec3): Vec3 = Vec3(
+    private fun cross(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): SkyProjectionEngine.Vec3 = SkyProjectionEngine.Vec3(
         a.y * b.z - a.z * b.y,
         a.z * b.x - a.x * b.z,
         a.x * b.y - a.y * b.x
     )
 
-    private fun add(a: Vec3, b: Vec3): Vec3 = Vec3(a.x + b.x, a.y + b.y, a.z + b.z)
+    private fun add(a: SkyProjectionEngine.Vec3, b: SkyProjectionEngine.Vec3): SkyProjectionEngine.Vec3 = SkyProjectionEngine.Vec3(a.x + b.x, a.y + b.y, a.z + b.z)
 
-    private fun scale(v: Vec3, k: Double): Vec3 = Vec3(v.x * k, v.y * k, v.z * k)
+    private fun scale(v: SkyProjectionEngine.Vec3, k: Double): SkyProjectionEngine.Vec3 = SkyProjectionEngine.Vec3(v.x * k, v.y * k, v.z * k)
 }
