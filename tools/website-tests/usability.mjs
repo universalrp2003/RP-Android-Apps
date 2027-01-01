@@ -36,6 +36,8 @@ try {
     assert.equal(await page.locator('.release-brief').count(), 27);
     assert.equal(await page.locator('a[data-apk][aria-label]').count(), 54);
     assert.equal(await page.locator('[data-copy-sha]').count(), 27);
+    assert.equal(await page.locator('header .hero-links a[href="site-ledger.html"]').count(), 0);
+    assert.equal(await page.locator('article.card:has(#app-site-ledger) a[href="site-ledger.html"]').count(), 1);
   });
   await test('cards and release table are ordered newest release first', async page => {
     await page.goto(base);
