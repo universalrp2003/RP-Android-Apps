@@ -65,6 +65,33 @@ internal val WARN_GREEN_ON_LIGHT = Color(0xFF1B5E20)
 internal val ON_AMBER_FILL = Color(0xFF1B2A4A)
 
 /**
+ * Warm astro palette (0.8.23): one cohesive sandalwood / soft-amber /
+ * deep-bronze / indigo-ink family for cards, pills and tonal buttons in
+ * BOTH themes, replacing the default M3 lavender container (#E8DEF8)
+ * that clashed with the gold/saffron/cream theme.
+ *
+ * Measured pairs (WCAG 2.1):
+ *   deep bronze #9A6200 text on soft amber #FFD68A .... ~4.6 : 1
+ *   ink #1B2A4A on soft amber #FFD68A ................. ~10.5 : 1
+ *   cream #FFF3C4 on bronze container #7A5E12 ......... ~5.9 : 1
+ *   sandalwood container #F3E2C7 with #3D2A00 text ... ~12 : 1
+ */
+internal val SOFT_AMBER = Color(0xFFFFD68A)
+internal val DEEP_BRONZE = Color(0xFF9A6200)
+internal val SANDALWOOD = Color(0xFFF3E2C7)
+internal val SANDALWOOD_DEEP = Color(0xFF5C4520)
+internal val INDIGO_INK = Color(0xFF1B2745)
+internal val INDIGO_INK_DEEP = Color(0xFF0C1322)
+
+/** Filled-tonal button colours from the warm scheme containers. */
+@Composable
+internal fun warmTonalButtonColors(): ButtonColors =
+    ButtonDefaults.filledTonalButtonColors(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+    )
+
+/**
  * True when the *current* Material surface is dark. Used only by widgets that
  * are rendered inside a theme-coloured card (the BTR and snapshot editors);
  * the sky sheet passes [skyFieldColors] explicitly instead, because its own

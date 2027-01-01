@@ -738,11 +738,7 @@ fun PoruthamSection(
                     color = scheme.primary
                 )
                 Text(
-                    stringResource(
-                        R.string.porutham_gates,
-                        if (report.rajjuMet) "✓" else "✗",
-                        if (report.vedhaMet) "✓" else "✗"
-                    ),
+                    PoruthamEngine.gatesLine(report, tamil),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (report.rajjuMet && report.vedhaMet) scheme.onSurface
@@ -793,8 +789,21 @@ fun PoruthamSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant
                     )
+                    if (porutham.explanation(tamil).isNotBlank()) {
+                        Text(
+                            porutham.explanation(tamil),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
+        Text(
+            PoruthamEngine.tenPoruthamPracticalNote(report, tamil),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.primary
+        )
     }
 }

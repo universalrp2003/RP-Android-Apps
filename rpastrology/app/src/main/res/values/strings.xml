@@ -141,7 +141,7 @@
     <string name="porutham_partner_star">Partner birth star</string>
     <string name="porutham_partner_sign">Partner Moon sign</string>
     <string name="porutham_score">Poruthams matched: %1$s / 10</string>
-    <string name="porutham_gates">Rajju %1$s · Vedha %2$s</string>
+    <string name="porutham_gates">Rajju &amp; Vedha gates: %1$s · %2$s</string>
     <string name="porutham_roles">The native chart is taken as the groom side and the partner as the bride side (counts run bride → groom).</string>
     <string name="porutham_partner_ready">Partner</string>
     <string name="tithi_lord">Tithi lord</string>

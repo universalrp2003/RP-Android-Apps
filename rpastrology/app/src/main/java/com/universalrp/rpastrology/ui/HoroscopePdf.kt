@@ -1537,24 +1537,32 @@ private fun writePdfPage(
                 }
                 w.row(L(tamil, "Poruthams matched", "பொருந்திய பொருத்தங்கள்"),
                     "$scoreText / 10")
-                w.row("Rajju / Vedha",
-                    "${if (report.rajjuMet) "✓" else "✗"} / ${if (report.vedhaMet) "✓" else "✗"}")
+                // Unambiguous critical-gate labels (0.8.23).
+                w.row(L(tamil, "Rajju", "ரஜ்ஜு"),
+                    com.universalrp.rpastrology.kp.PoruthamEngine.rajjuLabel(report.rajjuMet, tamil))
+                w.row(L(tamil, "Vedha", "வேதம்"),
+                    com.universalrp.rpastrology.kp.PoruthamEngine.vedhaLabel(report.vedhaMet, tamil))
+                val overallPdf = com.universalrp.rpastrology.kp.PoruthamEngine
+                    .overallSummary(report, null, null)
+                w.row(L(tamil, "Verdict (10 poruthams)", "தீர்ப்பு (10 பொருத்தங்கள்)"),
+                    if (tamil) overallPdf.verdictTa else overallPdf.verdictEn)
+                w.paragraph(if (tamil) overallPdf.interpretationTa else overallPdf.interpretationEn)
                 w.section(L(tamil, "Ten Poruthams", "பத்து பொருத்தங்கள்"))
-                w.tableHeader(listOf(
-                    48f to L(tamil, "Porutham", "பொருத்தம்"),
-                    220f to L(tamil, "Result", "முடிவு"),
-                    330f to L(tamil, "Detail", "விவரம்")
-                ))
-                report.rows.forEachIndexed { i, porutham ->
-                    w.tableRow(
-                        listOf(
-                            48f to porutham.name(tamil),
-                            220f to porutham.status.label(tamil),
-                            330f to porutham.detail(tamil)
-                        ),
-                        zebra = i % 2 == 1
+                report.rows.forEach { porutham ->
+                    w.ensureSpace(70f)
+                    w.row(
+                        porutham.name(tamil),
+                        porutham.status.label(tamil)
                     )
+                    w.note(porutham.detail(tamil))
+                    if (porutham.explanation(tamil).isNotBlank()) {
+                        w.note(porutham.explanation(tamil))
+                    }
                 }
+                w.paragraph(
+                    com.universalrp.rpastrology.kp.PoruthamEngine
+                        .tenPoruthamPracticalNote(report, tamil)
+                )
             }
         }
     }

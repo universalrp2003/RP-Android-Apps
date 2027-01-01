@@ -141,7 +141,7 @@
     <string name="porutham_partner_star">பங்குதாரர் பிறந்த நட்சத்திரம்</string>
     <string name="porutham_partner_sign">பங்குதாரர் சந்திர ராசி</string>
     <string name="porutham_score">பொருந்திய பொருத்தங்கள்: %1$s / 10</string>
-    <string name="porutham_gates">ரஜ்ஜு %1$s · வேதம் %2$s</string>
+    <string name="porutham_gates">ரஜ்ஜு &amp; வேதம் வாயில்கள்: %1$s · %2$s</string>
     <string name="porutham_roles">ஜன்ம ஜாதகம் மணமகன் பக்கமாகவும், பங்குதாரர் மணமகள் பக்கமாகவும் கணக்கிடப்படுகிறது (எண்ணிக்கை மணமகள் → மணமகன்).</string>
     <string name="porutham_partner_ready">பங்குதாரர்</string>
     <string name="tithi_lord">திதி அதிபதி</string>

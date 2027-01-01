@@ -25,12 +25,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -180,18 +183,31 @@ private val DarkScheme = darkColorScheme(
     onPrimary = Color(0xFF1B2A4A),
     primaryContainer = Color(0xFF7A5E12),
     onPrimaryContainer = Color(0xFFFFF3C4),
+    // Warm sandalwood tonal container (0.8.23) — never the default
+    // lavender #E8DEF8; indigo-ink surfaces below keep the sky feel.
     secondary = Color(0xFF8FD8FF),
     onSecondary = Color(0xFF0B2536),
+    secondaryContainer = Color(0xFF5C4520),
+    onSecondaryContainer = Color(0xFFFFE3B3),
     tertiary = Color(0xFF7BE0B8),
     onTertiary = Color(0xFF06301F),
+    tertiaryContainer = Color(0xFF123B2A),
+    onTertiaryContainer = Color(0xFFD9F5E5),
     background = Color(0xFF0C1322),
     onBackground = Color(0xFFF4F7FF),
     surface = Color(0xFF1B2745),
     onSurface = Color(0xFFF4F7FF),
     surfaceVariant = Color(0xFF2B3B63),
     onSurfaceVariant = Color(0xFFBCCBEF),
+    surfaceContainerLowest = Color(0xFF141B33),
+    surfaceContainerLow = Color(0xFF1B2745),
+    surfaceContainer = Color(0xFF223158),
+    surfaceContainerHigh = Color(0xFF2B3B63),
+    surfaceContainerHighest = Color(0xFF35497A),
     outline = Color(0xFF5A6E9E),
-    error = Color(0xFFFFB4AB)
+    error = Color(0xFFFFB4AB),
+    errorContainer = Color(0xFF5C1F1A),
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
 /** Opposite (light) theme (owner request 2026-12-26): warm cream
@@ -201,18 +217,32 @@ private val LightScheme = lightColorScheme(
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFFFD68A),
     onPrimaryContainer = Color(0xFF3D2A00),
-    secondary = Color(0xFF00695C),
+    // Indigo-ink secondary with a warm sandalwood container (0.8.23):
+    // tonal buttons/pills now share the soft-amber family instead of
+    // the default M3 lavender #E8DEF8.
+    secondary = Color(0xFF28365E),
     onSecondary = Color(0xFFFFFFFF),
-    tertiary = Color(0xFFAD1457),
+    secondaryContainer = Color(0xFFF3E2C7),
+    onSecondaryContainer = Color(0xFF3D2A00),
+    tertiary = Color(0xFF1B5E20),
     onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE3F0DF),
+    onTertiaryContainer = Color(0xFF1B3A24),
     background = Color(0xFFFFFBF2),
     onBackground = Color(0xFF1B2A4A),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF1B2A4A),
     surfaceVariant = Color(0xFFFFE3B3),
     onSurfaceVariant = Color(0xFF5A4A2A),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF8EC),
+    surfaceContainer = Color(0xFFFFF1D6),
+    surfaceContainerHigh = Color(0xFFFFE3B3),
+    surfaceContainerHighest = Color(0xFFFFD9A0),
     outline = Color(0xFFB08954),
-    error = Color(0xFFB3261E)
+    error = Color(0xFFB3261E),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B)
 )
 
 /**
@@ -698,6 +728,41 @@ private fun profileShareText(p: ChartProfile): String {
         "https://www.google.com/maps?q=$llUrl"
 }
 
+/** Compact quick-tool tile (0.8.23): icon + short label, low height. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeToolTile(
+    icon: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.height(58.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+        )
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(icon, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+            Text(
+                label,
+                fontSize = 10.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BirthInputScreen(
@@ -758,6 +823,8 @@ private fun BirthInputScreen(
         extendedTick++
     }
     var pasteText by remember { mutableStateOf("") }
+    // Advanced place section (0.8.23): Maps/manual coords collapsed by default.
+    var advancedOpen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -876,6 +943,7 @@ private fun BirthInputScreen(
     LaunchedEffect(sharedText) {
         if (!sharedText.isNullOrBlank()) {
             pasteText = sharedText
+            advancedOpen = true
             applyPasted(sharedText)
             onSharedConsumed()
         }
@@ -886,7 +954,7 @@ private fun BirthInputScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Live Ruling Planets (Now) at the currently entered place.
         LiveRulingCard(tamil = tamil, lat = latVal, lon = lonVal, zone = zone)
@@ -905,61 +973,46 @@ private fun BirthInputScreen(
             }
         )
 
+        // Compact quick-tools strip (0.8.23): five low tiles, one touch away.
         SectionHeader(stringResource(R.string.home_more_title))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(
-                onClick = onOpenPorutham,
-                modifier = Modifier.weight(1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-            ) {
-                Text(stringResource(R.string.home_porutham), fontSize = 11.sp, maxLines = 2)
-            }
-            OutlinedButton(
-                onClick = onOpenHora,
-                modifier = Modifier.weight(1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-            ) {
-                Text(stringResource(R.string.home_hora), fontSize = 11.sp, maxLines = 2)
-            }
-            OutlinedButton(
-                onClick = onOpenMuhurtham,
-                modifier = Modifier.weight(1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-            ) {
-                Text(stringResource(R.string.nav_muhurtham), fontSize = 11.sp, maxLines = 2)
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HomeToolTile("♥", if (tamil) "பொருத்தம்" else "Porutham", Modifier.weight(1f), onOpenPorutham)
+            HomeToolTile("☀", if (tamil) "ஹோரா" else "Hora", Modifier.weight(1f), onOpenHora)
+            HomeToolTile("💍", if (tamil) "முகூர்த்தம்" else "Muhurtham", Modifier.weight(1f), onOpenMuhurtham)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(
-                onClick = onOpenPanchangam,
-                modifier = Modifier.weight(1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-            ) {
-                Text(stringResource(R.string.home_panchangam), fontSize = 11.sp, maxLines = 2)
-            }
-            OutlinedButton(onClick = onOpenSky, modifier = Modifier.weight(1f)) {
-                Text("✦ " + if (tamil) "நேரலை வானம்" else "Live Sky")
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HomeToolTile("☾", if (tamil) "பஞ்சாங்கம்" else "Panchangam", Modifier.weight(1f), onOpenPanchangam)
+            HomeToolTile("✦", if (tamil) "நேரலை வானம்" else "Live Sky", Modifier.weight(1f), onOpenSky)
+            // Third cell keeps the 3+2 grid visually balanced.
+            Spacer(Modifier.weight(1f))
         }
 
         SectionHeader(stringResource(R.string.birth_details))
 
-        TextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(stringResource(R.string.your_name)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = appFieldColors()
-        )
-
-        DateTimeButtons(
-            date = date,
-            time = time,
-            tamil = tamil,
-            onDate = { date = it },
-            onTime = { time = it }
-        )
+        // Name + Date/Time on one compact inline row (0.8.23).
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.your_name)) },
+                modifier = Modifier.weight(1.05f),
+                singleLine = true,
+                colors = appFieldColors()
+            )
+            DateTimeButtons(
+                date = date,
+                time = time,
+                tamil = tamil,
+                onDate = { date = it },
+                onTime = { time = it },
+                modifier = Modifier.weight(1.5f),
+                centerAction = { }
+            )
+        }
 
         Text(
             stringResource(R.string.place),
@@ -1013,6 +1066,42 @@ private fun BirthInputScreen(
             }
         }
 
+        // Single-line selected-place + timezone summary (0.8.23).
+        val offset = zone.rules.getOffset(date.atStartOfDay(zone).toInstant())
+        val offAbs = kotlin.math.abs(offset.totalSeconds)
+        val offText = "%s%02d:%02d".format(
+            if (offset.totalSeconds < 0) "-" else "+",
+            offAbs / 3600,
+            (offAbs % 3600) / 60
+        )
+        Text(
+            "📍 $placeLabel · $zoneIdText GMT$offText",
+            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+        // Advanced place section: collapsed by default (0.8.23). All
+        // manual Lat/Lon, paste and Maps behaviour is unchanged inside.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { advancedOpen = !advancedOpen }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                (if (tamil) "மேம்பட்ட இடம் · Google Maps / ஆயத்தொலைவுகள்"
+                else "Advanced · Google Maps / Coordinates") +
+                    if (advancedOpen) " ▾" else " ▸",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (advancedOpen) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextField(
                 value = latText,
@@ -1051,24 +1140,6 @@ private fun BirthInputScreen(
                 colors = appFieldColors()
             )
         }
-        Text(
-            "${stringResource(R.string.place)}: $placeLabel",
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.labelMedium
-        )
-        val offset = zone.rules.getOffset(date.atStartOfDay(zone).toInstant())
-        val offAbs = kotlin.math.abs(offset.totalSeconds)
-        val offText = "%s%02d:%02d".format(
-            if (offset.totalSeconds < 0) "-" else "+",
-            offAbs / 3600,
-            (offAbs % 3600) / 60
-        )
-        Text(
-            "$zoneIdText · GMT$offText",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium
-        )
-
         // Google Maps paste/share: coordinates fill the boxes above.
         Text(
             stringResource(R.string.paste_coords_hint),
@@ -1084,7 +1155,7 @@ private fun BirthInputScreen(
                 colors = appFieldColors()
             )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
+            FilledTonalButton(modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors(), onClick = {
                 val clipboard =
                     context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val clip = clipboard?.primaryClip
@@ -1102,7 +1173,7 @@ private fun BirthInputScreen(
             }) {
                 Text(stringResource(R.string.paste_button))
             }
-            FilledTonalButton(modifier = Modifier.weight(1f), onClick = { applyPasted(pasteText) }) {
+            FilledTonalButton(modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors(), onClick = { applyPasted(pasteText) }) {
                 Text(stringResource(R.string.apply_button))
             }
         }
@@ -1160,6 +1231,7 @@ private fun BirthInputScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
+        } // end advanced place section
 
         if (editing != null) {
             Card(Modifier.fillMaxWidth()) {
@@ -1183,6 +1255,7 @@ private fun BirthInputScreen(
             Text(error!!, color = MaterialTheme.colorScheme.error)
         }
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = {
                 val lat = latText.toDoubleOrNull()
@@ -1248,7 +1321,7 @@ private fun BirthInputScreen(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1.9f).height(48.dp),
             enabled = !busy
         ) {
             if (busy) {
@@ -1258,8 +1331,6 @@ private fun BirthInputScreen(
                 Text(stringResource(R.string.calculate))
             }
         }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledTonalButton(
                 onClick = {
                     val la = latText.toDoubleOrNull()
@@ -1302,9 +1373,53 @@ private fun BirthInputScreen(
                     message = context.getString(R.string.profile_saved)
                     error = null
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(48.dp), colors = warmTonalButtonColors()
             ) {
                 Text(stringResource(R.string.save_profile))
+            }
+        }
+
+        SectionHeader(stringResource(R.string.saved_profiles))
+        // Compact JSON bar (0.8.23): export / import / share-backup in
+        // one slim row here instead of a button stack in the form above.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilledTonalButton(
+                onClick = {
+                    // Crash fix (owner 0.8.0): the localized context
+                    // is not an Activity — launching raw threw
+                    // AndroidRuntimeException (NEW_TASK flag).
+                    // safeStartActivity unwraps/flags as needed.
+                    val ok = runCatching {
+                        safeStartActivity(context, SafBridgeActivity.exportIntent(context))
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors()
+            ) {
+                Text(stringResource(R.string.json_export), fontSize = 11.sp, maxLines = 1)
+            }
+            FilledTonalButton(
+                onClick = {
+                    val ok = runCatching {
+                        safeStartActivity(context, SafBridgeActivity.importIntent(context))
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.json_open_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                modifier = Modifier.weight(1f).height(36.dp), colors = warmTonalButtonColors()
+            ) {
+                Text(stringResource(R.string.json_import), fontSize = 11.sp, maxLines = 1)
             }
             FilledTonalButton(
                 onClick = {
@@ -1342,55 +1457,12 @@ private fun BirthInputScreen(
                         ).show()
                     }
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.45f).height(36.dp), colors = warmTonalButtonColors(),
                 enabled = profiles.isNotEmpty()
             ) {
-                Text(stringResource(R.string.export_backup))
+                Text("↗", fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(
-                onClick = {
-                    // Crash fix (owner 0.8.0): the localized context
-                    // is not an Activity — launching raw threw
-                    // AndroidRuntimeException (NEW_TASK flag).
-                    // safeStartActivity unwraps/flags as needed.
-                    val ok = runCatching {
-                        safeStartActivity(context, SafBridgeActivity.exportIntent(context))
-                    }.getOrDefault(false)
-                    if (!ok) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.json_open_failed),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(stringResource(R.string.json_export), fontSize = 12.sp, maxLines = 2)
-            }
-            FilledTonalButton(
-                onClick = {
-                    val ok = runCatching {
-                        safeStartActivity(context, SafBridgeActivity.importIntent(context))
-                    }.getOrDefault(false)
-                    if (!ok) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.json_open_failed),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(stringResource(R.string.json_import), fontSize = 12.sp, maxLines = 2)
-            }
-        }
-
-        SectionHeader(stringResource(R.string.saved_profiles))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(
                 selected = !famousTab,
@@ -1431,104 +1503,105 @@ private fun BirthInputScreen(
             )
         } else {
             profiles.forEach { p ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            p.name.ifBlank { "${p.dateIso} ${p.timeHms}" },
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            "${p.dateIso} ${p.timeHms}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "${p.placeLabel} · ${CoordinateParser.format(p.lat)}, ${CoordinateParser.format(p.lon)}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        // Scrollable so long Tamil labels keep their
-                        // intrinsic width instead of being squeezed
-                        // (0.8.10: நீக்குக wrapped grapheme-by-grapheme
-                        // into a vertical stack on narrow screens).
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilledTonalButton(onClick = { onStartEdit(p) }) {
-                                Text(
-                                    if (tamil) "✏️ திருத்து" else "✏️ Edit",
-                                    maxLines = 1,
-                                    softWrap = false
+                // Compact 2-line saved card (0.8.23): tap loads the chart
+                // into the form; ★/✎/↗/✕ icon buttons on the right. No
+                // raw lat/lon clutter.
+                Card(
+                    onClick = {
+                        name = p.name
+                        runCatching { date = LocalDate.parse(p.dateIso) }
+                        runCatching { time = LocalTime.parse(p.timeHms) }
+                        latText = CoordinateParser.format(p.lat)
+                        lonText = CoordinateParser.format(p.lon)
+                        zoneIdText = p.zoneId
+                        placeLabel = p.placeLabel
+                        selectedPlace = PlaceAtlas.byNameEn(p.placeLabel)
+                        error = null
+                        message = null
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                p.name.ifBlank { "${p.dateIso} ${p.timeHms}" },
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (p.placeLabel.isBlank()) {
+                                    "${p.dateIso} ${p.timeHms}"
+                                } else {
+                                    "${p.dateIso} ${p.timeHms} · ${p.placeLabel}"
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                        val isDefaultNow = remember(p.id, defaultTick) {
+                            AppPrefs.defaultChartId(context) == p.id
+                        }
+                        IconButton(
+                            onClick = {
+                                AppPrefs.setDefaultChartId(
+                                    context, if (isDefaultNow) null else p.id
                                 )
-                            }
-                            FilledTonalButton(onClick = {
-                                name = p.name
-                                runCatching { date = LocalDate.parse(p.dateIso) }
-                                runCatching { time = LocalTime.parse(p.timeHms) }
-                                latText = CoordinateParser.format(p.lat)
-                                lonText = CoordinateParser.format(p.lon)
-                                zoneIdText = p.zoneId
-                                placeLabel = p.placeLabel
-                                selectedPlace = PlaceAtlas.byNameEn(p.placeLabel)
-                                error = null
-                                message = null
-                            }) {
-                                Text(stringResource(R.string.load_profile), maxLines = 1, softWrap = false)
-                            }
-                            FilledTonalButton(onClick = {
+                                defaultTick++
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Text(
+                                if (isDefaultNow) "★" else "☆",
+                                fontSize = 18.sp,
+                                color = if (isDefaultNow) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        IconButton(
+                            onClick = { onStartEdit(p) },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Text("✎", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
+                            onClick = {
                                 sharePdfFile(
                                     context,
                                     context.getString(R.string.app_name),
                                     createProfilePdf(context, p, tamil),
                                     profileShareText(p)
                                 )
-                            }) {
-                                Text(stringResource(R.string.share_profile), maxLines = 1, softWrap = false)
-                            }
-                            // ★ Default Person toggle (owner 0.8.8).
-                            val isDefaultNow = remember(p.id, defaultTick) {
-                                AppPrefs.defaultChartId(context) == p.id
-                            }
-                            TextButton(onClick = {
-                                AppPrefs.setDefaultChartId(
-                                    context, if (isDefaultNow) null else p.id
-                                )
-                                defaultTick++
-                            }) {
-                                Text(
-                                    when {
-                                        isDefaultNow && tamil -> "★ முதன்மை"
-                                        isDefaultNow -> "★ Default"
-                                        tamil -> "☆ முதன்மையாக்கு"
-                                        else -> "☆ Set Default"
-                                    },
-                                    fontWeight = if (isDefaultNow) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isDefaultNow) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                            TextButton(onClick = {
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Text("↗", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
+                            onClick = {
                                 if (AppPrefs.defaultChartId(context) == p.id) {
                                     AppPrefs.setDefaultChartId(context, null)
                                     defaultTick++
                                 }
                                 profiles = profiles.filterNot { it.id == p.id }
                                 store.saveAll(profiles)
-                            }) {
-                                Text(
-                                    stringResource(R.string.delete_profile),
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Text(
+                                "✕",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
