@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-31",
+  "updated": "2027-01-01",
   "apps": [
     {
       "id": "smsguard",
@@ -22,15 +22,15 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.22",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.22/CleanSweep-v3.22.apk",
-      "size": 2892852,
-      "sha256": "a264b39d39f59227a41906fdde692051c97b147bc1f3cda7da335f8bbb96e0d3",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.22",
+      "version": "3.23",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.23/CleanSweep-v3.23.apk",
+      "size": 2923652,
+      "sha256": "5f9bd6233099c318197743811c5e8d090f264adfa23aed1ba8b0c3e888429714",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.23",
       "category": "daily",
       "offlineOnly": false,
-      "whatsNewEn": "Simple Mode on Home shows only cleaning, battery, weather and network essentials, with news and advanced tools under More Tools. The Permissions screen adds a keep-alerts helper for Xiaomi, Realme, Oppo and Vivo phones.",
-      "whatsNewTa": "முகப்பில் எளிய முறை: சுத்தம், பேட்டரி, வானிலை, நெட்வொர்க் அத்தியாவசியங்கள் மட்டும்; செய்திகள் மற்றும் மேம்பட்ட கருவிகள் 'மேலும் கருவிகள்' பிரிவில். அனுமதிகள் திரையில் Xiaomi, Realme, Oppo, Vivo கைபேசிகளுக்கான அறிவிப்பு உதவியாளர் சேர்க்கப்பட்டது."
+      "whatsNewEn": "The news bulletin now looks after its own sources: nine feeds that had stopped answering are replaced by five verified ones, and a feed that fails rests for six hours instead of spending your data. New daily price alerts for fuel, gold, silver and groceries, all 38 Tamil Nadu districts, and your saved Home Place read first.",
+      "whatsNewTa": "செய்தி அறிக்கை இப்போது தன் ஊடகங்களையும் பார்த்துக்கொள்கிறது: பதில் தராத ஒன்பது இணைப்புகளுக்குப் பதிலாக உறுதிசெய்த ஐந்து சேர்க்கப்பட்டன; பழுதான ஊடகம் ஆறு மணி நேரம் ஓய்வு எடுக்கும். புதிய தினசரி விலை எச்சரிக்கைகள் (பெட்ரோல், டீசல், தங்கம், வெள்ளி, காய்கறி), 38 தமிழ்நாடு மாவட்டங்கள், சேமித்த உங்கள் ஊர் முதலில் படிக்கப்படும்."
     },
     {
       "id": "radio",

@@ -210,6 +210,38 @@ fun VoiceScreen(state: UiState, vm: MainViewModel) {
                         androidx.compose.material3.OutlinedButton(onClick = { vm.stopSpeakingNow() }) {
                             Text(tr("Stop reading"), maxLines = 1, softWrap = false)
                         }
+                        NewsReplayChip(
+                            available = state.newsReplayAvailable,
+                            onReplay = { vm.replayTodaysNewsNow() },
+                            enabled = !state.newsVoiceBusy,
+                        )
+                    }
+                    // v3.23 — Stop / Skip next / Open article, visible only while a bulletin is speaking.
+                    NewsPlaybackControls(onStop = { vm.stopSpeakingNow() })
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tr("Auto-news only on earphones / Bluetooth"),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                tr("Automatic news waits for wired, USB or Bluetooth audio. A manual tap always reads."),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = state.newsVoiceHeadphonesOnly,
+                            onCheckedChange = { vm.setNewsVoiceHeadphonesOnly(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFF03202B),
+                                checkedTrackColor = AccentCyan,
+                            ),
+                        )
                     }
                     NewsBulletinStatus()
                     NewsTopicSettings { vm.stopSpeakingNow() }
@@ -238,8 +270,13 @@ fun VoiceScreen(state: UiState, vm: MainViewModel) {
                     val lastNewsProfile = Announcer.prefs(context).getString("news_voice_last_profile", null)
                     val lastNewsName = Announcer.prefs(context).getString("news_voice_last_name", null)
                     val lastNewsVoice = com.universalrp.voice.SharedNeuralVoiceEngine.CURATED_VOICES.firstOrNull { it.id == lastNewsProfile }
-                    if (lastNewsVoice != null && lastNewsName != null) {
-                        Text(tr("Last news voice started") + ": " + (if (com.universalrp.cleansweep.data.Lang.isTamil) lastNewsVoice.titleTa else lastNewsVoice.titleEn) + " · " + lastNewsName,
+                    if (lastNewsVoice != null) {
+                        // The human voice name only. `news_voice_last_name` holds the neural voice this
+                        // build asked the engine for — "ta-IN-ValluM Neural", "ta-MY-SuryaNeural" — and
+                        // showing it under a Tamil title asked the owner to read a vendor identifier.
+                        // The pref stays exactly as it is, because the rotation records and the on-device
+                        // tests are written against it; only this line stopped printing it.
+                        Text(tr("Last news voice started") + ": " + (if (com.universalrp.cleansweep.data.Lang.isTamil) lastNewsVoice.titleTa else lastNewsVoice.titleEn),
                             style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                     }
                     val mode = state.voiceGenderMode

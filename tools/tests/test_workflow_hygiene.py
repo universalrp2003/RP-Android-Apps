@@ -250,6 +250,7 @@ class WorkflowWasteTest(unittest.TestCase):
             "monthly-release-health.yml": ["47 4 1 * *"], # owner-approved read-only APK metadata and mirror checks; no builds
             "release-drift-watch.yml": ["23 4 1 * *"],    # owner-approved 24 Dec 2026: monthly source-vs-published version drift report; read-only, no builds (test_release_drift_watch.py)
             "weekly-all-modules.yml": ["47 19 * * 0"],    # weekly compile+unit-test safety net for all 25 modules; no secrets, signing or uploads (test_weekly_all_modules.py)
+            "liveguard-daily-prices.yml": ["0 1 * * *", "30 7 * * *"],  # owner-requested v3.23: publishes Live Guard's daily essential-price file to the orphan daily-prices branch (test_daily_prices_workflow.py)
         }, scheduled)
 
 

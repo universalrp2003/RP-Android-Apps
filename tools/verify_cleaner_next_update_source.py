@@ -89,7 +89,7 @@ def main():
             'libs.plugins.rp.application' in gradle
             and re.search(rf'{key} = {value}\b', plugin_source)),
             f'Release candidate version/API differs: {key} = {value}')
-    for rule in ('versionCode = 127', 'versionName = "3.22"'):
+    for rule in ('versionCode = 128', 'versionName = "3.23"'):
         require(rule in gradle, 'Release candidate version/API differs: ' + rule)
     for removed in ('com.google.mlkit:translate', 'com.google.mlkit:language-id'):
         require(removed not in gradle, 'Removed reader dependency is still declared: ' + removed)
@@ -225,7 +225,9 @@ def main():
     require(not (ROOT/'cleaner/src/test/java/com/universalrp/cleansweep/voice/LiveStudioVoiceSynthesisTest.kt').read_text().count('@Test') == 0,
             'The live-network suite disappeared instead of being excluded')
     # 3.14: +7 Wi-Fi percentage cases and +5 Wi-Fi pill cases.
-    require(sum(expected.values()) == 998 and len(expected) == 97, 'Future required regression gate count differs')
+    # v3.23: +73 required cases (5 new sources, and the bulletin-plan and briefing suites grew with
+    # the skip/replay/price work).
+    require(sum(expected.values()) == 1096 and len(expected) == 106, 'Future required regression gate count differs')
     for name, count in expected.items():
         path = ROOT/'cleaner/src/test/java'/Path(*name.split('.')).with_suffix('.kt')
         require(path.is_file() and len(re.findall(r'@Test\b', path.read_text())) == count, 'Required test source missing: ' + name)

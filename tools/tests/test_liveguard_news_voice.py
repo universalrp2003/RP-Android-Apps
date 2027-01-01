@@ -104,7 +104,10 @@ class LiveGuardNewsVoiceTest(unittest.TestCase):
 
     def test_both_paths_share_balancing_and_manual_does_not_recycle(self):
         watcher = src('voice/NewsHeadlinesVoiceWatcher.kt')
-        self.assertEqual(watcher.count('prepareBalancedBatch(app, snapshot.items, tamil)'), 2)
+        # v3.23 added a third caller: the optional evening summary's "top unread headlines". Three
+        # paths, one balancing rule — a bulletin, a manual read and an evening summary must never
+        # disagree about what counts as a story worth reading.
+        self.assertEqual(watcher.count('prepareBalancedBatch(app, snapshot.items, tamil)'), 3)
         self.assertNotIn('alreadyAnnouncedKeys = emptySet()', watcher)
         self.assertIn('KEY_ROTATION', watcher)
         self.assertIn('KEY_RECENT_EVENTS', watcher)

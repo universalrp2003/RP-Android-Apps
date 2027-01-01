@@ -14,9 +14,11 @@ android {
     defaultConfig {
         applicationId = "com.universalrp.cleansweep"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Severe forecast wording and verified bulletin movement.
-        versionCode = 127
-        versionName = "3.22"
+        // v3.23: feed repair with per-feed backoff, earphones-only bulletin guard, skip /
+        // replay controls, today's-read replay, daily price-change alerts, and district-aware
+        // local-first Tamil Nadu ordering.
+        versionCode = 128
+        versionName = "3.23"
     }
 
     // Keep every supported ABI. Compress/extract JNI libraries instead of putting

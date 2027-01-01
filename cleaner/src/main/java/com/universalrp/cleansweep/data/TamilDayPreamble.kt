@@ -243,6 +243,20 @@ internal object TamilDayPreamble {
         return maxOf(six, Panchangam.sunriseUtcMillis(place, date) ?: six)
     }
 
+    /**
+     * v3.23 — the same morning boundary with the owner's chosen earliest hour.
+     *
+     * `0` (or anything outside 1..23) means the default "After sunrise". Otherwise the answer is the
+     * LATER of sunrise and that hour: choosing 7 AM must never pull the first bulletin before the sun
+     * is up, because the Tamil day line spoken then would be yesterday's — the exact bug the
+     * 10 December 2026 rule exists to prevent.
+     */
+    fun firstNewsAt(place: PanchangaPlace, date: LocalDate, earliestHour24: Int): Long {
+        val sunrise = firstNewsAt(place, date)
+        if (earliestHour24 !in 1..23) return sunrise
+        return maxOf(sunrise, place.dayStartUtcMillis(date) + earliestHour24 * 3600000L)
+    }
+
     // Use words for the Tamil solar day at the speech boundary, retaining numeric preview dates.
     private val dayWords = ("ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து " +
         "பதினொன்று பன்னிரண்டு பதின்மூன்று பதினான்கு பதினைந்து பதினாறு பதினேழு பதினெட்டு பத்தொன்பது இருபது " +

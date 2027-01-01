@@ -1,0 +1,281 @@
+"""Tests for `tools/fetch_daily_prices.py`.
+
+Everything Live Guard says about a price comes from the file this script writes, so these tests are
+about honesty rather than formatting: a number that was not read today must never be published as if
+it were, a mis-parse must never reach the phone, and the app's spoken key list must never drift away
+from the producer's.
+
+Written as `unittest.TestCase` on purpose: the daily-prices workflow runs it with
+`python3 -m unittest discover`, which collects no bare module-level functions at all. A pytest-style
+file here would report a green run while testing nothing.
+"""
+
+import datetime as dt
+import json
+import os
+import pathlib
+import re
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+import fetch_daily_prices as f  # noqa: E402
+
+TODAY = "2027-01-04"
+YESTERDAY = "2027-01-01"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+POLICY_SOURCE = ROOT / "cleaner/src/main/java/com/universalrp/cleansweep/data/DailyPricesPolicy.kt"
+
+
+def snapshot(**rows):
+    """A published snapshot: `rows` is {key: (price, prev_price, date)}."""
+    items = []
+    for key, (price, previous, stamp) in rows.items():
+        meta = f.CATALOG[key]
+        item = {"key": key, "category": meta["category"], "unit": meta["unit"],
+                "label_en": meta["label_en"], "label_ta": meta["label_ta"],
+                "price": price, "prev_price": previous, "date": stamp, "source": "t"}
+        item.update(f.delta_for(price, previous))
+        items.append(item)
+    return {"schema": f.SCHEMA, "generated_at_utc": "2027-01-01T01:00:00Z", "timezone": "Asia/Kolkata",
+            "date_ist": YESTERDAY, "items": items}
+
+
+def base():
+    return snapshot(petrol=(100.0, 99.5, YESTERDAY), diesel=(92.0, 92.0, YESTERDAY),
+                    gold_22k=(7200.0, 7150.0, YESTERDAY), rice=(70.0, 70.0, YESTERDAY))
+
+
+def rows_of(document):
+    return {row["key"]: row for row in document["items"]}
+
+
+class Validation(unittest.TestCase):
+    def test_a_clean_snapshot_passes(self):
+        self.assertEqual([], f.validate(base()))
+
+    def test_an_unknown_key_is_rejected(self):
+        document = base()
+        document["items"].append({"key": "gold_26k", "price": 1.0})
+        self.assertTrue(any("unknown key" in problem for problem in f.validate(document)))
+
+    def test_a_duplicated_key_is_rejected(self):
+        """The app keeps one row per key, so a second row for the same item would be silently ignored."""
+        document = base()
+        document["items"].append(dict(document["items"][0]))
+        self.assertTrue(any("duplicate key petrol" in problem for problem in f.validate(document)))
+
+    def test_a_date_that_is_not_a_plain_ist_calendar_date_is_rejected(self):
+        document = base()
+        document["items"][0]["date"] = "2027-01-01T07:00:00+05:30"
+        self.assertTrue(any("not YYYY-MM-DD" in problem for problem in f.validate(document)))
+        document["date_ist"] = "today"
+        self.assertTrue(any("date_ist" in problem for problem in f.validate(document)))
+
+    def test_a_price_that_is_not_a_number_is_rejected_rather_than_read_as_zero(self):
+        document = base()
+        document["items"][0]["price"] = "102.50"
+        self.assertTrue(any("not a number or null" in problem for problem in f.validate(document)))
+
+    def test_an_absent_price_is_legal_because_unknown_is_not_zero(self):
+        document = base()
+        document["items"][0]["price"] = None
+        document["items"][0]["delta"] = None
+        document["items"][0]["delta_pct"] = None
+        self.assertEqual([], f.validate(document))
+
+    def test_a_delta_that_does_not_match_its_own_pair_is_rejected(self):
+        """The app speaks `delta`, so a hand-edited file must never publish."""
+        document = base()
+        document["items"][0]["delta"] = 0.1
+        problems = [problem for problem in f.validate(document) if "petrol" in problem]
+        self.assertTrue(problems, problems)
+        self.assertIn("delta", problems[0])
+
+    def test_a_wrong_schema_is_rejected_so_the_app_is_never_handed_a_new_shape(self):
+        document = base()
+        document["schema"] = "liveguard-daily-prices/2"
+        self.assertTrue(any("schema" in problem for problem in f.validate(document)))
+
+
+class Deltas(unittest.TestCase):
+    def test_a_change_reports_rupees_and_percentage(self):
+        self.assertEqual({"delta": 1.5, "delta_pct": 1.5}, f.delta_for(101.5, 100.0))
+        self.assertEqual({"delta": -4.0, "delta_pct": -3.8462}, f.delta_for(100.0, 104.0))
+
+    def test_an_unknown_previous_price_is_null_and_never_zero(self):
+        self.assertEqual({"delta": None, "delta_pct": None}, f.delta_for(101.5, None))
+        self.assertEqual({"delta": None, "delta_pct": None}, f.delta_for(None, 100.0))
+        self.assertIsNone(f.delta_for(101.5, 0)["delta_pct"])
+
+    def test_an_unchanged_day_is_exactly_zero_so_the_app_stays_silent(self):
+        self.assertEqual(0.0, f.delta_for(105.25, 105.25)["delta"])
+
+
+class CarriedForward(unittest.TestCase):
+    def test_a_key_that_could_not_be_read_keeps_its_own_date_and_its_own_previous(self):
+        """The core promise: a dead source produces no announcement, not a confident lie."""
+        document = f.build_document(base(), TODAY, "2027-01-04T01:00:00Z",
+                                    read={"petrol": (101.0, "livemint.com")}, bullion_open=True)
+        rows = rows_of(document)
+        self.assertEqual(YESTERDAY, rows["rice"]["date"])
+        self.assertEqual(70.0, rows["rice"]["price"])
+        self.assertEqual(70.0, rows["rice"]["prev_price"])
+        self.assertEqual(YESTERDAY, rows["gold_22k"]["date"])
+
+    def test_a_key_that_was_read_compares_against_the_last_published_number(self):
+        document = f.build_document(base(), TODAY, "2027-01-04T01:00:00Z",
+                                    read={"petrol": (100.5, "livemint.com")}, bullion_open=True)
+        row = rows_of(document)["petrol"]
+        self.assertEqual(TODAY, row["date"])
+        self.assertEqual(100.0, row["prev_price"])
+        self.assertEqual(0.5, row["delta"])
+        self.assertEqual("livemint.com", row["source"])
+
+    def test_a_second_run_the_same_day_does_not_compare_today_with_itself(self):
+        morning = f.build_document(base(), TODAY, "2027-01-04T01:00:00Z",
+                                   read={"petrol": (100.5, "a")}, bullion_open=True)
+        evening = f.build_document(morning, TODAY, "2027-01-04T13:30:00Z",
+                                   read={"petrol": (100.5, "a")}, bullion_open=True)
+        row = rows_of(evening)["petrol"]
+        self.assertEqual(100.0, row["prev_price"])  # yesterday's number, not the morning run's 100.5
+        self.assertEqual(0.5, row["delta"])
+
+    def test_bullion_on_a_weekend_is_carried_forward_even_though_the_page_was_readable(self):
+        """IBJA does not quote on Saturday or Sunday, so Friday's gold keeps Friday's date."""
+        document = f.build_document(base(), "2027-01-09", "2027-01-09T01:00:00Z",
+                                    read={"gold_22k": (7300.0, "ibjarates.com"), "petrol": (100.5, "a")},
+                                    bullion_open=False)
+        rows = rows_of(document)
+        self.assertEqual(YESTERDAY, rows["gold_22k"]["date"])
+        self.assertEqual(7200.0, rows["gold_22k"]["price"])
+        self.assertEqual("2027-01-09", rows["petrol"]["date"])
+
+    def test_the_first_ever_run_publishes_no_deltas_rather_than_inventing_a_baseline(self):
+        document = f.build_document(None, TODAY, "2027-01-04T01:00:00Z",
+                                    read={"petrol": (100.5, "livemint.com")}, bullion_open=True)
+        row = rows_of(document)["petrol"]
+        self.assertIsNone(row["prev_price"])
+        self.assertIsNone(row["delta"])
+        self.assertEqual([], f.validate(document))
+
+    def test_a_damaged_previous_snapshot_is_ignored_instead_of_crashing_the_run(self):
+        self.assertEqual({}, f.previous_prices({"items": ["not a row", {"price": 1.0}, None]}))
+        document = f.build_document({"items": "corrupt"}, TODAY, "2027-01-04T01:00:00Z",
+                                    read={"petrol": (100.5, "a")}, bullion_open=True)
+        self.assertEqual([], f.validate(document))
+
+    def test_every_item_is_published_with_both_language_labels_and_a_rupee_unit(self):
+        """The sheet and the spoken sentence both need the Tamil label; a missing one is a broken build."""
+        document = f.build_document(None, TODAY, "2027-01-04T01:00:00Z",
+                                    read={key: (f.SANITY[key][0], "sample") for key in f.CATALOG},
+                                    bullion_open=True)
+        self.assertEqual([], f.validate(document))
+        for row in document["items"]:
+            self.assertEqual(TODAY, row["date"])
+            self.assertTrue(row["label_ta"].strip() and row["label_en"].strip())
+            self.assertTrue(row["unit"].startswith("₹/"), row["unit"])
+            self.assertIn(row["category"], {"fuel", "bullion", "grocery"})
+            self.assertIsNone(row["prev_price"], "a first reading has nothing to compare against yet")
+
+
+class MisParseDefence(unittest.TestCase):
+    def test_the_range_check_rejects_the_numbers_a_mis_parse_produces(self):
+        self.assertTrue(f.sane("petrol", 105.5))
+        self.assertFalse(f.sane("petrol", 2026.0))     # a year
+        self.assertFalse(f.sane("petrol", 0))
+        self.assertFalse(f.sane("petrol", None))
+        self.assertFalse(f.sane("gold_22k", 105.5))    # a fuel price read as gold
+        self.assertFalse(f.sane("unknown_key", 100.0))
+
+    def test_a_page_is_only_trusted_for_a_price_inside_its_plausible_range(self):
+        pattern = [r"Tamil Nadu[^0-9<]{0,40}" + f.PRICE]
+        self.assertEqual(105.75, f.read_price("petrol", "<p>Petrol Price in Tamil Nadu</p> ₹105.75", pattern))
+        # A year sitting where the price should be is the classic mis-parse, and it must read as nothing.
+        self.assertIsNone(f.read_price("petrol", "<p>Petrol Price in Tamil Nadu</p> Revised 2026", pattern))
+
+    def test_comma_grouped_and_rupee_marked_numbers_parse(self):
+        self.assertEqual(1058.25, f.to_number("1,058.25"))
+        self.assertIsNone(f.to_number("n/a"))
+        self.assertEqual("Rice 78", f.strip_tags("<b>Rice</b>  <span>78</span>").strip())
+
+
+class Calendar(unittest.TestCase):
+    def test_bullion_is_only_expected_on_weekdays(self):
+        self.assertTrue(f.is_ibja_weekday(dt.date(2027, 1, 4)))    # Monday
+        self.assertTrue(f.is_ibja_weekday(dt.date(2027, 1, 8)))    # Friday
+        self.assertFalse(f.is_ibja_weekday(dt.date(2027, 1, 9)))   # Saturday
+        self.assertFalse(f.is_ibja_weekday(dt.date(2027, 1, 10)))  # Sunday
+
+    def test_the_ist_date_the_app_compares_against_is_not_the_utc_one(self):
+        """23:30 UTC is already 05:00 IST the next day, and the app compares calendar dates."""
+        late = dt.datetime(2027, 1, 3, 23, 30, tzinfo=dt.timezone.utc)
+        self.assertEqual("2027-01-04", f.ist_today(late))
+
+
+class ProducerAppContract(unittest.TestCase):
+    """The producer and the app are written in two languages and meet only in this JSON file."""
+
+    def spoken_keys(self):
+        source = POLICY_SOURCE.read_text(encoding="utf-8")
+        table = re.search(r"private val CATEGORIES[^=]*=\s*mapOf\((.*?)\n    \)", source, re.S)
+        self.assertIsNotNone(table, "CATEGORIES map not found in DailyPricesPolicy.kt")
+        keys = set(re.findall(r'"([a-z_0-9]+)"\s*to\s*Category\.', table.group(1)))
+        self.assertTrue(keys, "no spoken keys parsed out of DailyPricesPolicy.kt")
+        return keys
+
+    def test_the_app_only_reads_keys_this_script_publishes(self):
+        extra = sorted(self.spoken_keys() - set(f.CATALOG))
+        self.assertEqual([], extra, "DailyPricesPolicy speaks keys the producer never publishes")
+
+    def test_the_morning_and_evening_lists_are_all_speakable(self):
+        source = POLICY_SOURCE.read_text(encoding="utf-8")
+        spoken = self.spoken_keys()
+        for name in ("MORNING_KEYS", "EVENING_KEYS"):
+            listed = set(re.findall(r'"([a-z_0-9]+)"',
+                                    re.search(name + r"\s*=\s*listOf\((.*?)\)", source, re.S).group(1)))
+            self.assertTrue(listed, name)
+            self.assertTrue(listed <= spoken, sorted(listed - spoken))
+            self.assertTrue(listed <= set(f.CATALOG), sorted(listed - set(f.CATALOG)))
+
+    def test_every_key_the_script_can_read_is_range_checked(self):
+        self.assertEqual(set(f.CATALOG), set(f.SANITY))
+
+    def test_the_file_is_written_as_readable_utf8_and_reread_by_the_gate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sample = pathlib.Path(folder) / "sample.json"
+            out = pathlib.Path(folder) / "daily-prices.json"
+            sample.write_text(json.dumps({"petrol": 100.5, "gold_22k": 7250.0}), encoding="utf-8")
+            self.assertEqual(0, f.main(["--sample", str(sample), "--today", TODAY, "--output", str(out)]))
+            text = out.read_text(encoding="utf-8")
+            self.assertIn("பெட்ரோல்", text)          # Tamil labels stay readable, not \uXXXX escapes
+            self.assertNotIn("\\u", text)
+            self.assertTrue(text.endswith("\n"))
+            self.assertEqual(TODAY, json.loads(text)["date_ist"])
+            # The same file must pass the check the workflow runs before it commits.
+            self.assertEqual(0, f.main(["--check", "--output", str(out)]))
+            # A check never rewrites what it judged.
+            self.assertEqual(text, out.read_text(encoding="utf-8"))
+
+    def test_a_hand_edited_file_is_refused_rather_than_committed(self):
+        """The workflow's last gate runs `--check` on the file it is about to `git add`."""
+        with tempfile.TemporaryDirectory() as folder:
+            out = pathlib.Path(folder) / "daily-prices.json"
+            yesterday = pathlib.Path(folder) / "yesterday.json"
+            today = pathlib.Path(folder) / "today.json"
+            yesterday.write_text(json.dumps({"petrol": 100.0}), encoding="utf-8")
+            today.write_text(json.dumps({"petrol": 100.5}), encoding="utf-8")
+            # Two days of runs, so the file really holds a price pair to cross-check.
+            self.assertEqual(0, f.main(["--sample", str(yesterday), "--today", YESTERDAY, "--output", str(out)]))
+            self.assertEqual(0, f.main(["--sample", str(today), "--today", TODAY, "--output", str(out)]))
+            document = json.loads(out.read_text(encoding="utf-8"))
+            fuel = [row for row in document["items"] if row["key"] == "petrol"][0]
+            fuel["delta"] = 999.0
+            out.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(1, f.main(["--check", "--output", str(out)]))
+
+
+if __name__ == "__main__":
+    unittest.main()
