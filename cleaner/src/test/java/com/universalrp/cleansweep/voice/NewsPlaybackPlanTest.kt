@@ -56,7 +56,7 @@ class NewsPlaybackPlanTest {
         assertTrue(NewsPlaybackPlan.checkOtherMedia(false))
         assertFalse(NewsPlaybackPlan.checkOtherMedia(true))
     }
-    // ---- v3.23: category transitions and a closing wrap-up ----
+    // ---- v3.23: a spoken wrap-up, and nothing between the stories ----
 
     private fun section(category: String, title: String) =
         NewsHeadline(category, title, "Source", System.currentTimeMillis(), "https://example.com/$category",
@@ -76,21 +76,35 @@ class NewsPlaybackPlanTest {
         assertTrue(spoken, spoken.startsWith("இன்றைய முக்கியச் செய்திகள்."))
     }
 
-    @Test fun aSectionChangeIsAnnouncedOnceInItsOwnLanguage() {
-        val plan = NewsPlaybackPlan.build(listOf(
+    @Test fun storiesRunBackToBackWithNoSectionCues() {
+        // Four stories from four different sections. Each change of shelf used to buy its own spoken
+        // cue; the fix was to delete the cue rather than tune it, so the whole bulletin is the story.
+        val items = listOf(
             section("தமிழ்நாடு", "Chennai metro phase two construction enters its final stage"),
             section("இந்தியா", "Parliament passes the new urban housing bill this week"),
             section("சர்வதேசம்", "United Nations envoys resume talks on the border crisis"),
             section("அறிவியல்", "ISRO schedules its next commercial satellite launch this month"),
-        ), tamil = true)
-        val spoken = plan.joinToString(" ") { it.text }
-        assertTrue(spoken, spoken.contains("அடுத்து இந்திய செய்திகள்."))
-        assertTrue(spoken, spoken.contains("அடுத்து உலக செய்திகள்."))
-        assertTrue(spoken, spoken.contains("அடுத்து அறிவியல் செய்திகள்."))
-        assertFalse(spoken, spoken.contains("அடுத்து சைபர் செய்திகள்."))
+        )
+        val labels = listOf(
+            "அடுத்து", "Next,", "இந்திய செய்திகள்", "உலக செய்திகள்", "அறிவியல் செய்திகள்",
+            "தமிழ்நாடு செய்திகள்", "national headlines", "world headlines", "science headlines",
+            "Tamil Nadu headlines", "international headlines",
+        )
+        listOf(true, false).forEach { tamil ->
+            val plan = NewsPlaybackPlan.build(items, tamil)
+            val spoken = plan.joinToString(" ") { it.text }
+            assertTrue("a section cue was spoken", labels.none { spoken.contains(it, ignoreCase = true) })
+            // The opening line once, then the stories in order, then the wrap-up: no extra clips.
+            assertEquals(1, Regex(Regex.escape(if (tamil) "இன்றைய முக்கியச் செய்திகள்." else "Today's top news headlines."))
+                .findAll(spoken).count())
+            assertTrue(spoken, spoken.endsWith(NewsPlaybackPlan.closing(tamil)))
+            assertEquals(items.map { it.title }.filter { spoken.contains(it) }.size, items.size)
+            assertEquals(items.indices.toList(), plan.mapNotNull { it.completedHeadline })
+            assertTrue(plan.all { it.text.length <= NewsSpeechSanitizer.MAX_HD_SYNTHESIS_CHARS })
+        }
     }
 
-    @Test fun storiesInTheSameSectionAreNotInterruptedAndTheFirstNeedsNoCue() {
+    @Test fun nothingAtAllSeparatesTwoStoriesOfTheSameSection() {
         val plan = NewsPlaybackPlan.build(listOf(
             section("இந்தியா", "Supreme Court hears arguments on the state tax dispute"),
             section("இந்தியா", "Reserve Bank keeps the repo rate unchanged for this quarter"),
@@ -101,7 +115,7 @@ class NewsPlaybackPlanTest {
         assertEquals(0, Regex(Regex.escape("அடுத்து இந்திய செய்திகள்.")).findAll(spoken).count())
     }
 
-    @Test fun aTransitionNeverCreatesAnExtraStoryBoundary() {
+    @Test fun aSectionChangeNeverCreatesAnExtraStoryBoundary() {
         val items = listOf(
             section("இந்தியா", "Parliament passes the new urban housing bill this week"),
             section("சர்வதேசம்", "United Nations envoys resume talks on the border crisis"),
@@ -111,8 +125,9 @@ class NewsPlaybackPlanTest {
         assertTrue(plan.all { it.text.length <= NewsSpeechSanitizer.MAX_HD_SYNTHESIS_CHARS })
     }
 
-    @Test fun theFirstStoryNeverCarriesATransition() {
+    @Test fun theOpeningLineIsTheOnlyThingBeforeTheFirstStory() {
         val plan = NewsPlaybackPlan.build(listOf(section("சர்வதேசம்", "United Nations envoys resume talks on the border crisis right now")), tamil = true)
         assertFalse(plan.first().text.contains("அடுத்து"))
+        assertTrue(plan.first().text, plan.first().text.startsWith("இன்றைய முக்கியச் செய்திகள். United Nations"))
     }
 }
