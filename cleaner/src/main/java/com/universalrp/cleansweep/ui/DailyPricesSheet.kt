@@ -57,7 +57,9 @@ import kotlinx.coroutines.withContext
  * does not have is shown as unavailable rather than as yesterday's figure wearing today's label,
  * which is the same rule the news and weather paths follow.
  */
-@OptIn(ExperimentalLayoutApi::class)
+// The category chips use foundation.layout's FlowRow, whose opt-in marker is a different class from
+// material3's, so both are named here (HomeScreen does the same at its own FlowRow).
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun DailyPricesSheet(onDismiss: () -> Unit) {
     val c = LocalContext.current
