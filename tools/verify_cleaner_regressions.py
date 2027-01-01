@@ -148,29 +148,59 @@ EXPECTED = {
 # variant that runs now. (Both variants ran under the retired
 # android.onlyEnableUnitTestForTheTestedBuildType=false opt-out.)
 def verify(results_root: Path, variants=("Release",)) -> list[str]:
+    """Every reason the gate is unhappy, not just the first one.
+
+    This used to raise on the first problem, which made a CI failure unreadable from the log: the
+    owner saw one line and had to re-run the whole job to learn about the next one. Collecting the
+    whole list costs nothing and a failing run then says everything at once.
+    """
+    problems: list[str] = []
     summaries = []
     for variant in variants:
         directory = results_root / f"test{variant}UnitTest"
-        reports = [ET.parse(path).getroot() for path in sorted(directory.glob("TEST-*.xml"))]
+        paths = sorted(directory.glob("TEST-*.xml"))
+        reports = []
+        for path in paths:
+            try:
+                reports.append(ET.parse(path).getroot())
+            except ET.ParseError as error:  # a half-written report is a gate failure, not a crash
+                problems.append(f"{variant}: {path.name} is not readable XML ({error})")
         if not reports:
-            raise ValueError(f"No {variant} unit-test XML reports in {directory}")
+            problems.append(f"No {variant} unit-test XML reports in {directory}")
+            continue
         suites = {report.get("name"): report for report in reports}
         for name, expected in EXPECTED.items():
             suite = suites.get(name)
             if suite is None:
-                raise ValueError(f"{variant}: required suite {name} did not run")
+                problems.append(f"{variant}: required suite {name} did not run")
+                continue
             actual = int(suite.get("tests", "0"))
-            if actual != expected or len(suite.findall("testcase")) != expected:
-                raise ValueError(f"{variant}: {name} ran {actual}, expected {expected} tests")
+            cases = len(suite.findall("testcase"))
+            if actual != expected or cases != expected:
+                problems.append(f"{variant}: {name} ran {actual} tests ({cases} <testcase> elements), expected {expected}")
             for field in ("failures", "errors", "skipped"):
-                if int(suite.get(field, "0")) != 0:
-                    raise ValueError(f"{variant}: {name} has nonzero {field}")
+                count = int(suite.get(field, "0"))
+                if count != 0:
+                    named = [case.get("name") for case in suite.findall("testcase")
+                             if case.find("skipped") is not None or case.find(field) is not None]
+                    problems.append(f"{variant}: {name} has nonzero {field} ({count}): {', '.join(named[:6]) or 'suite level'}")
             if any(case.find("skipped") is not None for case in suite.findall("testcase")):
-                raise ValueError(f"{variant}: {name} contains a skipped test case")
+                problems.append(f"{variant}: {name} contains a skipped test case")
         if any(int(report.get(field, "0")) for report in reports for field in ("failures", "errors")):
-            raise ValueError(f"{variant}: an existing CleanSweep test failed")
-        total = sum(int(report.get("tests", "0")) for report in reports)
-        summaries.append(f"CleanSweep {variant.lower()}: {total} tests passed; all {sum(EXPECTED.values())} required regression tests ran, none skipped.")
+            broken = sorted(str(report.get("name")) for report in reports
+                            for field in ("failures", "errors") if int(report.get(field, "0")))
+            problems.append(f"{variant}: an existing CleanSweep test failed in {len(broken)} suite(s): {', '.join(broken[:8])}")
+        if not problems:
+            total = sum(int(report.get("tests", "0")) for report in reports)
+            summaries.append(f"CleanSweep {variant.lower()}: {total} tests passed; all {sum(EXPECTED.values())} required regression tests ran, none skipped.")
+        else:
+            # Which classes actually ran, so a "did not run" line can be read without the log.
+            summaries_note = ", ".join(sorted(s for s in suites if s not in EXPECTED)[:10])
+            problems.append(f"{variant}: {len(suites)} suite(s) reported; suites outside the required list: {summaries_note or 'none'}")
+    if problems:
+        for problem in problems:
+            print(f"FAIL: {problem}", file=sys.stderr)
+        raise SystemExit(1)
     return summaries
 
 
@@ -178,6 +208,8 @@ def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("cleaner/build/test-results")
     try:
         summaries = verify(root)
+    except SystemExit:
+        return 1
     except (ValueError, OSError, ET.ParseError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1

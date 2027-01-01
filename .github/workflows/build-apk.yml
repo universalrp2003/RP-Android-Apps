@@ -426,7 +426,13 @@ jobs:
 
       - name: Verify required CleanSweep regression suites
         if: ${{ steps.scope.outputs.cleaner == 'true' }}
-        run: python3 tools/verify_cleaner_regressions.py
+        # tee'd so the reason survives into this run's annotations: the gate prints one FAIL line per
+        # problem, and without the copy the owner had to open the raw log to read any of them.
+        # `set -o pipefail` because the job has no shell defaults, and a pipeline would otherwise
+        # report tee's exit status and turn a failed gate green.
+        run: |
+          set -o pipefail
+          python3 tools/verify_cleaner_regressions.py 2>&1 | tee regressions.log
 
       - name: Verify Vocal Remover recovery and export regression suites
         if: ${{ steps.scope.outputs.vocalremover == 'true' }}
@@ -1871,6 +1877,13 @@ jobs:
               tail -40 verify.log
               echo '```'
             fi
+            if [ -f regressions.log ]; then
+              echo ""
+              echo "### CleanSweep regression gate"
+              echo '```'
+              tail -30 regressions.log
+              echo '```'
+            fi
             # The store-art step has its own log; without this, an icon or font failure
             # showed only "exit code 1" with no reason anywhere the owner could read.
             if [ -f store-art.log ]; then
@@ -1889,6 +1902,11 @@ jobs:
           if [ -f verify.log ]; then
             grep '^FAIL:' verify.log | head -8 | while IFS= read -r line; do
               echo "::error title=APK verification::$line"
+            done
+          fi
+          if [ -f regressions.log ]; then
+            grep '^FAIL:' regressions.log | head -12 | while IFS= read -r line; do
+              echo "::error title=CleanSweep regressions::$line"
             done
           fi
           if [ -f source-check.log ]; then
@@ -1925,6 +1943,7 @@ jobs:
             source-check.log
             build.log
             verify.log
+            regressions.log
             store-art.log
           if-no-files-found: warn
 
