@@ -1,6 +1,6 @@
 {
   "schema": "liveguard-daily-prices/1",
-  "generated_at_utc": "2027-01-01T10:37:51Z",
+  "generated_at_utc": "2027-01-01T10:54:55Z",
   "timezone": "Asia/Kolkata",
   "date_ist": "2027-01-01",
   "items": [
@@ -63,11 +63,11 @@
       "label_en": "Silver 999",
       "label_ta": "வெள்ளி",
       "price": 230.42,
-      "prev_price": null,
+      "prev_price": 230.42,
       "date": "2027-01-01",
       "source": "www.ibjarates.com",
-      "delta": null,
-      "delta_pct": null
+      "delta": 0.0,
+      "delta_pct": 0.0
     },
     {
       "key": "rice",
@@ -114,12 +114,12 @@
       "unit": "₹/kg",
       "label_en": "Tomato",
       "label_ta": "தக்காளி",
-      "price": 64.0,
+      "price": 31.89,
       "prev_price": 31.89,
       "date": "2027-01-01",
-      "source": "vegetablemarketprice.com",
-      "delta": 32.11,
-      "delta_pct": 100.6899
+      "source": "fcainfoweb.nic.in",
+      "delta": 0.0,
+      "delta_pct": 0.0
     },
     {
       "key": "onion",
@@ -127,12 +127,12 @@
       "unit": "₹/kg",
       "label_en": "Onion",
       "label_ta": "வெங்காயம்",
-      "price": 64.0,
+      "price": 41.01,
       "prev_price": 41.01,
       "date": "2027-01-01",
-      "source": "vegetablemarketprice.com",
-      "delta": 22.99,
-      "delta_pct": 56.0595
+      "source": "fcainfoweb.nic.in",
+      "delta": 0.0,
+      "delta_pct": 0.0
     },
     {
       "key": "small_onion",
@@ -153,12 +153,12 @@
       "unit": "₹/kg",
       "label_en": "Potato",
       "label_ta": "உருளைக்கிழங்கு",
-      "price": 64.0,
+      "price": 22.29,
       "prev_price": 22.29,
       "date": "2027-01-01",
-      "source": "vegetablemarketprice.com",
-      "delta": 41.71,
-      "delta_pct": 187.1243
+      "source": "fcainfoweb.nic.in",
+      "delta": 0.0,
+      "delta_pct": 0.0
     }
   ],
   "note": "Public price pages, fetched by GitHub Actions. An item keeps the date it was read on, so a source being down never looks like today's price."
