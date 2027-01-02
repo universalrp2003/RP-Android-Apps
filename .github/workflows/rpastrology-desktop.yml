@@ -85,8 +85,9 @@ jobs:
               root = ET.parse(report).getroot()
               for case in root.iter("testcase"):
                   for failure in list(case.findall("failure")) + list(case.findall("error")):
-                      print(f"::error title={case.attrib.get('classname')}.{case.attrib.get('name')}::{failure.attrib.get('message', '')}")
-                      print((failure.text or "")[:12000])
+                      message = failure.attrib.get("message", "").replace("\r", " ").replace("\n", " | ")
+                      detail = (failure.text or "").replace("\r", " ").replace("\n", " | ")
+                      print(f"::error title={case.attrib.get('classname')}.{case.attrib.get('name')}::{message} | {detail[:12000]}")
           path = Path("desktop-build.log")
           lines = path.read_text(errors="replace").splitlines() if path.exists() else []
           hits = [line for line in lines if line.startswith("e: ") or

@@ -164,14 +164,15 @@ class DesktopPhase2Test {
         assertTrue(tamil.length() > 1000)
         Loader.loadPDF(english).use { document ->
             val text = PDFTextStripper().getText(document)
-            assertTrue("Missing name; extracted text: ${text.take(1200)}", text.contains("Ramesh Prathap"))
-            assertTrue("Missing heading; extracted text: ${text.take(1200)}",
-                text.contains("Planetary Longitudes"))
+            val excerpt = text.take(1200).replace("\r", " ").replace("\n", " | ")
+            assertTrue("Missing name; extracted text: $excerpt", text.contains("Ramesh Prathap"))
+            assertTrue("Missing heading; extracted text: $excerpt", text.contains("Planetary Longitudes"))
             assertEmbeddedFont(document)
         }
         Loader.loadPDF(tamil).use { document ->
             val text = PDFTextStripper().getText(document)
-            assertTrue("Missing Tamil heading; extracted text: ${text.take(1200)}", text.contains("பிறப்பு"))
+            val excerpt = text.take(1200).replace("\r", " ").replace("\n", " | ")
+            assertTrue("Missing Tamil heading; extracted text: $excerpt", text.contains("பிறப்பு"))
             assertEmbeddedFont(document)
         }
     }
