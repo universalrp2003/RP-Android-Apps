@@ -45,8 +45,23 @@ private val DesktopFont = FontFamily(
     Font("fonts/NotoSansTamil.ttf", FontWeight.Normal)
 )
 
+private val DefaultTypography = androidx.compose.material3.Typography()
 private val DesktopTypography = androidx.compose.material3.Typography(
-    defaultFontFamily = DesktopFont
+    displayLarge = DefaultTypography.displayLarge.copy(fontFamily = DesktopFont),
+    displayMedium = DefaultTypography.displayMedium.copy(fontFamily = DesktopFont),
+    displaySmall = DefaultTypography.displaySmall.copy(fontFamily = DesktopFont),
+    headlineLarge = DefaultTypography.headlineLarge.copy(fontFamily = DesktopFont),
+    headlineMedium = DefaultTypography.headlineMedium.copy(fontFamily = DesktopFont),
+    headlineSmall = DefaultTypography.headlineSmall.copy(fontFamily = DesktopFont),
+    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = DesktopFont),
+    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = DesktopFont),
+    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = DesktopFont),
+    bodyLarge = DefaultTypography.bodyLarge.copy(fontFamily = DesktopFont),
+    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = DesktopFont),
+    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = DesktopFont),
+    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = DesktopFont),
+    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = DesktopFont),
+    labelSmall = DefaultTypography.labelSmall.copy(fontFamily = DesktopFont)
 )
 
 private val LightColors = lightColorScheme(

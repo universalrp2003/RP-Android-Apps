@@ -49,7 +49,7 @@ fun main() {
 
     application {
         Window(
-            onCloseRequest = ::exitProcess,
+            onCloseRequest = { exitProcess(0) },
             title = "RP Astrology — Desktop Phase 1",
             state = rememberWindowState(width = 1400.dp, height = 1000.dp)
         ) {

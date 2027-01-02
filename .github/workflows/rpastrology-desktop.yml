@@ -86,6 +86,13 @@ jobs:
           for line in selected:
               clean = line[:1800].replace("%", "%25").replace("\r", " ").replace("\n", " ")
               print("::error title=RP Astrology desktop Gradle::" + clean)
+          # Keep the resource-task cause visible even when it is outside the
+          # final stack trace lines (Gradle can report task failures in order).
+          for index, line in enumerate(lines):
+              if "processResources" in line or "Caused by:" in line:
+                  for context in lines[max(0, index - 4):min(len(lines), index + 18)]:
+                      clean = context[:1800].replace("%", "%25").replace("\r", " ").replace("\n", " ")
+                      print("::error title=RP Astrology desktop resource context::" + clean)
           PY
 
       - name: Upload desktop build log
