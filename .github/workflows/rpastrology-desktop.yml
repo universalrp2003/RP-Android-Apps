@@ -199,11 +199,14 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RUNNER_OS" = "Windows" ]; then platform=windows; else platform=ubuntu; fi
+          set +e
           python3 tools/rp_astrology_desktop_candidate.py \
             --test-results rpastrology/desktop/build/test-results/test \
             --screenshots rpastrology/desktop/build/screenshots \
             --archive "$archive" --platform "$platform" \
-            --installer "$installer" --app-image "$app_image" | tee desktop-validation.log
+            --installer "$installer" --app-image "$app_image" 2>&1 | tee desktop-validation.log
+          validation_status=${PIPESTATUS[0]}
+          set -e
           python3 - <<'PY'
           from pathlib import Path
           for line in Path("desktop-validation.log").read_text(errors="replace").splitlines():
@@ -211,7 +214,11 @@ jobs:
                   payload = line.removeprefix("VALIDATION ")
                   clean = payload.replace("%", "%25").replace("\r", " ").replace("\n", " ")
                   print("::notice title=RP Astrology desktop candidate validation::" + clean)
+              elif line.startswith("VALIDATION_ERROR:"):
+                  clean = line.replace("%", "%25").replace("\r", " ").replace("\n", " ")
+                  print("::error title=RP Astrology desktop candidate validation::" + clean)
           PY
+          exit "$validation_status"
 
       - name: Upload English and Tamil Phase 2 screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
