@@ -53,14 +53,14 @@ val nativeSwissEph = tasks.register("nativeSwissEph") {
     outputs.dir(nativeOutput)
     doLast {
         val buildDirectory = nativeOutput.get().asFile
-        exec {
+        project.exec {
             commandLine(
                 "cmake", "-S", cppDirectory.absolutePath, "-B", buildDirectory.absolutePath,
                 "-DCMAKE_BUILD_TYPE=Release"
             )
             environment("JAVA_HOME", System.getProperty("java.home"))
         }
-        exec {
+        project.exec {
             commandLine("cmake", "--build", buildDirectory.absolutePath, "--config", "Release")
         }
     }
