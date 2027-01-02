@@ -54,7 +54,7 @@ PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("(
 MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
 
 # Compose Desktop is a JVM candidate, so Android minSdk facts do not apply to it.
-NON_ANDROID_MODULES = {":rpastrology-desktop"}
+NON_ANDROID_MODULES = {":rpastrology-desktop", ":sitekanakku-desktop"}
 CONVENTION_PLUGIN_SOURCE = (
     ROOT / "build-logic/src/main/kotlin/RpAndroidApplicationConventionPlugin.kt"
 )

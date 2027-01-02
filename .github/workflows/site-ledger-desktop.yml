@@ -1,0 +1,310 @@
+name: Site Ledger Desktop candidate and release
+
+# The repository-checks workflow owns the pull_request trigger. Pushes and
+# manual runs execute the same candidate on Windows and Linux. Publication is
+# opt-in and never changes the Android release or its catalogues.
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "sitekanakku/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - ".github/workflows/site-ledger-desktop.yml"
+      - "tools/site_ledger_desktop_*"
+      - "tools/tests/test_site_ledger_desktop_*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Build and publish the dedicated Site Ledger Desktop GitHub release"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {contents: read}
+
+jobs:
+  desktop:
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-')) || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[sitekanakku-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-sitekanakku') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[site-ledger-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-site-ledger') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[ledger-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-ledger') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with:
+          distribution: temurin
+          java-version: "17"
+          problem-matcher: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v6 (SHA-pinned)
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Check reproducible assets and repository contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/site_ledger_desktop_assets.py --check
+          python3 -m unittest tools.tests.test_version_catalog
+          python3 -m unittest tools.tests.test_site_ledger_desktop_candidate
+          python3 -m unittest tools.tests.test_site_ledger_desktop_release
+
+      - name: Run JVM tests, render screenshots, and build packages
+        shell: bash
+        run: |
+          set -o pipefail
+          tasks=":sitekanakku-desktop:test :sitekanakku-desktop:createDistributable"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            tasks="$tasks :sitekanakku-desktop:packageMsi"
+          else
+            tasks="$tasks :sitekanakku-desktop:packageDeb"
+          fi
+          gradle $tasks --no-daemon --stacktrace 2>&1 | tee desktop-build.log
+
+      - name: Report Gradle failure details
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          results = Path("sitekanakku/desktop/build/test-results/test")
+          for report in sorted(results.glob("TEST-*.xml")):
+              root = ET.parse(report).getroot()
+              for case in root.iter("testcase"):
+                  for failure in list(case.findall("failure")) + list(case.findall("error")):
+                      message = failure.attrib.get("message", "").replace("\r", " ").replace("\n", " | ")
+                      detail = (failure.text or "").replace("\r", " ").replace("\n", " | ")
+                      print(f"::error title={case.attrib.get('classname')}.{case.attrib.get('name')}::{message} | {detail[:12000]}")
+          path = Path("desktop-build.log")
+          lines = path.read_text(errors="replace").splitlines() if path.exists() else []
+          hits = [line for line in lines if line.startswith("e: ") or
+                  any(word in line.lower() for word in ("what went wrong", "failed", "exception", "could not", "error:"))]
+          for line in (hits[-45:] if hits else lines[-120:]):
+              clean = line[:1800].replace("%", "%25").replace("\r", " ").replace("\n", " ")
+              print("::error title=Site Ledger desktop Gradle::" + clean)
+          PY
+
+      - name: Upload desktop build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-build-log-${{ matrix.os }}
+          path: desktop-build.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload JVM test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-test-results-${{ matrix.os }}
+          path: sitekanakku/desktop/build/test-results/test/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stage portable runnable app image
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_root=sitekanakku/desktop/build/compose/binaries/main/app
+          test -d "$app_root"
+          app_image="$(find "$app_root" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$app_image"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            archive=Site-Ledger-Desktop-windows-x64.zip
+          else
+            archive=Site-Ledger-Desktop-linux-x64.tar.gz
+          fi
+          rm -rf sitekanakku/desktop/build/bundle
+          mkdir -p sitekanakku/desktop/build/bundle
+          cp -R "$app_image/." sitekanakku/desktop/build/bundle/
+          cp sitekanakku/desktop/README.md sitekanakku/desktop/build/bundle/README.md
+          cp LICENSE sitekanakku/desktop/build/bundle/LICENSE
+          echo "archive=$archive" >> "$GITHUB_ENV"
+
+      - name: Package portable candidate archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import tarfile
+          import zipfile
+          source = Path("sitekanakku/desktop/build/bundle")
+          archive = Path(os.environ["archive"])
+          if os.environ["RUNNER_OS"] == "Windows":
+              with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+                  for file in sorted(source.rglob("*")):
+                      if file.is_file():
+                          output.write(file, file.relative_to(source))
+          else:
+              with tarfile.open(archive, "w:gz") as output:
+                  output.add(source, arcname=".")
+          print(f"created {archive} ({archive.stat().st_size} bytes)")
+          PY
+
+      - name: Stage native installer and app image
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=sitekanakku/desktop/build/packages
+          rm -rf "$packages"
+          mkdir -p "$packages"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            installer="$(find sitekanakku/desktop/build/compose/binaries -type f -name '*.msi' | head -n 1)"
+            cp "$installer" "$packages/Site-Ledger-Desktop-1.0-windows-x64.msi"
+            installer="$packages/Site-Ledger-Desktop-1.0-windows-x64.msi"
+          else
+            installer="$(find sitekanakku/desktop/build/compose/binaries -type f -name '*.deb' | head -n 1)"
+            cp "$installer" "$packages/Site-Ledger-Desktop-1.0-linux-x64.deb"
+            installer="$packages/Site-Ledger-Desktop-1.0-linux-x64.deb"
+          fi
+          test -s "$installer"
+          app_root=sitekanakku/desktop/build/compose/binaries/main/app
+          app_image="$(find "$app_root" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$app_image"
+          echo "installer=$installer" >> "$GITHUB_ENV"
+          echo "app_image=$app_image" >> "$GITHUB_ENV"
+
+      - name: Validate tests, screenshots, icons, runtime and installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then platform=windows; else platform=ubuntu; fi
+          python3 tools/site_ledger_desktop_candidate.py \
+            --test-results sitekanakku/desktop/build/test-results/test \
+            --screenshots sitekanakku/desktop/build/screenshots \
+            --archive "$archive" --platform "$platform" \
+            --installer "$installer" --app-image "$app_image" \
+            2>&1 | tee desktop-validation.log
+
+      - name: Upload English Tamil and dark screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-screenshots-${{ matrix.os }}
+          path: sitekanakku/desktop/build/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload portable desktop candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-bundle-${{ matrix.os }}
+          path: ${{ env.archive }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload native desktop installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-installer-${{ matrix.os }}
+          path: ${{ env.installer }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish dedicated Site Ledger Desktop release
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+    needs: desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out release metadata and notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          persist-credentials: false
+
+      - name: Download validated Windows MSI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-installer-windows-latest
+          path: release-input/windows-installer
+      - name: Download validated Windows portable bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-bundle-windows-latest
+          path: release-input/windows-bundle
+      - name: Download validated Linux DEB
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-installer-ubuntu-latest
+          path: release-input/linux-installer
+      - name: Download validated Linux portable bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: site-ledger-desktop-bundle-ubuntu-latest
+          path: release-input/linux-bundle
+
+      - name: Stage exact x64 assets and SHA-256 manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          desktop = Path('sitekanakku/desktop/build.gradle.kts').read_text(encoding='utf-8')
+          android = Path('sitekanakku/app/build.gradle.kts').read_text(encoding='utf-8')
+          desktop_version = re.search(r'packageVersion = "([^"]+)"', desktop).group(1)
+          android_version = re.search(r'versionName = "([^"]+)"', android).group(1)
+          android_code = re.search(r'versionCode = ([0-9]+)', android).group(1)
+          if desktop_version != android_version or android_code != '1':
+              raise SystemExit(f'Desktop/Android version mismatch: {desktop_version} vs {android_version}/{android_code}')
+          print(desktop_version)
+          PY
+          )"
+          test "$version" = "1.0"
+          python3 tools/site_ledger_desktop_release.py \
+            --windows-installer release-input/windows-installer \
+            --windows-bundle release-input/windows-bundle \
+            --linux-installer release-input/linux-installer \
+            --linux-bundle release-input/linux-bundle \
+            --output release --version "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_ENV"
+
+      - name: Verify separate Android signing policy is unchanged
+        shell: bash
+        run: python3 tools/verify_release_signing_policy.py --fresh-install
+
+      - name: Publish dedicated tag and four packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$version"
+          tag="site-ledger-desktop-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Dedicated release $tag already exists; refusing to overwrite it"
+            exit 1
+          fi
+          test -f sitekanakku/desktop/RELEASE-NOTES.md
+          (
+            cd release
+            gh release create "$tag" \
+              "Site-Ledger-Desktop-$version-windows-x64.msi" \
+              "Site-Ledger-Desktop-$version-windows-x64.zip" \
+              "Site-Ledger-Desktop-$version-linux-x64.deb" \
+              "Site-Ledger-Desktop-$version-linux-x64.tar.gz" \
+              SHA256SUMS.txt \
+              --target "$GITHUB_SHA" \
+              --title "Site Ledger Desktop $version" \
+              --notes-file ../sitekanakku/desktop/RELEASE-NOTES.md
+          )
+          echo "PUBLISHED $tag"

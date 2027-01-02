@@ -85,6 +85,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "voiceengine-audition.yml": ("voiceengine",),
     "animalvoice-candidate.yml": ("animalvoice",),
     "sitekanakku-candidate.yml": ("sitekanakku",),
+    "site-ledger-desktop.yml": ("sitekanakku", "site-ledger", "ledger"),
 }
 
 # The stable release workflows: workflow -> other markers that also start it. A push starts

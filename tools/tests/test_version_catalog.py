@@ -59,6 +59,7 @@ MIGRATED_MODULES = {
     "rpastrology": ROOT / "rpastrology/app/build.gradle.kts",
     "rpastrology-desktop": ROOT / "rpastrology/desktop/build.gradle.kts",
     "sitekanakku": ROOT / "sitekanakku/app/build.gradle.kts",
+    "sitekanakku-desktop": ROOT / "sitekanakku/desktop/build.gradle.kts",
 }
 
 # The exact literal coordinates allowed in migrated files, pinned so the set

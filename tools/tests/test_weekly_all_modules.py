@@ -29,7 +29,7 @@ TASK = re.compile(
 )
 
 # The desktop candidate is a JVM application, not an Android variant module.
-JVM_MODULES = {"rpastrology-desktop"}
+JVM_MODULES = {"rpastrology-desktop", "sitekanakku-desktop"}
 
 
 def settings_modules():
