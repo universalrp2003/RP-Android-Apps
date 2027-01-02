@@ -29,6 +29,18 @@ application {
     mainClass.set("com.universalrp.rpastrology.desktop.MainKt")
 }
 
+// Compose Multiplatform publishes empty runtime alias jars beside the real
+// AndroidX desktop jars with identical filenames. Keep the real classes and
+// omit only the alias files; do not broadly discard duplicate dependencies.
+distributions.main.contents {
+    eachFile {
+        val isComposeRuntimeAlias = file.path.contains("org.jetbrains.compose.runtime") &&
+            (file.name.startsWith("runtime-desktop-") ||
+                file.name.startsWith("runtime-saveable-desktop-"))
+        if (isComposeRuntimeAlias) exclude()
+    }
+}
+
 dependencies {
     implementation(compose.runtime)
     implementation(compose.foundation)
