@@ -94,7 +94,7 @@ object DesktopLedgerActions {
         require(data.attendanceEntries.none { it.roleId == roleId }) {
             "Role has attendance history; archive it instead"
         }
-        return data.copy(roles = data.roles.filterNot { it.roleId == roleId })
+        return data.copy(roles = data.roles.filterNot { it.id == roleId })
     }
 
     /** Add a cash row through the same validation as the Android action. */
