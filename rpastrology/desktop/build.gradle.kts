@@ -48,22 +48,23 @@ val nativeOutput = layout.buildDirectory.dir("native")
 val cppDirectory = rootProject.file("rpastrology/app/src/main/cpp")
 
 /** Build the exact same C translation units as the Android NDK build. */
-val nativeSwissEph = tasks.register("nativeSwissEph") {
+val nativeSwissEphConfigure = tasks.register<Exec>("nativeSwissEphConfigure") {
     inputs.files(fileTree(cppDirectory))
     outputs.dir(nativeOutput)
-    doLast {
-        val buildDirectory = nativeOutput.get().asFile
-        project.exec {
-            commandLine(
-                "cmake", "-S", cppDirectory.absolutePath, "-B", buildDirectory.absolutePath,
-                "-DCMAKE_BUILD_TYPE=Release"
-            )
-            environment("JAVA_HOME", System.getProperty("java.home"))
-        }
-        project.exec {
-            commandLine("cmake", "--build", buildDirectory.absolutePath, "--config", "Release")
-        }
-    }
+    val buildDirectory = nativeOutput.get().asFile
+    commandLine(
+        "cmake", "-S", cppDirectory.absolutePath, "-B", buildDirectory.absolutePath,
+        "-DCMAKE_BUILD_TYPE=Release"
+    )
+    environment("JAVA_HOME", System.getProperty("java.home"))
+}
+
+val nativeSwissEph = tasks.register<Exec>("nativeSwissEph") {
+    dependsOn(nativeSwissEphConfigure)
+    inputs.files(fileTree(cppDirectory))
+    outputs.dir(nativeOutput)
+    val buildDirectory = nativeOutput.get().asFile
+    commandLine("cmake", "--build", buildDirectory.absolutePath, "--config", "Release")
 }
 
 tasks.withType<Test> {
