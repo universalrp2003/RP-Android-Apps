@@ -95,14 +95,6 @@ compose.desktop {
     }
 }
 
-// Compose Multiplatform publishes empty runtime alias jars beside the real
-// AndroidX desktop jars. Exclude only those aliases from the runtime classpath;
-// the AndroidX artifacts remain present with their actual implementation.
-configurations.all {
-    exclude(group = "org.jetbrains.compose.runtime", module = "runtime-desktop")
-    exclude(group = "org.jetbrains.compose.runtime", module = "runtime-saveable-desktop")
-}
-
 dependencies {
     implementation(compose.runtime)
     implementation(compose.foundation)

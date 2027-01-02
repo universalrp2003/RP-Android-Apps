@@ -246,16 +246,16 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.sky
 
 private fun projectSkyLabels(controller: DesktopController, width: Float, height: Float): List<ProjectedLabel> {
     val snapshot = controller.sky ?: return emptyList()
-    val basis = SkyProjectionEngine.yawPitchBasis(controller.camera.skyYaw, controller.camera.skyPitch)
+    val basis = controller.camera.skyBasis()
     val scale = minOf(width, height) * 0.38f * controller.camera.skyZoom
     val centerX = width / 2f + controller.camera.skyPanX * width
     val centerY = height / 2f + controller.camera.skyPanY * height
     return snapshot.planets.map { planet ->
         val v = planet.dome
-        val right = v.x * basis.first.x + v.y * basis.first.y + v.z * basis.first.z
-        val up = v.x * basis.second.x + v.y * basis.second.y + v.z * basis.second.z
+        val right = (v.x * basis.first.x + v.y * basis.first.y + v.z * basis.first.z).toFloat()
+        val up = (v.x * basis.second.x + v.y * basis.second.y + v.z * basis.second.z).toFloat()
         val forward = v.x * basis.third.x + v.y * basis.third.y + v.z * basis.third.z
-        val perspective = 3.4f / (3.4f - forward).coerceAtLeast(0.45f)
+        val perspective = (3.4 / (3.4 - forward).coerceAtLeast(0.45)).toFloat()
         ProjectedLabel(
             planet.graha.name(controller.tamil), centerX + right * perspective * scale,
             centerY - up * perspective * scale,
@@ -280,11 +280,13 @@ private fun solarPoint(
         p = SkyProjectionEngine.Vec3((p.x * k).toFloat().toDouble(), (p.y * k).toFloat().toDouble(), (p.z * k).toFloat().toDouble())
     }
     val projected = SolarSystemEngine.projectTilted(p, controller.camera.solarYaw, controller.camera.solarTilt)
-    val base = minOf(width, height) / (2.15f * SolarSystemEngine.RING_OUTER_AU)
+    val base = (minOf(width, height) / (2.15 * SolarSystemEngine.RING_OUTER_AU)).toFloat()
     val zoom = controller.camera.solarZoom
+    val screenX = projected.first.toFloat() * base * zoom
+    val screenY = projected.second.toFloat() * base * zoom
     return SolarPoint(
-        width / 2f + (projected.first * base * zoom + controller.camera.solarPanX * width),
-        height / 2f - (projected.second * base * zoom + controller.camera.solarPanY * height),
+        width / 2f + screenX + controller.camera.solarPanX * width,
+        height / 2f - screenY - controller.camera.solarPanY * height,
         projected.third.toFloat()
     )
 }
@@ -350,9 +352,12 @@ private fun drawSolarSystem(scope: androidx.compose.ui.graphics.drawscope.DrawSc
     with(scope) {
         drawRect(Color(0xFF071225))
         val frame = controller.solar ?: return
-        val center = Offset(width / 2f + controller.camera.solarPanX * width, height / 2f + controller.camera.solarPanY * height)
-        val base = minOf(width, height) / (2.15f * SolarSystemEngine.RING_OUTER_AU)
-        val ringRadius = SolarSystemEngine.RING_INNER_AU * base * controller.camera.solarZoom
+        val center = Offset(
+            width / 2f + controller.camera.solarPanX * width,
+            height / 2f - controller.camera.solarPanY * height
+        )
+        val base = (minOf(width, height) / (2.15 * SolarSystemEngine.RING_OUTER_AU)).toFloat()
+        val ringRadius = (SolarSystemEngine.RING_INNER_AU.toFloat() * base * controller.camera.solarZoom).toFloat()
         drawCircle(Color(0xFFFFD580).copy(alpha = 0.65f), center = center, radius = ringRadius,
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
         drawCircle(Color(0xFF4D638E), center = center, radius = ringRadius * 1.09f,

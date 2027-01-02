@@ -259,11 +259,11 @@ data class DesktopCamera(
 
     fun rotate(view: View, dx: Float, dy: Float) {
         if (view == View.SOLAR) {
-            solarYaw += dx * 0.35
-            solarTilt = (solarTilt + dy * 0.25).coerceIn(0.0, 68.0)
+            solarYaw += dx.toDouble() * 0.35
+            solarTilt = (solarTilt + dy.toDouble() * 0.25).coerceIn(0.0, 68.0)
         } else {
-            skyYaw += dx * 0.35
-            skyPitch = (skyPitch + dy * 0.25).coerceIn(-85.0, 85.0)
+            skyYaw += dx.toDouble() * 0.35
+            skyPitch = (skyPitch + dy.toDouble() * 0.25).coerceIn(-85.0, 85.0)
         }
     }
 
@@ -310,12 +310,18 @@ data class DesktopCamera(
             skyPanX = anchored.first
             skyPanY = anchored.second
             val rotation = SkyProjectionEngine.anchoredSkyRotation(relX, relY, ratio)
-            skyYaw += rotation.first.toDouble()
-            skyPitch = (skyPitch + rotation.second.toDouble()).coerceIn(-85.0, 85.0)
+            // anchoredSkyRotation returns radians; the desktop camera model
+            // stores degrees so its clamps and drag semantics stay consistent.
+            skyYaw += Math.toDegrees(rotation.first.toDouble())
+            skyPitch = (skyPitch + Math.toDegrees(rotation.second.toDouble())).coerceIn(-85.0, 85.0)
             skyZoom = new
         }
         return new
     }
+
+    /** Shared dome basis with the desktop camera's degree-based angles. */
+    fun skyBasis(): Triple<SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3, SkyProjectionEngine.Vec3> =
+        SkyProjectionEngine.yawPitchBasis(Math.toRadians(skyYaw), Math.toRadians(skyPitch))
 
     fun reset(view: View) {
         if (view == View.SOLAR) {

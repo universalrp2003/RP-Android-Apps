@@ -64,8 +64,11 @@ class DesktopPhase2Test {
         assertTrue(file.readText().contains("\"date\":\"1981-08-13\""))
         assertTrue(DesktopPaths.chartsFile("Windows 11").path.replace('\\', '/')
             .endsWith("/RP Astrology/charts.json"))
-        assertTrue(DesktopPaths.chartsFile("Linux").path.replace('\\', '/')
-            .endsWith("/.config/rp-astrology/charts.json"))
+        val linuxPath = DesktopPaths.chartsFile("Linux").path.replace('\\', '/')
+        assertTrue(linuxPath.endsWith("/rp-astrology/charts.json"))
+        if (System.getenv("XDG_CONFIG_HOME").isNullOrBlank()) {
+            assertTrue(linuxPath.endsWith("/.config/rp-astrology/charts.json"))
+        }
     }
 
     @Test
@@ -99,6 +102,13 @@ class DesktopPhase2Test {
         camera.reset(DesktopCamera.View.SOLAR)
         assertEquals(1f, camera.solarZoom, 0.0f)
         assertEquals(52.0, camera.solarTilt, 0.0)
+        camera.skyYaw = 20.0
+        camera.skyPitch = 30.0
+        val expectedBasis = SkyProjectionEngine.yawPitchBasis(
+            Math.toRadians(20.0), Math.toRadians(30.0)
+        )
+        assertEquals(expectedBasis.first.x, camera.skyBasis().first.x, 0.000001)
+        assertEquals(expectedBasis.second.y, camera.skyBasis().second.y, 0.000001)
         val start = Instant.parse("2024-01-01T00:00:00Z")
         assertEquals(Instant.parse("2024-01-03T00:00:00Z"),
             DesktopCamera.playbackInstant(start, 1.0, 2.0))
