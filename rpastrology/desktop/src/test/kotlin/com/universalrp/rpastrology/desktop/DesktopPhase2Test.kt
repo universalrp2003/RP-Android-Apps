@@ -16,6 +16,7 @@ import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.font.PDType0Font
 import org.apache.pdfbox.text.PDFTextStripper
@@ -130,13 +131,13 @@ class DesktopPhase2Test {
         exporter.horoscope(chart, null, true, tamil)
         assertTrue(english.length() > 1000)
         assertTrue(tamil.length() > 1000)
-        PDDocument.load(english).use { document ->
+        Loader.loadPDF(english).use { document ->
             val text = PDFTextStripper().getText(document)
             assertTrue(text.contains("Ramesh Prathap"))
             assertTrue(text.contains("Planetary Longitudes"))
             assertEmbeddedFont(document)
         }
-        PDDocument.load(tamil).use { document ->
+        Loader.loadPDF(tamil).use { document ->
             val text = PDFTextStripper().getText(document)
             assertTrue(text.contains("பிறப்பு"))
             assertEmbeddedFont(document)
@@ -156,7 +157,7 @@ class DesktopPhase2Test {
             PoruthamEngine.overallSummary(ten, stellar, kp))
         val output = File(directory, "porutham.pdf")
         DesktopPdfExporter().porutham(data, false, output)
-        PDDocument.load(output).use { document ->
+        Loader.loadPDF(output).use { document ->
             val text = PDFTextStripper().getText(document)
             assertTrue(text.contains("Overall Verdict"))
             assertTrue(text.contains("Ten Porutham"))
