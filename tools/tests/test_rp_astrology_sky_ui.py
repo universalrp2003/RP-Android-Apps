@@ -132,8 +132,37 @@ class SkyUiContractTest(unittest.TestCase):
         engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
         self.assertIn("fun labelVisible(", engine)
         self.assertIn("fun compactNudgedLabels(", engine)
-        self.assertIn("ringInnerR * 0.851f", code)
+        # Ring geometry now lives in AU in the engine (owner upgrade):
+        # RING_INNER_AU = AU_MAX / 0.851 keeps Saturn's aphelion at the
+        # same ~0.84 of the ring-inner radius as the old ringInnerR pin.
+        self.assertIn("RING_INNER_AU", code)
+        self.assertIn("AU_MAX / 0.851", engine)
         self.assertIn("body == SolarBody.SATURN ||", code)
+
+    def test_solar_camera_upgrade_is_pinned(self):
+        # Owner upgrade: 0.7-16 pinch (+deep while following), free pan,
+        # Focus/Follow (re-tap chip, double-tap body, info-strip pill),
+        # Reset glide, 2D/3D perspective tilt with depth-sorted layers,
+        # and the shared procedural planet renderer in both views.
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("fun pinchZoom(", engine)
+        self.assertIn("fun focusZoomFor(", engine)
+        self.assertIn("fun projectTilted(", engine)
+        self.assertIn("fun discRadiusPx(", engine)
+        self.assertIn("fun detailForZoom(", engine)
+        self.assertIn("SolarSystemEngine.pinchZoom(", code)
+        self.assertIn("SolarSystemEngine.focusZoomFor(", code)
+        self.assertIn("solarFocusBody(body)", code)
+        self.assertIn("onDoubleTapBody", code)
+        self.assertIn("solarResetView()", code)
+        self.assertIn("fsSolar3D", code)
+        self.assertIn("drawProceduralBody(", code)
+        self.assertIn("drawProceduralSun(", code)
+        self.assertIn("drawSaturnRings(", code)
+        self.assertIn("drawTerminatorShell(", code)
+        # Sky telescope zoom range pinned in the full-screen handler.
+        self.assertIn("coerceIn(1f, 10f)", code)
 
     def test_clock_field_reuses_the_shared_parsers(self):
         field = (MODULE / "ui" / "ClockTimeField.kt").read_text(encoding="utf-8")

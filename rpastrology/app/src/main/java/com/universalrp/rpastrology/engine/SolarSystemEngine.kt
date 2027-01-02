@@ -6,6 +6,7 @@ import kotlin.math.asin
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
@@ -62,6 +63,12 @@ object SolarSystemEngine {
     const val CRORE_KM_PER_AU = AU_KM / KM_PER_CRORE
     /** Frame edge for true scale: Saturn's aphelion is ≈ 10.07 AU. */
     const val AU_MAX = 10.2
+    /**
+     * Zodiac-ring radii in AU: Saturn's aphelion (0.987 × AU_MAX) sits at
+     * ~0.84 × the ring-inner radius, leaving a clean margin inside the ring.
+     */
+    const val RING_INNER_AU = AU_MAX / 0.851
+    const val RING_OUTER_AU = RING_INNER_AU * 1.09
     /** GM_sun in AU³/day² (Gaussian constant squared). */
     const val MU_SUN_AU_DAY = 0.0002959122082855912
     /** GM_earth in AU³/day², derived from 398600.4418 km³/s². */
@@ -88,11 +95,15 @@ object SolarSystemEngine {
         val velAuDay: SkyProjectionEngine.Vec3
     )
 
-    /** Kepler ellipse: elements plus the drawn polyline (AU, sidereal x/y). */
+    /**
+     * Kepler ellipse: elements plus the drawn polyline as true 3D ecliptic
+     * points (AU, sidereal frame) so the canvas can tilt-project them with
+     * real orbital inclination and depth-sort the arcs.
+     */
     data class Orbit(
         val semiMajorAxisAu: Double,
         val eccentricity: Double,
-        val pointsAu: List<Pair<Double, Double>>
+        val points: List<SkyProjectionEngine.Vec3>
     )
 
     /** Everything the planetarium canvas draws for one instant. */
@@ -101,8 +112,8 @@ object SolarSystemEngine {
         val ayanamsaDeg: Double,
         val states: Map<SolarBody, BodyState>,
         val orbits: Map<SolarBody, Orbit>,
-        /** Moon's Earth-relative orbit as absolute heliocentric AU points. */
-        val moonOrbitAu: List<Pair<Double, Double>>
+        /** Moon's Earth-relative orbit as absolute heliocentric 3D points. */
+        val moonOrbit: List<SkyProjectionEngine.Vec3>
     ) {
         fun state(body: SolarBody): BodyState = states.getValue(body)
 
@@ -132,6 +143,94 @@ object SolarSystemEngine {
             ScaleMode.TRUE -> frac * maxRadiusPx
             ScaleMode.COMPACT -> maxRadiusPx * frac.toDouble().pow(COMPACT_EXPONENT).toFloat()
         }
+    }
+
+    /**
+     * Radial compression factor for the compact scale: screen radius grows
+     * as (au/AU_MAX)^0.42, i.e. projected coordinates scale by this factor
+     * (1.0 at the frame edge, ≈3.85 at 1 AU). TRUE scale is always 1.0.
+     */
+    fun radialCompressK(au: Double, mode: ScaleMode): Double {
+        if (mode == ScaleMode.TRUE || au < 1e-9) return 1.0
+        return (au / AU_MAX).pow(COMPACT_EXPONENT - 1.0)
+    }
+
+    /**
+     * Tilted top-view projection of an ecliptic point: yaw around the
+     * ecliptic pole, then tilt from top-down (0°) toward edge-on (68°).
+     * Returns (screenRight, screenUp, depthTowardViewer) in AU units;
+     * depth drives the painter's sort (larger = nearer the viewer).
+     */
+    fun projectTilted(
+        p: SkyProjectionEngine.Vec3,
+        yawDeg: Double,
+        tiltDeg: Double
+    ): Triple<Double, Double, Double> {
+        val yaw = Math.toRadians(yawDeg)
+        val tilt = Math.toRadians(tiltDeg)
+        val xr = p.x * cos(yaw) - p.y * sin(yaw)
+        val yr = p.x * sin(yaw) + p.y * cos(yaw)
+        val u = xr
+        val v = yr * cos(tilt) - p.z * sin(tilt)
+        val w = yr * sin(tilt) + p.z * cos(tilt)
+        return Triple(u, v, w)
+    }
+
+    /**
+     * Pinch-zoom bounds: 0.7×..16× around the Sun; while following a
+     * focused body the range extends so Earth/Moon neighbourhoods (which
+     * need >1000× at system scale) stay pinchable.
+     */
+    fun pinchZoom(current: Float, change: Float, following: Boolean): Float {
+        val maxZ = if (following) 6000f else 16f
+        return (current * change).coerceIn(0.7f, maxZ)
+    }
+
+    /**
+     * Zoom (relative to the fit-all 1× view) that frames [body]'s
+     * neighbourhood: Earth/Moon fit by their true separation so the Moon's
+     * orbit fills a good part of the screen; the other planets by a fixed
+     * comfortable magnification. [basePxPerAU1] is px-per-AU at zoom 1.
+     */
+    fun focusZoomFor(
+        body: SolarBody,
+        mode: ScaleMode,
+        basePxPerAU1: Double,
+        baseRpx: Double,
+        moonSepAu: Double
+    ): Float {
+        val sep = moonSepAu.coerceAtLeast(1e-6)
+        val targetPxPerAU = when (body) {
+            SolarBody.MOON -> (baseRpx * 0.36) / sep
+            SolarBody.EARTH -> (baseRpx * 0.30) / sep
+            else -> basePxPerAU1 * when (body) {
+                SolarBody.MERCURY -> 7.0
+                SolarBody.VENUS -> 6.0
+                SolarBody.MARS -> 5.0
+                SolarBody.JUPITER -> 3.0
+                SolarBody.SATURN -> 2.6
+                else -> 3.0
+            }
+        }
+        var zoom = (targetPxPerAU / basePxPerAU1).toFloat()
+        if (mode == ScaleMode.COMPACT && (body == SolarBody.EARTH || body == SolarBody.MOON)) {
+            // Compact compression already magnifies the 1 AU neighbourhood.
+            zoom /= radialCompressK(1.0, ScaleMode.COMPACT).toFloat()
+        }
+        return zoom.coerceIn(1.2f, 6000f)
+    }
+
+    /** Procedural disc growth with zoom: gentle power law, clamped. */
+    fun discRadiusPx(basePx: Float, zoomRel: Float): Float {
+        val g = zoomRel.coerceAtLeast(0.01f).toDouble().pow(0.35)
+        val grown = basePx.toDouble() * g
+        return grown.coerceIn(basePx.toDouble() * 0.85, basePx.toDouble() * 5.5).toFloat()
+    }
+
+    /** 0 at fit-all zoom, 1 from 6× up: drives disc → shaded-sphere detail. */
+    fun detailForZoom(zoomRel: Float): Float {
+        if (zoomRel <= 1f) return 0f
+        return (ln(zoomRel.toDouble()) / ln(6.0)).toFloat().coerceIn(0f, 1f)
     }
 
     /** Inner-system bodies whose labels can crowd near the Sun. */
@@ -263,7 +362,7 @@ object SolarSystemEngine {
             // the canvas always receives a sane polyline.
             val pts = (0 until samples).map { i ->
                 val ang = 2.0 * PI * i / samples
-                (r * cos(ang)) to (r * sin(ang))
+                SkyProjectionEngine.Vec3(r * cos(ang), r * sin(ang), 0.0)
             }
             return Orbit(r, 0.0, pts)
         }
@@ -272,15 +371,18 @@ object SolarSystemEngine {
         val peri = if (e > 1e-6) scale(eVec, 1.0 / e) else scale(pos, 1.0 / r)
         val quad = cross(scale(h, 1.0 / hLen), peri)
         val param = a * (1.0 - e * e)
-        val points = ArrayList<Pair<Double, Double>>(samples)
+        val points = ArrayList<SkyProjectionEngine.Vec3>(samples)
         for (i in 0 until samples) {
             val nu = 2.0 * PI * i / samples
             val along = param / (1.0 + e * cos(nu))
             val alongCos = along * cos(nu)
             val alongSin = along * sin(nu)
             points.add(
-                (peri.x * alongCos + quad.x * alongSin) to
-                    (peri.y * alongCos + quad.y * alongSin)
+                SkyProjectionEngine.Vec3(
+                    peri.x * alongCos + quad.x * alongSin,
+                    peri.y * alongCos + quad.y * alongSin,
+                    peri.z * alongCos + quad.z * alongSin
+                )
             )
         }
         return Orbit(a, e, points)
@@ -329,10 +431,8 @@ object SolarSystemEngine {
         val moonRelOrbit = orbitFromState(
             moonGeo.posAu, moonGeo.velAuDay, MU_EARTH_AU_DAY, samples = 48
         )
-        val moonOrbitAu = moonRelOrbit.pointsAu.map { (x, y) ->
-            (earth.posAu.x + x) to (earth.posAu.y + y)
-        }
-        return SolarFrame(jdUt, ayanamsaDeg, states, orbits, moonOrbitAu)
+        val moonOrbit = moonRelOrbit.points.map { rel -> add(earth.posAu, rel) }
+        return SolarFrame(jdUt, ayanamsaDeg, states, orbits, moonOrbit)
     }
 
     private fun norm(v: SkyProjectionEngine.Vec3): Double = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)

@@ -60,9 +60,9 @@ class SolarSystemEngineTest {
         )
         close(1.0, orbit.semiMajorAxisAu, 0.005, "circular a")
         assertTrue("circular e < 0.01, was ${orbit.eccentricity}", orbit.eccentricity < 0.01)
-        assertEquals(72, orbit.pointsAu.size)
-        for ((x, y) in orbit.pointsAu) {
-            val r = sqrt(x * x + y * y)
+        assertEquals(72, orbit.points.size)
+        for (pt in orbit.points) {
+            val r = sqrt(pt.x * pt.x + pt.y * pt.y)
             assertTrue("radius $r near 1", r in 0.98..1.02)
         }
     }
@@ -77,7 +77,7 @@ class SolarSystemEngineTest {
         )
         close(1.5, orbit.semiMajorAxisAu, 0.02, "elliptical a")
         close(0.3, orbit.eccentricity, 0.02, "elliptical e")
-        val radii = orbit.pointsAu.map { (x, y) -> sqrt(x * x + y * y) }
+        val radii = orbit.points.map { sqrt(it.x * it.x + it.y * it.y) }
         close(1.05, radii.min(), 0.01, "perihelion")
         close(1.95, radii.max(), 0.01, "aphelion")
     }
@@ -100,7 +100,7 @@ class SolarSystemEngineTest {
         assertTrue(frame.orbits.containsKey(SolarBody.EARTH))
         assertTrue(frame.orbits.containsKey(SolarBody.MARS))
         assertFalse(frame.orbits.containsKey(SolarBody.MOON))
-        assertEquals(48, frame.moonOrbitAu.size)
+        assertEquals(48, frame.moonOrbit.size)
     }
 
     @Test
@@ -187,5 +187,78 @@ class SolarSystemEngineTest {
         // Exactly 25° apart is NOT closer than 25°: no nudge.
         val edge = mapOf(SolarBody.MERCURY to 0.0, SolarBody.VENUS to 25.0)
         assertTrue(SolarSystemEngine.compactNudgedLabels(edge).isEmpty())
+    }
+
+    @Test
+    fun tiltedProjectionBasics() {
+        val p = SkyProjectionEngine.Vec3(1.0, 0.0, 0.0)
+        // Top-down, no yaw: identity (x right, y up, z toward viewer).
+        val flat = SolarSystemEngine.projectTilted(p, 0.0, 0.0)
+        close(1.0, flat.first, 1e-9, "flat u")
+        close(0.0, flat.second, 1e-9, "flat v")
+        close(0.0, flat.third, 1e-9, "flat w")
+        // Edge-on (90°): the ecliptic y axis becomes pure depth.
+        val edge = SolarSystemEngine.projectTilted(SkyProjectionEngine.Vec3(0.0, 1.0, 0.0), 0.0, 90.0)
+        close(0.0, edge.first, 1e-9, "edge u")
+        close(0.0, edge.second, 1e-9, "edge v foreshortened away")
+        close(1.0, edge.third, 1e-9, "edge depth")
+        // Yaw 90° rotates +x onto +y (matches lon + 90 on screen).
+        val yawed = SolarSystemEngine.projectTilted(p, 90.0, 0.0)
+        close(0.0, yawed.first, 1e-9, "yaw u")
+        close(1.0, yawed.second, 1e-9, "yaw v")
+        // Inclination: a point raised +z drops toward the viewer at tilt 68.
+        val raised = SolarSystemEngine.projectTilted(SkyProjectionEngine.Vec3(0.0, 0.0, 1.0), 0.0, 68.0)
+        assertTrue("raised point nearer", raised.third > 0.9)
+        assertTrue("raised point foreshortened up", raised.second < -0.9)
+    }
+
+    @Test
+    fun pinchZoomBounds() {
+        // Unfocused: 0.7..16.
+        close(0.7, SolarSystemEngine.pinchZoom(0.8f, 0.5f, false).toDouble(), 1e-6, "min zoom")
+        close(16.0, SolarSystemEngine.pinchZoom(10f, 3f, false).toDouble(), 1e-6, "max unfocused")
+        close(3.0, SolarSystemEngine.pinchZoom(2f, 1.5f, false).toDouble(), 1e-6, "in-range")
+        // Following a focused body unlocks deep zoom for Earth/Moon.
+        close(6000.0, SolarSystemEngine.pinchZoom(5000f, 2f, true).toDouble(), 1e-3, "max following")
+        close(300.0, SolarSystemEngine.pinchZoom(100f, 3f, true).toDouble(), 1e-3, "following in-range")
+    }
+
+    @Test
+    fun focusZoomScales() {
+        val basePxPerAU1 = 37.0
+        val baseR = 520.0
+        val sep = 0.00257
+        val moon = SolarSystemEngine.focusZoomFor(SolarBody.MOON, SolarSystemEngine.ScaleMode.TRUE, basePxPerAU1, baseR, sep)
+        val earth = SolarSystemEngine.focusZoomFor(SolarBody.EARTH, SolarSystemEngine.ScaleMode.TRUE, basePxPerAU1, baseR, sep)
+        val mars = SolarSystemEngine.focusZoomFor(SolarBody.MARS, SolarSystemEngine.ScaleMode.TRUE, basePxPerAU1, baseR, sep)
+        val saturn = SolarSystemEngine.focusZoomFor(SolarBody.SATURN, SolarSystemEngine.ScaleMode.TRUE, basePxPerAU1, baseR, sep)
+        assertTrue("Moon focus deep: $moon", moon in 1500f..2600f)
+        assertTrue("Earth focus deep: $earth", earth in 1200f..2200f)
+        assertTrue("Moon deeper than Earth", moon > earth)
+        close(5.0, mars.toDouble(), 1e-4, "Mars focus")
+        close(2.6, saturn.toDouble(), 1e-4, "Saturn focus")
+        assertTrue("planets much shallower than Earth/Moon neighbourhoods", earth > mars * 100f)
+        // Compact compression near 1 AU (≈3.85×) needs less zoom for Earth.
+        val earthCompact = SolarSystemEngine.focusZoomFor(SolarBody.EARTH, SolarSystemEngine.ScaleMode.COMPACT, basePxPerAU1, baseR, sep)
+        assertTrue("compact Earth zoom $earthCompact < true $earth", earthCompact < earth)
+        assertTrue("compact within 3..5x shallower", earthCompact in earth / 5f..earth / 3f)
+    }
+
+    @Test
+    fun discGrowthAndDetail() {
+        // Disc radius: gentle power growth, clamped to [0.85x, 5.5x].
+        close(100.0, SolarSystemEngine.discRadiusPx(100f, 1f).toDouble(), 1e-3, "disc at 1x")
+        assertTrue(SolarSystemEngine.discRadiusPx(100f, 16f) > 240f)
+        close(550.0, SolarSystemEngine.discRadiusPx(100f, 5000f).toDouble(), 1e-3, "disc clamped")
+        assertTrue(SolarSystemEngine.discRadiusPx(100f, 0.7f) < 100f)
+        // Detail: 0 at 1x, full by 6x.
+        close(0.0, SolarSystemEngine.detailForZoom(1f).toDouble(), 1e-6, "detail 1x")
+        close(1.0, SolarSystemEngine.detailForZoom(6f).toDouble(), 1e-6, "detail 6x")
+        close(1.0, SolarSystemEngine.detailForZoom(16f).toDouble(), 1e-6, "detail 16x")
+        assertTrue(SolarSystemEngine.detailForZoom(2f) in 0.3f..0.5f)
+        // Compression factor sanity.
+        close(1.0, SolarSystemEngine.radialCompressK(9.0, SolarSystemEngine.ScaleMode.TRUE), 1e-9, "true k")
+        close(1.0, SolarSystemEngine.radialCompressK(SolarSystemEngine.AU_MAX, SolarSystemEngine.ScaleMode.COMPACT), 1e-9, "compact edge k")
+        close(3.85, SolarSystemEngine.radialCompressK(1.0, SolarSystemEngine.ScaleMode.COMPACT), 0.05, "compact 1AU k")
     }
 }
