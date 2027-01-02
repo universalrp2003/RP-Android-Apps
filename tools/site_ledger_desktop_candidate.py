@@ -234,16 +234,17 @@ def _validate_file_map(files: dict[str, bytes], source: str) -> dict:
                and Path(name).name == "modules" and Path(name).parent.name == "lib"]
     base_licenses = [name for name in files if "runtime" in Path(name).parts
                      and "java.base" in Path(name).parts and Path(name).name == "LICENSE"]
-    require(len(launchers) == 1 and len(modules) == 1 and bool(base_licenses),
+    require(bool(launchers) and len(modules) == 1 and bool(base_licenses),
             f"{source}: incomplete bundled JRE")
-    require(len(files[modules[0]]) > 1024 and len(files[launchers[0]]) > 1024,
+    require(len(files[modules[0]]) > 1024 and
+            all(len(files[launcher]) > 1024 for launcher in launchers),
             f"{source}: bundled JRE files are unexpectedly small")
     licenses = [name for name in files if Path(name).name.lower() in
                 {"license", "copying", "copyright", "ofl.txt", "dejavusans-license.txt"}]
     require(bool(licenses), f"{source}: missing license notices")
     return {"source": source, "application_jar": application,
             "resources": sorted(REQUIRED_RESOURCES), "runtime_jars": sorted(runtime_jars),
-            "bundled_jre": {"launcher": launchers[0], "modules": modules[0]},
+            "bundled_jre": {"launchers": sorted(launchers), "modules": modules[0]},
             "licenses": sorted(licenses)}
 
 

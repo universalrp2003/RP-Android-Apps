@@ -31,8 +31,10 @@ class DesktopPdfExporter {
         return Fonts(tamil, fallback)
     }
 
+    // PDType0Font.hasGlyph inspects the descendant CID mapping and can return
+    // true for characters that showText cannot encode. Use the writing cmap.
     private fun supports(font: PDType0Font, codePoint: Int): Boolean =
-        codePoint > 0 && runCatching { font.hasGlyph(codePoint) }.getOrDefault(false)
+        codePoint > 0 && runCatching { font.cmapLookup.getGlyphId(codePoint) > 0 }.getOrDefault(false)
 
     private fun fontFor(codePoint: Int, fonts: Fonts): PDFont? = when {
         supports(fonts.tamil, codePoint) -> fonts.tamil
