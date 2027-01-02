@@ -233,6 +233,42 @@ object SolarSystemEngine {
         return (ln(zoomRel.toDouble()) / ln(6.0)).toFloat().coerceIn(0f, 1f)
     }
 
+    /**
+     * How one touch frame is interpreted (owner gesture fix): 1 finger
+     * rotates, 2+ fingers pan + pinch only, and a lone leftover finger
+     * after a 2→1 lift is SUPPRESSED until every pointer is up, so the
+     * camera never jumps or spins when a pinch ends.
+     */
+    enum class TouchMode { ROTATE, PINCH_PAN, SUPPRESSED }
+
+    fun touchMode(pointerCount: Int, hadMultiTouch: Boolean): TouchMode = when {
+        pointerCount >= 2 -> TouchMode.PINCH_PAN
+        pointerCount == 1 && !hadMultiTouch -> TouchMode.ROTATE
+        else -> TouchMode.SUPPRESSED
+    }
+
+    /**
+     * Centroid-anchored pinch pan: keeps the world point under the
+     * 2-finger midpoint fixed on screen while zooming and dragging.
+     * [centroidRelX]/[centroidRelY] is the midpoint offset from the
+     * canvas centre (same origin the pan offsets use), [centroidDx]/
+     * [centroidDy] this frame's midpoint movement, [zoomRatio] the
+     * *applied* zoom ratio (newZoom/oldZoom after clamping).
+     *   newPan = centroid − (centroid − oldPan) × ratio + centroidDelta
+     */
+    fun anchoredPan(
+        panX: Float, panY: Float,
+        centroidRelX: Float, centroidRelY: Float,
+        centroidDx: Float, centroidDy: Float,
+        zoomRatio: Float
+    ): Pair<Float, Float> {
+        val r = zoomRatio.coerceAtLeast(0.01f)
+        return Pair(
+            centroidRelX - (centroidRelX - panX) * r + centroidDx,
+            centroidRelY - (centroidRelY - panY) * r + centroidDy
+        )
+    }
+
     /** Inner-system bodies whose labels can crowd near the Sun. */
     val INNER_LABEL_BODIES: List<SolarBody> =
         listOf(SolarBody.MERCURY, SolarBody.VENUS, SolarBody.EARTH, SolarBody.MARS)

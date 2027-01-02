@@ -15,7 +15,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,7 +62,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -833,26 +831,36 @@ internal fun LiveSkyScreen(
                     onTapEmpty = { fsSolarSelected = null },
                     onDoubleTapBody = { solarFocusBody(it) },
                     onResetView = { solarResetView() },
-                    onZoomChange = { change ->
-                        val newZoom = SolarSystemEngine.pinchZoom(
-                            solarZoomA.value, change, fsSolarFocused != null
-                        )
-                        scope.launch { solarZoomA.snapTo(newZoom) }
-                    },
-                    onPan = { dx, dy ->
-                        if (fsSolarFocused == null) {
-                            scope.launch {
-                                solarPanXA.snapTo(solarPanXA.value + dx)
-                                solarPanYA.snapTo(solarPanYA.value + dy)
-                            }
-                        }
-                    },
-                    onYaw = { d ->
+                    onRotateYaw = { d ->
                         scope.launch { solarYawA.snapTo(solarYawA.value + d) }
                     },
-                    onTilt = { d ->
+                    onTiltDelta = { d ->
                         scope.launch {
                             solarTiltA.snapTo((solarTiltA.value + d).coerceIn(0f, 68f))
+                        }
+                    },
+                    onPinchZoom = { ratio, relX, relY, dx, dy ->
+                        // Centroid-anchored pinch (owner gesture fix): the
+                        // world point under the fingers stays put as the
+                        // zoom changes. While following a planet the pan
+                        // stays locked and the zoom centres on the body.
+                        val oldZoom = solarZoomA.value
+                        val newZoom = SolarSystemEngine.pinchZoom(
+                            oldZoom, ratio, fsSolarFocused != null
+                        )
+                        if (fsSolarFocused == null && oldZoom > 0f) {
+                            val applied = newZoom / oldZoom
+                            val (nx, ny) = SolarSystemEngine.anchoredPan(
+                                solarPanXA.value, solarPanYA.value,
+                                relX, relY, dx, dy, applied
+                            )
+                            scope.launch {
+                                solarZoomA.snapTo(newZoom)
+                                solarPanXA.snapTo(nx)
+                                solarPanYA.snapTo(ny)
+                            }
+                        } else {
+                            scope.launch { solarZoomA.snapTo(newZoom) }
                         }
                     },
                     modifier = Modifier.fillMaxSize().clipToBounds()
@@ -873,13 +881,27 @@ internal fun LiveSkyScreen(
                     bottomInsetPx = fsBottomPx.toFloat(),
                     onTapPlanet = { fsSkySelected = it },
                     onTapEmpty = { fsSkySelected = null },
-                    onTransform = { panX, panY, zoomChange ->
-                        // Telescope camera (owner upgrade): drag pans
-                        // across the dome, pinch zooms 1x-10x into any
-                        // planet or the Moon; double-tap resets.
-                        fsSkyYaw += panX * 0.005f
-                        fsSkyPitch = (fsSkyPitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
-                        fsSkyZoom = (fsSkyZoom * zoomChange).coerceIn(1f, 10f)
+                    onRotate = { dx, dy ->
+                        fsSkyYaw += dx * 0.005f
+                        fsSkyPitch = (fsSkyPitch + dy * 0.005f).coerceIn(-1.45f, 1.45f)
+                    },
+                    onPinch = { ratio, relX, relY, dx, dy ->
+                        // Telescope pinch anchored at the midpoint (owner
+                        // gesture fix): zoom 1x-10x, rotate toward the
+                        // fingers as it grows, 2-finger drag pans the dome.
+                        val oldZoom = fsSkyZoom
+                        val newZoom = (oldZoom * ratio).coerceIn(1f, 10f)
+                        fsSkyZoom = newZoom
+                        if (oldZoom > 0f && newZoom != oldZoom) {
+                            val (dYaw, dPitch) =
+                                SkyProjectionEngine.anchoredSkyRotation(
+                                    relX, relY, newZoom / oldZoom
+                                )
+                            fsSkyYaw += dYaw
+                            fsSkyPitch = (fsSkyPitch + dPitch).coerceIn(-1.45f, 1.45f)
+                        }
+                        fsSkyYaw += dx * 0.005f
+                        fsSkyPitch = (fsSkyPitch + dy * 0.005f).coerceIn(-1.45f, 1.45f)
                     },
                     onDoubleTapReset = {
                         fsSkyYaw = 0f
@@ -979,7 +1001,8 @@ internal fun LiveSkyScreen(
                     // Display toggles: scale mode, zodiac ring, sightline,
                     // 2D/3D perspective and the camera Reset.
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1029,7 +1052,8 @@ internal fun LiveSkyScreen(
                     }
                     // Planet chips: tap = select (sightline + info strip).
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1129,7 +1153,7 @@ internal fun LiveSkyScreen(
                 selected = null
                 selectedLagna = false
             },
-            onTransform = { panX, panY, zoomChange ->
+            onRotate = { dx, dy ->
                 // Any drag pauses the sensor and continues from the exact
                 // sensor pose (no jump); the compass pill is the one-tap
                 // "Live Compass" resume (owner 0.8.16).
@@ -1137,9 +1161,26 @@ internal fun LiveSkyScreen(
                     syncFromSensor()
                     compassOn = false
                 }
-                yaw += panX * 0.005f
-                pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
-                zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
+                yaw += dx * 0.005f
+                pitch = (pitch + dy * 0.005f).coerceIn(-1.45f, 1.45f)
+            },
+            onPinch = { ratio, relX, relY, dx, dy ->
+                if (compassOn) {
+                    syncFromSensor()
+                    compassOn = false
+                }
+                val oldZoom = zoom
+                val newZoom = (oldZoom * ratio).coerceIn(0.6f, 2.6f)
+                zoom = newZoom
+                if (oldZoom > 0f && newZoom != oldZoom) {
+                    val (dYaw, dPitch) = SkyProjectionEngine.anchoredSkyRotation(
+                        relX, relY, newZoom / oldZoom
+                    )
+                    yaw += dYaw
+                    pitch = (pitch + dPitch).coerceIn(-1.45f, 1.45f)
+                }
+                yaw += dx * 0.005f
+                pitch = (pitch + dy * 0.005f).coerceIn(-1.45f, 1.45f)
             },
             modifier = Modifier.fillMaxSize().clipToBounds()
         )
@@ -1970,7 +2011,8 @@ private fun SkyCanvas(
     bottomInsetPx: Float,
     onTapPlanet: (Graha) -> Unit,
     onTapEmpty: () -> Unit,
-    onTransform: (Float, Float, Float) -> Unit,
+    onRotate: (Float, Float) -> Unit,
+    onPinch: (Float, Float, Float, Float, Float) -> Unit,
     /** Optional double-tap reset (full-screen Sky); null in classic mode. */
     onDoubleTapReset: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -2040,8 +2082,78 @@ private fun SkyCanvas(
                 }
             }
             .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoomChange, _ ->
-                    onTransform(pan.x, pan.y, zoomChange)
+                // Standard viewer controls (owner gesture fix): 1 finger
+                // rotates the dome; 2 fingers pinch-zoom (anchored at the
+                // midpoint by the caller) and drag-pan across the dome.
+                // Same transition guard as the Solar view: baselines
+                // reset on pointer-count change and a leftover single
+                // finger after pinching stays inert until all lift.
+                awaitPointerEventScope {
+                    var prevCentroid: Offset? = null
+                    var prevSpread = 0f
+                    var prevCount = 0
+                    var hadMultiTouch = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) {
+                            prevCentroid = null
+                            prevSpread = 0f
+                            prevCount = 0
+                            hadMultiTouch = false
+                            continue
+                        }
+                        val count = pressed.size
+                        if (count >= 2) hadMultiTouch = true
+                        val centroid = pressed.fold(Offset.Zero) { acc, c ->
+                            acc + c.position
+                        } / count.toFloat()
+                        val spread = if (count >= 2) {
+                            pressed.fold(0f) { acc, c ->
+                                acc + (c.position - centroid).getDistance()
+                            } / count
+                        } else {
+                            0f
+                        }
+                        val prevC = prevCentroid
+                        if (prevC == null || count != prevCount) {
+                            prevCentroid = centroid
+                            prevSpread = spread
+                            prevCount = count
+                            continue
+                        }
+                        val delta = centroid - prevC
+                        when (SolarSystemEngine.touchMode(count, hadMultiTouch)) {
+                            SolarSystemEngine.TouchMode.ROTATE -> {
+                                onRotate(delta.x, delta.y)
+                            }
+                            SolarSystemEngine.TouchMode.PINCH_PAN -> {
+                                val ratio = if (prevSpread > 1f) {
+                                    spread / prevSpread
+                                } else {
+                                    1f
+                                }
+                                val vp = SkyProjectionEngine.skyViewport(
+                                    size.height.toFloat(), topInsetPx, bottomInsetPx
+                                )
+                                val relX = if (size.width > 0) {
+                                    (centroid.x - size.width / 2f) / size.width
+                                } else {
+                                    0f
+                                }
+                                val relY = if (size.height > 0) {
+                                    (centroid.y - vp.centerYPx) / size.height
+                                } else {
+                                    0f
+                                }
+                                onPinch(ratio, relX, relY, delta.x, delta.y)
+                            }
+                            SolarSystemEngine.TouchMode.SUPPRESSED -> Unit
+                        }
+                        prevCentroid = centroid
+                        prevSpread = spread
+                        prevCount = count
+                    }
                 }
             }
     ) {
@@ -3421,10 +3533,9 @@ private fun SolarCanvas(
     onTapEmpty: () -> Unit,
     onDoubleTapBody: (SolarBody) -> Unit,
     onResetView: () -> Unit,
-    onZoomChange: (Float) -> Unit,
-    onPan: (Float, Float) -> Unit,
-    onYaw: (Float) -> Unit,
-    onTilt: (Float) -> Unit,
+    onRotateYaw: (Float) -> Unit,
+    onTiltDelta: (Float) -> Unit,
+    onPinchZoom: (Float, Float, Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val labelPaint = remember {
@@ -3480,89 +3591,78 @@ private fun SolarCanvas(
                 )
             }
             .pointerInput(is3D) {
-                // Manual multi-touch camera: 1-finger drag pans; 2-finger
-                // pinch zooms, twist yaws, and the centroid drag pans in
-                // 2D but tilts in 3D (vertical) / pans sideways.
+                // Standard 3D-viewer controls (owner gesture fix):
+                //  1 finger = ROTATE (horizontal yaw; vertical tilt in 3D)
+                //  2 fingers = PAN + PINCH ZOOM anchored to the midpoint
+                // Pointer-transition guard: baselines reset on every
+                // pointer-count change, and after any 2-finger phase the
+                // leftover single finger stays inert (touchMode) until
+                // all pointers lift — no jumps, no twist/tilt fights.
                 awaitPointerEventScope {
                     var prevCentroid: Offset? = null
                     var prevSpread = 0f
-                    var prevPositions = mapOf<PointerId, Offset>()
-                    var downPos: Offset? = null
-                    var moved = false
+                    var prevCount = 0
+                    var hadMultiTouch = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) {
                             prevCentroid = null
-                            prevPositions = emptyMap()
-                            downPos = null
-                            moved = false
+                            prevSpread = 0f
+                            prevCount = 0
+                            hadMultiTouch = false
                             continue
                         }
+                        val count = pressed.size
+                        if (count >= 2) hadMultiTouch = true
                         val centroid = pressed.fold(Offset.Zero) { acc, c ->
                             acc + c.position
-                        } / pressed.size.toFloat()
-                        val spread = if (pressed.size >= 2) {
+                        } / count.toFloat()
+                        val spread = if (count >= 2) {
                             pressed.fold(0f) { acc, c ->
                                 acc + (c.position - centroid).getDistance()
-                            } / pressed.size
+                            } / count
                         } else {
                             0f
                         }
                         val prevC = prevCentroid
-                        if (prevC == null) {
-                            if (pressed.size == 1) {
-                                downPos = pressed[0].position
-                                moved = false
-                            }
+                        if (prevC == null || count != prevCount) {
+                            // Baseline reset on count change (incl. the
+                            // 2-to-1 lift): emit nothing this frame.
                             prevCentroid = centroid
                             prevSpread = spread
-                            prevPositions = pressed.associate { it.id to it.position }
+                            prevCount = count
                             continue
                         }
-                        val panDelta = centroid - prevC
-                        if (pressed.size == 1) {
-                            val dp = downPos
-                            if (dp != null && (pressed[0].position - dp).getDistance() >
-                                viewConfiguration.touchSlop
-                            ) {
-                                moved = true
+                        val delta = centroid - prevC
+                        when (SolarSystemEngine.touchMode(count, hadMultiTouch)) {
+                            SolarSystemEngine.TouchMode.ROTATE -> {
+                                onRotateYaw(delta.x * 0.15f)
+                                if (is3D) onTiltDelta(-delta.y * 0.12f)
                             }
-                            if (moved) onPan(panDelta.x, panDelta.y)
-                        } else if (pressed.size >= 2) {
-                            val zoomChange = if (prevSpread > 1f) spread / prevSpread else 1f
-                            var rotSum = 0f
-                            var rotN = 0
-                            for (c in pressed) {
-                                val prev = prevPositions[c.id] ?: continue
-                                val a0 = atan2(prev.y - prevC.y, prev.x - prevC.x)
-                                val a1 = atan2(
-                                    c.position.y - centroid.y,
-                                    c.position.x - centroid.x
+                            SolarSystemEngine.TouchMode.PINCH_PAN -> {
+                                val ratio = if (prevSpread > 1f) {
+                                    spread / prevSpread
+                                } else {
+                                    1f
+                                }
+                                val cx0 = size.width / 2f
+                                val bandTop =
+                                    topInsetPx.coerceIn(0f, size.height.toFloat())
+                                val bandBottom =
+                                    (size.height - bottomInsetPx).coerceAtLeast(bandTop)
+                                val cy0 = (bandTop + bandBottom) / 2f
+                                onPinchZoom(
+                                    ratio,
+                                    centroid.x - cx0, centroid.y - cy0,
+                                    delta.x, delta.y
                                 )
-                                var d = a1 - a0
-                                while (d > Math.PI.toFloat()) d -= (2.0 * Math.PI).toFloat()
-                                while (d < -Math.PI.toFloat()) d += (2.0 * Math.PI).toFloat()
-                                rotSum += d
-                                rotN++
                             }
-                            val rotDeg = if (rotN > 0) {
-                                Math.toDegrees((rotSum / rotN).toDouble()).toFloat()
-                            } else {
-                                0f
-                            }
-                            if (abs(zoomChange - 1f) > 0.001f) onZoomChange(zoomChange)
-                            if (abs(rotDeg) > 0.05f) onYaw(rotDeg)
-                            if (is3D) {
-                                onPan(panDelta.x, 0f)
-                                onTilt(-panDelta.y * 0.12f)
-                            } else {
-                                onPan(panDelta.x, panDelta.y)
-                            }
+                            SolarSystemEngine.TouchMode.SUPPRESSED -> Unit
                         }
                         prevCentroid = centroid
                         prevSpread = spread
-                        prevPositions = pressed.associate { it.id to it.position }
+                        prevCount = count
                     }
                 }
             }

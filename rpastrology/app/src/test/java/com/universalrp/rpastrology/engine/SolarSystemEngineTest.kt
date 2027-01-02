@@ -262,4 +262,77 @@ class SolarSystemEngineTest {
         close(1.0, SolarSystemEngine.radialCompressK(SolarSystemEngine.AU_MAX, SolarSystemEngine.ScaleMode.COMPACT), 1e-9, "compact edge k")
         close(3.85, SolarSystemEngine.radialCompressK(1.0, SolarSystemEngine.ScaleMode.COMPACT), 0.05, "compact 1AU k")
     }
+
+    @Test
+    fun anchoredPanKeepsCentroidPointFixed() {
+        // Ratio 1 without drag: pan untouched.
+        val id = SolarSystemEngine.anchoredPan(10f, 20f, 100f, -50f, 0f, 0f, 1f)
+        close(10.0, id.first.toDouble(), 1e-6, "identity x")
+        close(20.0, id.second.toDouble(), 1e-6, "identity y")
+        // Ratio 1 with drag: pan follows the midpoint delta exactly.
+        val drag = SolarSystemEngine.anchoredPan(10f, 20f, 100f, -50f, 5f, -3f, 1f)
+        close(15.0, drag.first.toDouble(), 1e-6, "drag x")
+        close(17.0, drag.second.toDouble(), 1e-6, "drag y")
+        // Zoom 2x about centroid rel (100,-50) with pan (10,20):
+        // nx = 100 - (100-10)*2 = -80 ; ny = -50 - (-50-20)*2 = 90.
+        val zoomed = SolarSystemEngine.anchoredPan(10f, 20f, 100f, -50f, 0f, 0f, 2f)
+        close(-80.0, zoomed.first.toDouble(), 1e-6, "zoom2 x")
+        close(90.0, zoomed.second.toDouble(), 1e-6, "zoom2 y")
+        // Zoom 0.5x: nx = 100 - 90*0.5 = 55 ; ny = -50 + 70*0.5 = -15.
+        val shrunk = SolarSystemEngine.anchoredPan(10f, 20f, 100f, -50f, 0f, 0f, 0.5f)
+        close(55.0, shrunk.first.toDouble(), 1e-6, "zoomHalf x")
+        close(-15.0, shrunk.second.toDouble(), 1e-6, "zoomHalf y")
+        // Invariant: a world point under the centroid before the pinch
+        // (screen offset q with q + oldPan = centroidRel) sits under
+        // centroidRel + delta after: q*ratio + newPan == centroidRel + delta.
+        val oldPan = Pair(33f, -71f)
+        val rel = Pair(140f, 88f)
+        val delta = Pair(-12f, 9f)
+        val ratio = 1.7f
+        val newPan = SolarSystemEngine.anchoredPan(
+            oldPan.first, oldPan.second, rel.first, rel.second,
+            delta.first, delta.second, ratio
+        )
+        val qx = rel.first - oldPan.first
+        val qy = rel.second - oldPan.second
+        close(
+            (rel.first + delta.first).toDouble(),
+            (qx * ratio + newPan.first).toDouble(), 1e-4, "invariant x"
+        )
+        close(
+            (rel.second + delta.second).toDouble(),
+            (qy * ratio + newPan.second).toDouble(), 1e-4, "invariant y"
+        )
+    }
+
+    @Test
+    fun touchModeTransitionSafety() {
+        assertEquals(SolarSystemEngine.TouchMode.ROTATE, SolarSystemEngine.touchMode(1, false))
+        assertEquals(SolarSystemEngine.TouchMode.PINCH_PAN, SolarSystemEngine.touchMode(2, false))
+        assertEquals(SolarSystemEngine.TouchMode.PINCH_PAN, SolarSystemEngine.touchMode(3, true))
+        // The 2-to-1 lift: leftover single finger must stay inert.
+        assertEquals(SolarSystemEngine.TouchMode.SUPPRESSED, SolarSystemEngine.touchMode(1, true))
+        assertEquals(SolarSystemEngine.TouchMode.SUPPRESSED, SolarSystemEngine.touchMode(0, false))
+        assertEquals(SolarSystemEngine.TouchMode.SUPPRESSED, SolarSystemEngine.touchMode(0, true))
+    }
+
+    @Test
+    fun anchoredSkyRotationScalesWithZoom() {
+        // No zoom change -> no rotation, wherever the fingers are.
+        val none = SkyProjectionEngine.anchoredSkyRotation(0.3f, -0.2f, 1f)
+        close(0.0, none.first.toDouble(), 1e-6, "ratio1 yaw")
+        close(0.0, none.second.toDouble(), 1e-6, "ratio1 pitch")
+        // Zoom 2x at rel (0.5, 0.25): frac = 1 - 1/2 = 0.5
+        // yaw = 0.5*0.5*2.4 = 0.6 ; pitch = 0.25*0.5*1.6 = 0.2.
+        val zoomIn = SkyProjectionEngine.anchoredSkyRotation(0.5f, 0.25f, 2f)
+        close(0.6, zoomIn.first.toDouble(), 1e-6, "zoom2 yaw")
+        close(0.2, zoomIn.second.toDouble(), 1e-6, "zoom2 pitch")
+        // Zoom out 0.5x reverses: frac = 1 - 2 = -1 -> yaw = -1.2.
+        val zoomOut = SkyProjectionEngine.anchoredSkyRotation(0.5f, 0.0f, 0.5f)
+        close(-1.2, zoomOut.first.toDouble(), 1e-6, "zoomOut yaw")
+        // Zooming about the exact centre never rotates the camera.
+        val centre = SkyProjectionEngine.anchoredSkyRotation(0f, 0f, 3f)
+        close(0.0, centre.first.toDouble(), 1e-6, "centre yaw")
+        close(0.0, centre.second.toDouble(), 1e-6, "centre pitch")
+    }
 }

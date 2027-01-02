@@ -491,8 +491,27 @@ object SkyProjectionEngine {
      */
     fun domeScalePx(widthPx: Float, viewport: SkyViewport, zoom: Float = 1f): Float {
         val w = if (widthPx.isFinite() && widthPx > 0f) widthPx else 1f
-        val z = if (zoom.isFinite()) zoom.coerceIn(0.6f, 2.6f) else 1f
+        // Headroom to 12x for the full-screen telescope zoom (1x-10x);
+        // the classic camera still clamps itself to 0.6x-2.6x.
+        val z = if (zoom.isFinite()) zoom.coerceIn(0.6f, 12f) else 1f
         return minOf(w, viewport.heightPx) * 0.46f * z
+    }
+
+    /**
+     * Telescope pinch anchoring for the Sky dome (owner gesture fix):
+     * when zooming by [zoomRatio] (applied, after clamping) around a
+     * 2-finger midpoint at normalized offset ([relXNorm], [relYNorm])
+     * from screen centre (-0.5..0.5), rotate the camera by this much
+     * (radians) so the dome point under the fingers stays put. Same
+     * sign convention as drag-rotate: right/below → yaw/pitch increase.
+     * Zero when the ratio is 1 (no zoom change this frame).
+     */
+    fun anchoredSkyRotation(
+        relXNorm: Float, relYNorm: Float, zoomRatio: Float
+    ): Pair<Float, Float> {
+        val r = zoomRatio.coerceAtLeast(0.01f)
+        val frac = 1f - 1f / r
+        return Pair(relXNorm * frac * 2.4f, relYNorm * frac * 1.6f)
     }
 
     // ------------------------------------------------------------------

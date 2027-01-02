@@ -164,6 +164,34 @@ class SkyUiContractTest(unittest.TestCase):
         # Sky telescope zoom range pinned in the full-screen handler.
         self.assertIn("coerceIn(1f, 10f)", code)
 
+    def test_gesture_controller_is_pinned(self):
+        # Owner gesture fix: 1 finger rotates, 2 fingers pan + pinch
+        # only (no twist/tilt), centroid-anchored zoom, and the
+        # hadMultiTouch latch suppressing the leftover finger after a
+        # 2-to-1 lift. The mode/anchor math lives in the pure engines
+        # (covered by SolarSystemEngineTest).
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
+        sky_engine = (MODULE / "engine" / "SkyProjectionEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("enum class TouchMode", engine)
+        self.assertIn("fun touchMode(", engine)
+        self.assertIn("fun anchoredPan(", engine)
+        self.assertIn("fun anchoredSkyRotation(", sky_engine)
+        self.assertIn("hadMultiTouch", code)
+        self.assertIn("TouchMode.ROTATE", code)
+        self.assertIn("TouchMode.PINCH_PAN", code)
+        self.assertIn("TouchMode.SUPPRESSED", code)
+        self.assertIn("onPinchZoom", code)
+        self.assertIn("anchoredPan(", code)
+        self.assertIn("anchoredSkyRotation(", code)
+        self.assertNotIn("detectTransformGestures", code)
+        self.assertNotIn("onTransform", code)
+        # Full-screen telescope zoom needs dome-scale headroom past 2.6x.
+        self.assertIn("coerceIn(0.6f, 12f)", sky_engine)
+        # Chip rows carry in-scroll start padding so the first chip is
+        # never clipped at the left edge (owner fix).
+        self.assertGreaterEqual(code.count(".padding(horizontal = 10.dp)"), 2)
+
     def test_clock_field_reuses_the_shared_parsers(self):
         field = (MODULE / "ui" / "ClockTimeField.kt").read_text(encoding="utf-8")
         self.assertIn("SlashClock.digitsOf", field)
