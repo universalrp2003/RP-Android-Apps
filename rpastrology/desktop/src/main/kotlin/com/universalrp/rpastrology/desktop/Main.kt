@@ -48,7 +48,11 @@ fun main() {
     val initialError = (initial.exceptionOrNull() ?: live.exceptionOrNull())?.message
 
     application {
-        main {
+        Window(
+            onCloseRequest = ::exitProcess,
+            title = "RP Astrology — Desktop Phase 1",
+            state = rememberWindowState(width = 1400.dp, height = 1000.dp)
+        ) {
             var tamil by remember { mutableStateOf(true) }
             var dark by remember { mutableStateOf(false) }
             var name by remember { mutableStateOf(initialInput.name) }
@@ -71,71 +75,65 @@ fun main() {
                 placeResults = results
             }
 
-            Window(
-                onCloseRequest = ::exitProcess,
-                title = "RP Astrology — Desktop Phase 1",
-                state = rememberWindowState(width = 1400.dp, height = 1000.dp)
-            ) {
-                Phase1App(
-                    tamil = tamil,
-                    dark = dark,
-                    onTamilChange = { tamil = it },
-                    onDarkChange = { dark = it },
-                    name = name,
-                    onNameChange = { name = it },
-                    date = date,
-                    onDateChange = { date = it },
-                    time = time,
-                    onTimeChange = { time = it },
-                    placeQuery = placeQuery,
-                    onPlaceQueryChange = {
-                        placeQuery = it
-                        placeResults = emptyList()
-                    },
-                    placeResults = placeResults,
-                    onPlaceSelected = {
-                        selectedPlace = it
-                        placeQuery = it.name(tamil)
-                        placeResults = emptyList()
-                    },
-                    onCalculate = {
-                        calculating = true
-                        error = null
-                        scope.launch {
-                            try {
-                                val zone = ZoneId.of(selectedPlace.zoneId)
-                                val input = BirthInput(
-                                    name = name,
-                                    localDateTime = LocalDateTime.of(
-                                        LocalDate.parse(date), LocalTime.parse(time)
-                                    ),
-                                    zoneId = zone,
-                                    latitudeDeg = selectedPlace.lat,
-                                    longitudeDeg = selectedPlace.lon
+            Phase1App(
+                tamil = tamil,
+                dark = dark,
+                onTamilChange = { tamil = it },
+                onDarkChange = { dark = it },
+                name = name,
+                onNameChange = { name = it },
+                date = date,
+                onDateChange = { date = it },
+                time = time,
+                onTimeChange = { time = it },
+                placeQuery = placeQuery,
+                onPlaceQueryChange = {
+                    placeQuery = it
+                    placeResults = emptyList()
+                },
+                placeResults = placeResults,
+                onPlaceSelected = {
+                    selectedPlace = it
+                    placeQuery = it.name(tamil)
+                    placeResults = emptyList()
+                },
+                onCalculate = {
+                    calculating = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val zone = ZoneId.of(selectedPlace.zoneId)
+                            val input = BirthInput(
+                                name = name,
+                                localDateTime = LocalDateTime.of(
+                                    LocalDate.parse(date), LocalTime.parse(time)
+                                ),
+                                zoneId = zone,
+                                latitudeDeg = selectedPlace.lat,
+                                longitudeDeg = selectedPlace.lon
+                            )
+                            val calculated = withContext(Dispatchers.IO) {
+                                val birth = ChartEngine.calculate(runtime.context, input)
+                                val now = ChartEngine.calculate(
+                                    runtime.context,
+                                    input.copy(localDateTime = LocalDateTime.now(zone))
                                 )
-                                val calculated = withContext(Dispatchers.IO) {
-                                    val birth = ChartEngine.calculate(runtime.context, input)
-                                    val now = ChartEngine.calculate(
-                                        runtime.context,
-                                        input.copy(localDateTime = LocalDateTime.now(zone))
-                                    )
-                                    birth to now
-                                }
-                                chart = calculated.first
-                                liveChart = calculated.second
-                            } catch (exception: Exception) {
-                                error = exception.message ?: exception.javaClass.simpleName
-                            } finally {
-                                calculating = false
+                                birth to now
                             }
+                            chart = calculated.first
+                            liveChart = calculated.second
+                        } catch (exception: Exception) {
+                            error = exception.message ?: exception.javaClass.simpleName
+                        } finally {
+                            calculating = false
                         }
-                    },
-                    chart = chart,
-                    liveChart = liveChart,
-                    calculating = calculating,
-                    error = error
-                )
-            }
+                    }
+                },
+                chart = chart,
+                liveChart = liveChart,
+                calculating = calculating,
+                error = error
+            )
         }
     }
 }
