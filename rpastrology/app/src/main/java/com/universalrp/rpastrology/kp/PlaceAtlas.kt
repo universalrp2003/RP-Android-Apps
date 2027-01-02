@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.kp
 
-import android.content.Context
+import com.universalrp.rpastrology.engine.RpContext
+
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
@@ -285,7 +286,7 @@ object PlaceAtlas {
      * after the curated Tamil-named list. No-op when already loaded or
      * when the asset is missing (offline curated list still works).
      */
-    fun loadExtended(context: Context) {
+    fun loadExtended(context: RpContext) {
         if (extendedLoaded) return
         synchronized(this) {
             if (extendedLoaded) return
@@ -399,7 +400,7 @@ object PlaceAtlas {
      * is found on the very first keystroke. Cheap after the first call; safe
      * from a background thread.
      */
-    fun searchIncludingExtended(context: Context, query: String, limit: Int = 8): List<Place> {
+    fun searchIncludingExtended(context: RpContext, query: String, limit: Int = 8): List<Place> {
         if (!extendedLoaded) loadExtended(context)
         return search(query, limit)
     }

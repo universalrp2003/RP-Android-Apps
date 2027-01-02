@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.kp
 
-import android.content.Context
+import com.universalrp.rpastrology.engine.RpContext
+
 import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
@@ -195,7 +196,7 @@ object FamousCharts {
      * those lords in the chart. Needs the native ephemeris, so it runs on a
      * background thread from the UI and is not unit-tested.
      */
-    fun verify(context: Context, chart: FamousChart, settings: AstrologySettings): List<MilestoneCheck> {
+    fun verify(context: RpContext, chart: FamousChart, settings: AstrologySettings): List<MilestoneCheck> {
         val result = ChartEngine.calculate(context, chart.birthInput(), settings)
         val significators = KpSignificatorEngine.houseSignificators(result)
         val birthInstant = chart.birth.atZone(chart.zone).toInstant()

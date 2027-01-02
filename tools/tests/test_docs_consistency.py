@@ -67,6 +67,8 @@ class ModuleMapTest(unittest.TestCase):
                 build_text = build_file.read_text(encoding="utf-8")
                 if "android.library" in build_text or "libs.plugins.rp.library" in build_text:
                     continue  # library module (:shared): no applicationId by design
+                if name == ":rpastrology-desktop":
+                    continue  # JVM Compose candidate: not an Android applicationId
                 ids = installed_application_ids(build_file)
                 self.assertTrue(ids, f"{name} has no applicationId")
                 documented = [i for i in ids if i in self.contributing]

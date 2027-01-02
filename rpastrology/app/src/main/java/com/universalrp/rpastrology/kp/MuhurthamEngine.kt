@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.kp
 
-import android.content.Context
+import com.universalrp.rpastrology.engine.RpContext
+
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.BirthInput
@@ -188,7 +189,7 @@ object MuhurthamEngine {
 
     /** Sunrise/sunset (and next sunrise) for [date] at [place]. */
     fun sunTimes(
-        context: Context, date: LocalDate, place: Place, zone: ZoneId,
+        context: RpContext, date: LocalDate, place: Place, zone: ZoneId,
         settings: AstrologySettings = AstrologySettings.DEFAULT
     ): DayContext? {
         SwissEphBridge.ensureEphemerisFiles(context)
@@ -250,7 +251,7 @@ object MuhurthamEngine {
      * Lagna sign AND the Lagna Sub-Lord stay identical (owner 0.7.8).
      */
     fun scan(
-        context: Context,
+        context: RpContext,
         settings: AstrologySettings,
         native: ChartResult?,
         place: Place,

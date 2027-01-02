@@ -57,6 +57,7 @@ MIGRATED_MODULES = {
     "speechengine": ROOT / "speechengine/build.gradle.kts",
     "shared": ROOT / "shared/build.gradle.kts",
     "rpastrology": ROOT / "rpastrology/app/build.gradle.kts",
+    "rpastrology-desktop": ROOT / "rpastrology/desktop/build.gradle.kts",
     "sitekanakku": ROOT / "sitekanakku/app/build.gradle.kts",
 }
 
@@ -146,7 +147,10 @@ class VersionCatalogTest(unittest.TestCase):
 
     def test_root_plugins_come_from_the_catalog(self):
         _, plugins = referenced(ROOT_BUILD)
-        self.assertEqual({"android-application", "kotlin-compose"}, plugins)
+        self.assertEqual(
+            {"android-application", "kotlin-compose", "kotlin-jvm", "compose-multiplatform"},
+            plugins,
+        )
         root_text = ROOT_BUILD.read_text(encoding="utf-8")
         self.assertNotIn('version "', root_text, "root plugin versions must live in the catalog")
 
