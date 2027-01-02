@@ -1,3 +1,6 @@
+import ctypes
+import ctypes.util
+import gzip
 import io
 from pathlib import Path
 import struct
@@ -81,15 +84,48 @@ def write_archive(path, platform, files):
                 archive.addfile(info, io.BytesIO(data))
 
 
-def write_deb(path, files):
+def zstd_compress(data):
+    """Create a streaming frame without a pledged/original content size."""
+    library = ctypes.CDLL(ctypes.util.find_library("zstd"))
+    library.ZSTD_createCCtx.restype = ctypes.c_void_p
+    library.ZSTD_CCtx_setParameter.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    library.ZSTD_CCtx_setParameter.restype = ctypes.c_size_t
+    library.ZSTD_compressBound.argtypes = [ctypes.c_size_t]
+    library.ZSTD_compressBound.restype = ctypes.c_size_t
+    library.ZSTD_compress2.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
+                                       ctypes.c_void_p, ctypes.c_size_t]
+    library.ZSTD_compress2.restype = ctypes.c_size_t
+    library.ZSTD_isError.argtypes = [ctypes.c_size_t]
+    library.ZSTD_isError.restype = ctypes.c_uint
+    library.ZSTD_freeCCtx.argtypes = [ctypes.c_void_p]
+    context = library.ZSTD_createCCtx()
+    # ZSTD_c_contentSizeFlag = 200; zero matches dpkg-deb streaming frames.
+    if library.ZSTD_isError(library.ZSTD_CCtx_setParameter(context, 200, 0)):
+        raise RuntimeError("Could not configure zstd test payload")
+    source = ctypes.create_string_buffer(data)
+    output = ctypes.create_string_buffer(library.ZSTD_compressBound(len(data)))
+    written = library.ZSTD_compress2(context, output, len(output), source, len(data))
+    library.ZSTD_freeCCtx(context)
+    if library.ZSTD_isError(written):
+        raise RuntimeError("Could not create zstd test payload")
+    return output.raw[:written]
+
+
+def write_deb(path, files, compression="gz"):
     payload = io.BytesIO()
-    with tarfile.open(fileobj=payload, mode="w:gz") as tar:
+    with tarfile.open(fileobj=payload, mode="w") as tar:
         for name, data in files.items():
             info = tarfile.TarInfo(name)
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
-    compressed = payload.getvalue()
-    members = [(b"debian-binary", b"2.0\n"), (b"data.tar.gz", compressed)]
+    raw = payload.getvalue()
+    if compression == "zst":
+        compressed = zstd_compress(raw)
+        member = b"data.tar.zst"
+    else:
+        compressed = gzip.compress(raw)
+        member = b"data.tar.gz"
+    members = [(b"debian-binary", b"2.0\n"), (member, compressed)]
     with path.open("wb") as output:
         output.write(b"!<arch>\n")
         for name, data in members:
@@ -190,6 +226,15 @@ class RpAstrologyDesktopCandidateTest(unittest.TestCase):
             msi.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 2048)
             summary = validate_installer(msi, "windows", app_image)
             self.assertEqual(summary["format"], "msi")
+
+    @unittest.skipUnless(ctypes.util.find_library("zstd"), "libzstd is not available")
+    def test_zstd_deb_payload_is_decoded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            deb = Path(directory) / "RP-Astrology-Desktop-linux-x64.deb"
+            write_deb(deb, bundle_files("ubuntu"), compression="zst")
+            summary = validate_installer(deb, "ubuntu")
+            self.assertEqual(summary["format"], "deb")
+            self.assertTrue(summary["native"].endswith("libswisseph.so"))
 
 
 if __name__ == "__main__":

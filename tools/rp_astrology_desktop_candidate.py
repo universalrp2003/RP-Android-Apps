@@ -10,6 +10,8 @@ payload is inspected directly.
 from __future__ import annotations
 
 import argparse
+import ctypes
+import ctypes.util
 import hashlib
 import io
 import json
@@ -241,6 +243,39 @@ def _directory_files(root: Path) -> dict[str, bytes]:
     return files
 
 
+def _decompress_zstd(payload: bytes) -> bytes:
+    """Decode a zstd frame through the system library used by dpkg-deb."""
+    try:
+        library = ctypes.CDLL(ctypes.util.find_library("zstd") or "libzstd.so.1")
+        library.ZSTD_getFrameContentSize.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+        library.ZSTD_getFrameContentSize.restype = ctypes.c_ulonglong
+        library.ZSTD_decompressBound.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+        library.ZSTD_decompressBound.restype = ctypes.c_size_t
+        library.ZSTD_decompress.argtypes = [ctypes.c_void_p, ctypes.c_size_t,
+                                            ctypes.c_void_p, ctypes.c_size_t]
+        library.ZSTD_decompress.restype = ctypes.c_size_t
+        library.ZSTD_isError.argtypes = [ctypes.c_size_t]
+        library.ZSTD_isError.restype = ctypes.c_uint
+    except (OSError, AttributeError) as error:
+        raise CandidateValidationError("Zstandard DEB support requires libzstd") from error
+
+    source = ctypes.create_string_buffer(payload)
+    content_size = library.ZSTD_getFrameContentSize(source, len(payload))
+    unknown = (1 << 64) - 1
+    invalid = (1 << 64) - 2
+    if content_size == unknown:
+        content_size = library.ZSTD_decompressBound(source, len(payload))
+        if library.ZSTD_isError(content_size):
+            raise CandidateValidationError("Cannot determine Zstandard payload size")
+    elif content_size == invalid or library.ZSTD_isError(content_size):
+        raise CandidateValidationError("Invalid Zstandard frame header")
+    output = ctypes.create_string_buffer(max(1, content_size))
+    written = library.ZSTD_decompress(output, content_size, source, len(payload))
+    if library.ZSTD_isError(written):
+        raise CandidateValidationError("Cannot decompress Zstandard DEB payload")
+    return output.raw[:written]
+
+
 def _deb_files(archive: Path) -> dict[str, bytes]:
     data = archive.read_bytes()
     require(data.startswith(b"!<arch>\n"), f"{archive.name}: not a Debian ar package")
@@ -267,6 +302,9 @@ def _deb_files(archive: Path) -> dict[str, bytes]:
         try:
             if name.endswith(".xz"):
                 payload = lzma.decompress(payload)
+                mode = "r:"
+            elif name.endswith(".zst"):
+                payload = _decompress_zstd(payload)
                 mode = "r:"
             elif name.endswith(".gz"):
                 mode = "r:gz"
