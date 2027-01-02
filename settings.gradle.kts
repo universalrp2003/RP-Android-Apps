@@ -66,6 +66,11 @@ project(":tamilkeyboard").projectDir = file("tamilkeyboard/app")
 include(":rpastrology")
 project(":rpastrology").projectDir = file("rpastrology/app")
 
+// Compose Multiplatform Desktop candidate. It shares the Android module's
+// pure-Kotlin engine/kp sources but is not an APK or a published app.
+include(":rpastrology-desktop")
+project(":rpastrology-desktop").projectDir = file("rpastrology/desktop")
+
 include(":smartgallery")
 project(":smartgallery").projectDir = file("smartgallery/app")
 include(":voiceengine")

@@ -12,7 +12,11 @@
  * file needs no locking of its own.
  */
 #include <jni.h>
+#include <stdint.h>
 #include <string.h>
+#if defined(ANDROID) || defined(__ANDROID__)
+#include <android/log.h>
+#endif
 #include "swephexp.h"
 
 JNIEXPORT void JNICALL

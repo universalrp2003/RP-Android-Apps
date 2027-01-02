@@ -24,7 +24,12 @@ WORKFLOW = ROOT / ".github/workflows/weekly-all-modules.yml"
 SETTINGS = ROOT / "settings.gradle.kts"
 
 INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
-TASK = re.compile(r":([A-Za-z0-9_-]+):(testDebugUnitTest|testReleaseUnitTest|assembleDebug)\b")
+TASK = re.compile(
+    r":([A-Za-z0-9_-]+):(testDebugUnitTest|testReleaseUnitTest|assembleDebug|test|assemble)\b"
+)
+
+# The desktop candidate is a JVM application, not an Android variant module.
+JVM_MODULES = {"rpastrology-desktop"}
 
 
 def settings_modules():
@@ -46,9 +51,10 @@ class WeeklyAllModulesTest(unittest.TestCase):
         modules = settings_modules()
         self.assertGreaterEqual(len(modules), 20)
         tasks = TASK.findall(workflow_text())
-        for task in ("assembleDebug",):
+        for task in ("assembleDebug", "assemble"):
             covered = [name for name, kind in tasks if kind == task]
-            self.assertEqual(sorted(modules), sorted(covered),
+            expected = modules - JVM_MODULES if task == "assembleDebug" else JVM_MODULES
+            self.assertEqual(sorted(expected), sorted(covered),
                              f"weekly task list for {task} drifted from settings.gradle.kts")
             self.assertEqual(len(covered), len(set(covered)), f"{task} lists a module twice")
         # Each module runs the unit tests of its one tested build type (the AGP 9
@@ -56,7 +62,7 @@ class WeeklyAllModulesTest(unittest.TestCase):
         # every other module tests on debug. Pinned here so flipping a module's
         # tested build type without updating weekly is a loud failure, not a
         # silent "task not found" on the next scheduled run.
-        unit_tasks = ("testDebugUnitTest", "testReleaseUnitTest")
+        unit_tasks = ("testDebugUnitTest", "testReleaseUnitTest", "test")
         covered = [name for name, kind in tasks if kind in unit_tasks]
         self.assertEqual(sorted(modules), sorted(covered),
                          "weekly tested-variant unit-test task list drifted from settings.gradle.kts")

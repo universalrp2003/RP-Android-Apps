@@ -1,6 +1,5 @@
 package com.universalrp.rpastrology.engine
 
-import android.content.Context
 import java.io.File
 import java.time.LocalDate
 import com.universalrp.rpastrology.kp.Place
@@ -326,7 +325,7 @@ object ProfileJson {
 }
 
 /** On-device profile storage: a single JSON file in internal storage. */
-class ProfileStore(context: Context) {
+class ProfileStore(context: RpContext) {
     private val file = File(context.filesDir, "profiles.json")
 
     fun load(): List<ChartProfile> = try {
@@ -383,33 +382,33 @@ object AppPrefs {
         val zoneId: String
     )
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+    private fun prefs(context: RpContext) =
+        context.getSharedPreferences("rp_prefs", RpContext.MODE_PRIVATE)
 
-    fun tamil(context: Context): Boolean = prefs(context).getBoolean("tamil", true)
+    fun tamil(context: RpContext): Boolean = prefs(context).getBoolean("tamil", true)
 
-    fun setTamil(context: Context, value: Boolean) {
+    fun setTamil(context: RpContext, value: Boolean) {
         prefs(context).edit().putBoolean("tamil", value).apply()
     }
 
     /** Wisdom disclaimer seen on first launch (owner 0.8.5). */
-    fun seenFirstLaunchDisclaimer(context: Context): Boolean =
+    fun seenFirstLaunchDisclaimer(context: RpContext): Boolean =
         prefs(context).getBoolean("seen_first_launch_disclaimer", false)
 
-    fun setSeenFirstLaunchDisclaimer(context: Context) {
+    fun setSeenFirstLaunchDisclaimer(context: RpContext) {
         prefs(context).edit().putBoolean("seen_first_launch_disclaimer", true).apply()
     }
 
     /** Birth date/time (ISO local date-time) of the last calculated
      *  chart; a change triggers the wisdom disclaimer again. */
-    fun lastCalculatedBirth(context: Context): String? =
+    fun lastCalculatedBirth(context: RpContext): String? =
         prefs(context).getString("last_calc_birth", null)
 
-    fun setLastCalculatedBirth(context: Context, value: String) {
+    fun setLastCalculatedBirth(context: RpContext, value: String) {
         prefs(context).edit().putString("last_calc_birth", value).apply()
     }
 
-    fun lastInput(context: Context): LastInput? {
+    fun lastInput(context: RpContext): LastInput? {
         val p = prefs(context)
         if (!p.contains("last_date")) return null
         return LastInput(
@@ -423,16 +422,16 @@ object AppPrefs {
         )
     }
 
-    fun dark(context: Context): Boolean = prefs(context).getBoolean("dark", true)
+    fun dark(context: RpContext): Boolean = prefs(context).getBoolean("dark", true)
 
-    fun setDark(context: Context, value: Boolean) {
+    fun setDark(context: RpContext, value: Boolean) {
         prefs(context).edit().putBoolean("dark", value).apply()
     }
 
     // Frequently used places (owner request): most recently picked first,
     // so the shortcut chips always reflect real usage. Stored as
     // tab-separated nameEn/nameTa/lat/lon/zoneId lines, capped at 10.
-    fun frequentPlaces(context: Context): List<Place> = runCatching {
+    fun frequentPlaces(context: RpContext): List<Place> = runCatching {
         frequentPlacesOrThrow(context)
     }.getOrElse { frequentDefaults() }
 
@@ -440,7 +439,7 @@ object AppPrefs {
         listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
             .mapNotNull { PlaceAtlas.byNameEn(it) }
 
-    private fun frequentPlacesOrThrow(context: Context): List<Place> {
+    private fun frequentPlacesOrThrow(context: RpContext): List<Place> {
         val raw = prefs(context).getString("frequent_places", null)
         if (raw.isNullOrBlank()) {
             return frequentDefaults()
@@ -455,7 +454,7 @@ object AppPrefs {
         }
     }
 
-    fun recordFrequent(context: Context, place: Place) {
+    fun recordFrequent(context: RpContext, place: Place) {
         val rest = frequentPlaces(context).filter {
             !(it.nameEn == place.nameEn && it.lat == place.lat && it.lon == place.lon)
         }
@@ -478,7 +477,7 @@ object AppPrefs {
         val placeLabel: String
     )
 
-    private fun poruthamPerson(context: Context, prefix: String): PoruthamPerson? {
+    private fun poruthamPerson(context: RpContext, prefix: String): PoruthamPerson? {
         val p = prefs(context)
         if (!p.contains("${prefix}_date")) return null
         return PoruthamPerson(
@@ -491,11 +490,11 @@ object AppPrefs {
         )
     }
 
-    fun poruthamMale(context: Context): PoruthamPerson? = poruthamPerson(context, "por_m")
+    fun poruthamMale(context: RpContext): PoruthamPerson? = poruthamPerson(context, "por_m")
 
-    fun poruthamFemale(context: Context): PoruthamPerson? = poruthamPerson(context, "por_f")
+    fun poruthamFemale(context: RpContext): PoruthamPerson? = poruthamPerson(context, "por_f")
 
-    fun savePoruthamPair(context: Context, male: PoruthamPerson, female: PoruthamPerson) {
+    fun savePoruthamPair(context: RpContext, male: PoruthamPerson, female: PoruthamPerson) {
         val e = prefs(context).edit()
         fun put(prefix: String, p: PoruthamPerson) {
             e.putString("${prefix}_name", p.name)
@@ -513,54 +512,54 @@ object AppPrefs {
     // ---- Default Person + daily forecast notification (owner 0.8.8) ----
 
     /** The ★ Default Person chart id, or null when none is marked. */
-    fun defaultChartId(context: Context): Long? {
+    fun defaultChartId(context: RpContext): Long? {
         val v = prefs(context).getLong("default_chart_id", -1L)
         return v.takeIf { it >= 0L }
     }
 
-    fun setDefaultChartId(context: Context, id: Long?) {
+    fun setDefaultChartId(context: RpContext, id: Long?) {
         val e = prefs(context).edit()
         if (id == null) e.remove("default_chart_id") else e.putLong("default_chart_id", id)
         e.apply()
     }
 
     /** One-time prompt (single saved chart, no default yet) already shown. */
-    fun defaultPromptSeen(context: Context): Boolean =
+    fun defaultPromptSeen(context: RpContext): Boolean =
         prefs(context).getBoolean("default_prompt_seen", false)
 
-    fun setDefaultPromptSeen(context: Context) {
+    fun setDefaultPromptSeen(context: RpContext) {
         prefs(context).edit().putBoolean("default_prompt_seen", true).apply()
     }
 
-    fun dailyNotificationEnabled(context: Context): Boolean =
+    fun dailyNotificationEnabled(context: RpContext): Boolean =
         prefs(context).getBoolean("daily_notif_enabled", false)
 
-    fun setDailyNotificationEnabled(context: Context, enabled: Boolean) {
+    fun setDailyNotificationEnabled(context: RpContext, enabled: Boolean) {
         prefs(context).edit().putBoolean("daily_notif_enabled", enabled).apply()
     }
 
     /** Notification permission auto-asked once from the forecast card (owner 0.8.14). */
-    fun notificationAutoAskSeen(context: Context): Boolean =
+    fun notificationAutoAskSeen(context: RpContext): Boolean =
         prefs(context).getBoolean("notif_auto_ask_seen", false)
 
-    fun setNotificationAutoAskSeen(context: Context) {
+    fun setNotificationAutoAskSeen(context: RpContext) {
         prefs(context).edit().putBoolean("notif_auto_ask_seen", true).apply()
     }
 
     /** Preferred daily forecast time as (hour 0-23, minute); 07:00 default. */
-    fun dailyNotificationTime(context: Context): Pair<Int, Int> {
+    fun dailyNotificationTime(context: RpContext): Pair<Int, Int> {
         val p = prefs(context)
         return (p.getInt("daily_notif_hour", 7) and 23) to (p.getInt("daily_notif_minute", 0) and 59)
     }
 
-    fun setDailyNotificationTime(context: Context, hour: Int, minute: Int) {
+    fun setDailyNotificationTime(context: RpContext, hour: Int, minute: Int) {
         prefs(context).edit()
             .putInt("daily_notif_hour", hour and 23)
             .putInt("daily_notif_minute", minute and 59)
             .apply()
     }
 
-    fun saveLastInput(context: Context, input: LastInput) {
+    fun saveLastInput(context: RpContext, input: LastInput) {
         prefs(context).edit()
             .putString("last_name", input.name)
             .putString("last_date", input.dateIso)

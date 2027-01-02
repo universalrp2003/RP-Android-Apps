@@ -57,6 +57,7 @@ MIGRATED_MODULES = {
     "speechengine": ROOT / "speechengine/build.gradle.kts",
     "shared": ROOT / "shared/build.gradle.kts",
     "rpastrology": ROOT / "rpastrology/app/build.gradle.kts",
+    "rpastrology-desktop": ROOT / "rpastrology/desktop/build.gradle.kts",
     "sitekanakku": ROOT / "sitekanakku/app/build.gradle.kts",
 }
 

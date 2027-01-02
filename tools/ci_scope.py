@@ -56,6 +56,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "radio-candidate.yml": ("radio",),
     "pulseeq-candidate.yml": ("pulseeq", "equalizer"),
     "rp-astrology-candidate.yml": ("rpastrology", "astrology"),
+    "rpastrology-desktop.yml": ("rpastrology", "astrology"),
     "appdisabler-candidate.yml": ("appdisabler",),
     "appdisabler-signed-tv-candidate.yml": ("appdisabler",),
     "appdisabler-tv-focus.yml": ("appdisabler",),

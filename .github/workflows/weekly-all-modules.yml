@@ -106,6 +106,7 @@ jobs:
             :equalizer:testDebugUnitTest :equalizer:assembleDebug \
             :radio:testDebugUnitTest :radio:assembleDebug \
             :rpastrology:testDebugUnitTest :rpastrology:assembleDebug \
+            :rpastrology-desktop:test :rpastrology-desktop:assemble \
             :vocalremover:testDebugUnitTest :vocalremover:assembleDebug \
             :secretmessage:testDebugUnitTest :secretmessage:assembleDebug \
             :oorarivippu:testReleaseUnitTest :oorarivippu:assembleDebug \

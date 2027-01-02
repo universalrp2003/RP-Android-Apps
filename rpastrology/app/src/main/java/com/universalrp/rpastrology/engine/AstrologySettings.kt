@@ -1,6 +1,5 @@
 package com.universalrp.rpastrology.engine
 
-import android.content.Context
 import com.universalrp.rpastrology.kp.Place
 import com.universalrp.rpastrology.kp.Vimshottari
 
@@ -85,10 +84,10 @@ data class AstrologySettings(
             )
         }
 
-        private fun prefs(context: Context) =
-            context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+        private fun prefs(context: RpContext) =
+            context.getSharedPreferences("rp_prefs", RpContext.MODE_PRIVATE)
 
-        fun load(context: Context): AstrologySettings = runCatching {
+        fun load(context: RpContext): AstrologySettings = runCatching {
             val p = prefs(context)
             val map = mutableMapOf<String, String>()
             for ((k, v) in p.all) {
@@ -97,7 +96,7 @@ data class AstrologySettings(
             if (map.isEmpty()) DEFAULT else fromMap(map)
         }.getOrDefault(DEFAULT)
 
-        fun save(context: Context, settings: AstrologySettings) {
+        fun save(context: RpContext, settings: AstrologySettings) {
             val edit = prefs(context).edit()
             // Clear previous set_* keys first so removed values cannot linger.
             for (k in prefs(context).all.keys.filter { it.startsWith("set_") }) edit.remove(k)

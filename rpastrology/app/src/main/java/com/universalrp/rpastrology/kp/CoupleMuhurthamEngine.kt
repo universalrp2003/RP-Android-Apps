@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.kp
 
-import android.content.Context
+import com.universalrp.rpastrology.engine.RpContext
+
 import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
@@ -192,7 +193,7 @@ object CoupleMuhurthamEngine {
      * Windows that have already started by [now] are skipped.
      */
     fun find(
-        context: Context,
+        context: RpContext,
         settings: AstrologySettings,
         groom: Partner,
         bride: Partner,
@@ -215,7 +216,7 @@ object CoupleMuhurthamEngine {
     }
 
     private fun bestWindowOfDay(
-        context: Context,
+        context: RpContext,
         settings: AstrologySettings,
         groom: Partner,
         bride: Partner,

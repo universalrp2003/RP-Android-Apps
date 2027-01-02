@@ -169,7 +169,7 @@ class WorkflowGuardTest(unittest.TestCase):
         folders = {}
         for module in re.findall(r'^include\(":([a-z0-9-]+)"\)', settings, re.M):
             folders[module] = module
-        for module, directory in re.findall(r'^project\(":([a-z]+)"\)\.projectDir = file\("([^"]+)"\)', settings, re.M):
+        for module, directory in re.findall(r'^project\(":([A-Za-z0-9_-]+)"\)\.projectDir = file\("([^"]+)"\)', settings, re.M):
             folders[module] = directory.split("/")[0]
         self.assertEqual(sorted(set(folders.values())), sorted(ci_scope.APP_FOLDERS),
                          "a module was added or removed: update APP_FOLDERS in tools/ci_scope.py")

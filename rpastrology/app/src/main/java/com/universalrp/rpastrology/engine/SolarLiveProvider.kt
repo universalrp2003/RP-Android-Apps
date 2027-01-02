@@ -1,6 +1,5 @@
 package com.universalrp.rpastrology.engine
 
-import android.content.Context
 
 /**
  * Feeds the full-screen planetarium with live heliocentric Swiss Ephemeris
@@ -17,7 +16,7 @@ object SolarLiveProvider {
      * so the zodiac ring, planet longitudes and sightlines all agree).
      */
     fun snapshot(
-        context: Context,
+        context: RpContext,
         jdUt: Double,
         ayanamsaDeg: Double
     ): SolarSystemEngine.SolarFrame {

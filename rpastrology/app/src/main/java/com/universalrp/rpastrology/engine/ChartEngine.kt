@@ -1,6 +1,5 @@
 package com.universalrp.rpastrology.engine
 
-import android.content.Context
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.SubLordTable
@@ -82,7 +81,7 @@ object ChartEngine {
     )
 
     fun calculate(
-        context: Context,
+        context: RpContext,
         input: BirthInput,
         settings: AstrologySettings = AstrologySettings.DEFAULT
     ): ChartResult {

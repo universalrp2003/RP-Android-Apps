@@ -1,6 +1,5 @@
 package com.universalrp.rpastrology.engine
 
-import android.content.Context
 import com.universalrp.rpastrology.kp.Graha
 
 /**
@@ -13,7 +12,7 @@ object SkyLiveProvider {
 
     /** Tropical positions at [jdUt] for the observer at (lat, lonEast). */
     fun snapshot(
-        context: Context,
+        context: RpContext,
         jdUt: Double,
         latitudeDeg: Double,
         longitudeDeg: Double,

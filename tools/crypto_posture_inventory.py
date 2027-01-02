@@ -52,6 +52,9 @@ ICE_HOST = re.compile(r"(?:stuns?|turns?):(?:/{0,2})([A-Za-z0-9._-]+)")
 INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
 PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("([^"]+)"\)')
 MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
+
+# Compose Desktop is a JVM candidate, so Android minSdk facts do not apply to it.
+NON_ANDROID_MODULES = {":rpastrology-desktop"}
 CONVENTION_PLUGIN_SOURCE = (
     ROOT / "build-logic/src/main/kotlin/RpAndroidApplicationConventionPlugin.kt"
 )
@@ -588,9 +591,13 @@ def known_hosts() -> set[str]:
 def derive() -> dict:
     files = production_sources()
     modules = module_dirs()
+    android_modules = {
+        name: directory for name, directory in modules.items()
+        if name not in NON_ANDROID_MODULES
+    }
 
     min_sdk: dict[str, list[str]] = {}
-    for name, directory in sorted(modules.items()):
+    for name, directory in sorted(android_modules.items()):
         build = ROOT / directory / "build.gradle.kts"
         if not build.exists():
             raise SystemExit(f"FAIL CLOSED: module {name} has no build.gradle.kts at {directory}")
@@ -755,7 +762,7 @@ def derive() -> dict:
     return {
         "schema": SCHEMA,
         "kotlin_files_scanned": len(files),
-        "module_count": len(modules),
+        "module_count": len(android_modules),
         "min_sdk_values": {k: sorted(v) for k, v in sorted(min_sdk.items(), key=lambda kv: int(kv[0]))},
         "okhttp_versions": {k: sorted(v) for k, v in pins.items()},
         "okhttp_modules": sorted({m for group in pins.values() for m in group}),

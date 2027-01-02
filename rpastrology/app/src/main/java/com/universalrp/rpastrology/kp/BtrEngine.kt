@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.kp
 
-import android.content.Context
+import com.universalrp.rpastrology.engine.RpContext
+
 import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
@@ -242,7 +243,7 @@ object BtrEngine {
      * injected so the scoring core stays unit-testable.
      */
     fun snapshotAt(
-        context: Context,
+        context: RpContext,
         settings: AstrologySettings,
         whenLocal: LocalDateTime,
         zone: ZoneId,
