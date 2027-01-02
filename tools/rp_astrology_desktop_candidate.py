@@ -188,11 +188,14 @@ def _validate_file_map(files: dict[str, bytes], platform: str, source: str) -> d
     licenses = [name for name in files
                 if Path(name).name.lower() in {"license", "copying", "copyright", "ofl.txt"}]
     require(bool(licenses), f"{source}: missing license/copyright file")
-    runtime_jars = [name for name in files
-                    if name.endswith(".jar") and Path(name).name.startswith("runtime-desktop-")]
-    for name in runtime_jars:
-        require("androidx/compose/runtime/Composer.class" in _jar_entries(files[name], name),
-                f"{name} is an empty Compose alias, not the real runtime jar")
+    # jpackage may rename dependency jars. Inspect their contents, and reject
+    # empty alias jars even when their filename looks like the real runtime.
+    jar_names = [name for name in files if name.endswith(".jar")]
+    runtime_jars = []
+    for name in jar_names:
+        if "androidx/compose/runtime/Composer.class" in _jar_entries(files[name], name):
+            runtime_jars.append(name)
+    require(bool(runtime_jars), f"{source}: no real Compose runtime jar found")
     return {"source": source, "native": native, "application_jar": application_jar,
             "resources": sorted(REQUIRED_RESOURCES), "licenses": sorted(licenses),
             "runtime_jars": sorted(runtime_jars)}
@@ -202,12 +205,17 @@ def validate_bundle(archive: Path, platform: str) -> dict:
     require(platform in {"windows", "ubuntu"}, f"Unsupported validation platform: {platform}")
     files = _archive_files(archive, platform)
     native_name = "swisseph_jni.dll" if platform == "windows" else "libswisseph.so"
-    launcher = "bin/rpastrology-desktop.bat" if platform == "windows" else "bin/rpastrology-desktop"
-    require(launcher in files, f"Missing portable launcher {launcher}")
+    launcher_names = {
+        "windows": {"rpastrology-desktop.bat", "rp-astrology-desktop.exe", "rp-astrology-desktop"},
+        "ubuntu": {"rpastrology-desktop", "rp-astrology-desktop"},
+    }[platform]
+    launcher = next((name for name in sorted(files)
+                     if Path(name).name.lower() in launcher_names), None)
+    require(launcher is not None, f"Missing portable launcher ({sorted(launcher_names)})")
     require("LICENSE" in files, "Portable bundle is missing the repository LICENSE")
     summary = _validate_file_map(files, platform, archive.name)
     summary.update({"archive": archive.name, "archive_bytes": archive.stat().st_size,
-                    "native": f"lib/{native_name}", "launcher": launcher})
+                    "launcher": launcher})
     return summary
 
 

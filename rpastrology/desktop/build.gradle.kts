@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
-    application
 }
 
 // Reuse the Android module's pure-Kotlin engine/kp sources. Only the two
@@ -25,10 +24,6 @@ java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(17))
     }
-}
-
-application {
-    mainClass.set("com.universalrp.rpastrology.desktop.MainKt")
 }
 
 val nativeOutput = layout.buildDirectory.dir("native")
@@ -101,19 +96,11 @@ compose.desktop {
 }
 
 // Compose Multiplatform publishes empty runtime alias jars beside the real
-// AndroidX desktop jars with identical filenames. Keep the real classes and
-// omit only the alias files; do not broadly discard duplicate dependencies.
-distributions {
-    main {
-        contents {
-            eachFile {
-                val isComposeRuntimeAlias = file.path.contains("org.jetbrains.compose.runtime") &&
-                    (file.name.startsWith("runtime-desktop-") ||
-                        file.name.startsWith("runtime-saveable-desktop-"))
-                if (isComposeRuntimeAlias) exclude()
-            }
-        }
-    }
+// AndroidX desktop jars. Exclude only those aliases from the runtime classpath;
+// the AndroidX artifacts remain present with their actual implementation.
+configurations.all {
+    exclude(group = "org.jetbrains.compose.runtime", module = "runtime-desktop")
+    exclude(group = "org.jetbrains.compose.runtime", module = "runtime-saveable-desktop")
 }
 
 dependencies {
