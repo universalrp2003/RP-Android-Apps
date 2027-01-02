@@ -73,6 +73,31 @@ class DesktopPhase2Test {
     }
 
     @Test
+    fun keyboardCameraControlsMirrorGestureBoundsAndReset() {
+        val camera = DesktopCamera()
+        val beforeYaw = camera.skyYaw
+        camera.keyboardAction(DesktopCamera.View.SKY, KeyboardCameraAction.ROTATE_LEFT)
+        assertTrue(camera.skyYaw < beforeYaw)
+        camera.keyboardAction(DesktopCamera.View.SKY, KeyboardCameraAction.ROTATE_DOWN)
+        assertTrue(camera.skyPitch > -0.05)
+        camera.keyboardAction(DesktopCamera.View.SKY, KeyboardCameraAction.ZOOM_IN)
+        assertTrue(camera.skyZoom > 1f)
+        camera.keyboardAction(DesktopCamera.View.SKY, KeyboardCameraAction.ZOOM_OUT)
+        assertEquals(1f, camera.skyZoom, 0.0001f)
+        camera.rotate(DesktopCamera.View.SKY, 0f, 1000f)
+        camera.keyboardAction(DesktopCamera.View.SKY, KeyboardCameraAction.RESET)
+        assertEquals(0.0, camera.skyYaw, 0.0)
+        assertEquals(-0.05, camera.skyPitch, 0.0)
+        assertEquals(1f, camera.skyZoom, 0.0)
+
+        camera.keyboardAction(DesktopCamera.View.SOLAR, KeyboardCameraAction.ZOOM_IN)
+        assertTrue(camera.solarZoom > 1f)
+        camera.keyboardAction(DesktopCamera.View.SOLAR, KeyboardCameraAction.RESET)
+        assertEquals(1f, camera.solarZoom, 0.0)
+        assertEquals(52.0, camera.solarTilt, 0.0)
+    }
+
+    @Test
     fun poruthamGatesAndOverallVerdictStayAndroidCompatible() {
         val report = PoruthamEngine.match(0, 0, 0, 0)
         assertEquals(6.0, report.totalScore, 0.0)

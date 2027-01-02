@@ -242,6 +242,8 @@ object DesktopAstrology {
             .format(instant.atZone(zone))
 }
 
+enum class KeyboardCameraAction { ROTATE_LEFT, ROTATE_RIGHT, ROTATE_UP, ROTATE_DOWN, ZOOM_IN, ZOOM_OUT, RESET }
+
 /** Pure desktop camera model.  All gesture entry points eventually call this. */
 data class DesktopCamera(
     var solarYaw: Double = 0.0,
@@ -256,6 +258,35 @@ data class DesktopCamera(
     var skyPanY: Float = 0f
 ) {
     enum class View { SKY, SOLAR }
+
+    /** Keyboard alternatives to pointer gestures, shared by both sky views. */
+    fun keyboardAction(view: View, action: KeyboardCameraAction) {
+        when (action) {
+            KeyboardCameraAction.ROTATE_LEFT -> rotate(view, -4f, 0f)
+            KeyboardCameraAction.ROTATE_RIGHT -> rotate(view, 4f, 0f)
+            KeyboardCameraAction.ROTATE_UP -> rotate(view, 0f, -4f)
+            KeyboardCameraAction.ROTATE_DOWN -> rotate(view, 0f, 4f)
+            KeyboardCameraAction.ZOOM_IN -> zoom(view, true)
+            KeyboardCameraAction.ZOOM_OUT -> zoom(view, false)
+            KeyboardCameraAction.RESET -> reset(view)
+        }
+    }
+
+    fun zoom(view: View, zoomIn: Boolean) {
+        if (view == View.SOLAR) {
+            solarZoom = SolarSystemEngine.pinchZoom(solarZoom, if (zoomIn) 1.12f else 1f / 1.12f, true)
+        } else {
+            skyZoom = (skyZoom * if (zoomIn) 1.12f else 1f / 1.12f).coerceIn(0.5f, 10f)
+        }
+    }
+
+    fun reset(view: View) {
+        if (view == View.SOLAR) {
+            solarYaw = 0.0; solarTilt = 52.0; solarZoom = 1f; solarPanX = 0f; solarPanY = 0f
+        } else {
+            skyYaw = 0.0; skyPitch = -0.05; skyZoom = 1f; skyPanX = 0f; skyPanY = 0f
+        }
+    }
 
     fun rotate(view: View, dx: Float, dy: Float) {
         if (view == View.SOLAR) {

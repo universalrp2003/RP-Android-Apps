@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,6 +48,11 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -133,8 +139,8 @@ fun DesktopSkyScreen(controller: DesktopController) {
                     OutlinedButton(onClick = { controller.resetCamera(view) }) { Text("↺ Reset") }
                 }
                 Text(L(controller.tamil,
-                    "Left-drag rotate · right-drag or Shift+Left-drag pan · wheel zoom · double-click a body to Focus/Follow",
-                    "இடது இழுப்பு சுழற்று · வலது இழுப்பு அல்லது Shift+இடது இழுப்பு நகர்த்து · சக்கர zoom · உடலை இருமுறை கிளிக் செய்து Focus/Follow"),
+                    "Drag rotate/pan · wheel zoom · click a body to Focus/Follow · arrows rotate · +/- zoom · Home resets",
+                    "இழுப்பு சுழற்று/நகர்த்து · சக்கர zoom · உடல் கிளிக் Focus/Follow · அம்புக்குறி rotate · +/- zoom · Home reset"),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -142,6 +148,23 @@ fun DesktopSkyScreen(controller: DesktopController) {
             val skyLabels = if (!solar) projectSkyLabels(controller, width, height) else emptyList()
             val solarLabels = if (solar) projectSolarLabels(controller, width, height) else emptyList()
             Canvas(modifier = Modifier.fillMaxSize()
+                .focusable()
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    val action = when (event.key) {
+                        Key.DirectionLeft -> KeyboardCameraAction.ROTATE_LEFT
+                        Key.DirectionRight -> KeyboardCameraAction.ROTATE_RIGHT
+                        Key.DirectionUp -> KeyboardCameraAction.ROTATE_UP
+                        Key.DirectionDown -> KeyboardCameraAction.ROTATE_DOWN
+                        Key.Plus, Key.Equals -> KeyboardCameraAction.ZOOM_IN
+                        Key.Minus -> KeyboardCameraAction.ZOOM_OUT
+                        Key.MoveHome -> KeyboardCameraAction.RESET
+                        else -> return@onKeyEvent false
+                    }
+                    controller.camera.keyboardAction(view, action)
+                    controller.cameraChanged()
+                    true
+                }
                 .onSizeChanged { width = it.width.toFloat(); height = it.height.toFloat() }
                 .pointerInput(view) {
                     coroutineScope {
