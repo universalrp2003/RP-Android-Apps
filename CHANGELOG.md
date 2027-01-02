@@ -21,6 +21,14 @@ This file indexes all published **RP Ideas** Android applications at [`universal
 - **0 new permissions, 0 new dependencies**, bilingual Tamil/English. The floating magnifier lens that existed mid-branch was removed before release (`b6dfe3ce3`); nothing in this build can see the screen.
 - Not installed on a phone before publication — CI built, tested, badging-checked and hash-verified the published bytes.
 
+## Published — RP Astrology 0.8.27 / code 54 (2 January 2027)
+
+- [RP Astrology 0.8.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.27): [RP-Astrology-v0.8.27.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.27/RP-Astrology-v0.8.27.apk), 12,451,474 bytes, SHA-256 `90e89044aebd35b12c0e8b8c4718224fe6dac7d0517ae2685092a1b88a577cc2`. Notes: `releases/rp-astrology-v0.8.27.md`.
+- Full-Screen Dual View: Live Sky opens edge-to-edge with the Sky dome and an interactive 3D heliocentric Solar System — true Kepler orbits, a toggleable KP Zodiac Ring, an Earth→planet sightline to the geocentric rasi, realistic procedural planet zoom in both views, and a Focus/Follow camera (tap a chip twice, double-tap a planet, or use the Focus pill).
+- Touch controls rebuilt: 1 finger rotates (yaw + tilt), 2 fingers pan + pinch anchored to the midpoint, with a pointer-transition guard so lifting one finger mid-pinch never jumps the view.
+- Continues from 0.8.23: Porutham Overall Verdict card with plain-language explanations in all 5 boxes, stacked 10-Porutham rows and clear Rajju/Vedha gate pills; compact warm Home with collapsible map/coordinates; separate compact Date/Time and Place dialogs with a no-seconds clock chip.
+- Zero new permissions, zero new dependencies, still 100% offline, bilingual Tamil/English. Swiss Ephemeris, KP cusp and Porutham math unchanged.
+
 ## Published — RP Astrology 0.8.23 / code 50 (1 January 2027)
 
 - [RP Astrology 0.8.23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.23): [RP-Astrology-v0.8.23.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.23/RP-Astrology-v0.8.23.apk), 12,385,938 bytes, SHA-256 `96d09f24ca28b1ae776e898aa93b2d062b8aa1a8bf34cdf751b237868733e6ec`. Notes: `releases/rp-astrology-v0.8.23.md`.

@@ -189,12 +189,13 @@ object SisterApps {
             name = "RP Astrology",
             tamilName = "ஆர்.பி. ஜோதிடம்",
             tagPrefix = "rp-astrology",
-            // 0.8.23 was published as a signed CI release on 1 January 2027
-            // (RP-Astrology-v0.8.23.apk): bilingual Porutham explanations with
-            // an Overall Verdict card, unambiguous Rajju/Vedha gates, a compact
-            // warm Home, and Live Sky date/time and place in two small dialogs.
-            version = "0.8.23",
-            publishedVersion = "0.8.23",
+            // 0.8.27 was published as a signed CI release on 2 January 2027
+            // (RP-Astrology-v0.8.27.apk): full-screen Sky dome plus an
+            // interactive 3D heliocentric Solar System (KP zodiac ring,
+            // Earth-to-planet sightline, procedural planet zoom, focus/
+            // follow camera, 1-finger rotate / 2-finger centroid pinch).
+            version = "0.8.27",
+            publishedVersion = "0.8.27",
             packageName = "com.universalrp.rpastrology",
             aboutLabel = "RP Astrology (ஆர்.பி. ஜோதிடம்) — GitHub release",
         ),
