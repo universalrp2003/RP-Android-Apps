@@ -15,7 +15,6 @@ kotlin {
             kotlin.srcDir("../app/src/main/java/com/universalrp/rpastrology/kp")
             kotlin.exclude("**/*.android.kt")
             resources.srcDir("../app/src/main/assets")
-            resources.srcDir("src/main/resources")
         }
     }
 }
