@@ -8,6 +8,7 @@ on:
     branches: [main, "arena/**"]
     paths:
       - "rpastrology/**"
+      - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - ".github/workflows/rpastrology-desktop.yml"
