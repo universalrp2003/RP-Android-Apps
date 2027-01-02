@@ -1,5 +1,6 @@
 package com.universalrp.rpastrology.desktop
 
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.universalrp.rpastrology.engine.BirthInput
@@ -8,6 +9,8 @@ import com.universalrp.rpastrology.kp.PlaceAtlas
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import org.junit.Test
 
 /** Render the actual Phase 1 composable without opening a desktop window. */
@@ -51,7 +54,8 @@ class Phase1ScreenshotTest {
                     )
                 }
                 waitForIdle()
-                val png = captureToImage().encodeToData()
+                val screenshot = Image.makeFromBitmap(captureToImage().asSkiaBitmap())
+                val png = screenshot.encodeToData(EncodedImageFormat.PNG)
                     ?: error("Could not encode Phase 1 screenshot as PNG")
                 File(output, "phase1-$language.png").writeBytes(png.bytes)
             }
