@@ -108,9 +108,10 @@ dependencies {
 // Compose's jlink task strips native commands by default. Keep the small
 // platform Java launcher in the runtime image so the app image, portable
 // archive and native installer all contain a usable private JRE.
-tasks.named<AbstractJLinkTask>("createRuntimeImage") {
+tasks.withType<AbstractJLinkTask>().configureEach {
+    val runtimeTask = this
     doLast {
-        val runtimeBin = File(destinationDir.get().asFile, "bin").apply { mkdirs() }
+        val runtimeBin = File(runtimeTask.destinationDir.get().asFile, "bin").apply { mkdirs() }
         val jdkBin = File(System.getProperty("java.home"), "bin")
         listOf("java", "javaw", "java.exe", "javaw.exe").forEach { name ->
             val source = File(jdkBin, name)
