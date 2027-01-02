@@ -1,6 +1,6 @@
 {
   "schema": "liveguard-daily-prices/1",
-  "generated_at_utc": "2027-01-02T07:34:35Z",
+  "generated_at_utc": "2027-01-02T14:44:53Z",
   "timezone": "Asia/Kolkata",
   "date_ist": "2027-01-02",
   "items": [
@@ -101,12 +101,12 @@
       "unit": "₹/kg",
       "label_en": "Cooking oil",
       "label_ta": "சமையல் எண்ணெய்",
-      "price": 212.28,
+      "price": 210.47,
       "prev_price": 212.28,
       "date": "2027-01-02",
       "source": "fcainfoweb.nic.in",
-      "delta": 0.0,
-      "delta_pct": 0.0
+      "delta": -1.81,
+      "delta_pct": -0.8526
     },
     {
       "key": "tomato",
