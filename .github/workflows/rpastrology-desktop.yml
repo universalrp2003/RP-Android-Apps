@@ -11,6 +11,8 @@ on:
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - ".github/workflows/rpastrology-desktop.yml"
+      - "tools/rp_astrology_desktop_candidate.py"
+      - "tools/tests/test_rp_astrology_desktop_candidate.py"
   workflow_dispatch:
 
 permissions: {contents: read}
