@@ -57,11 +57,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -2682,6 +2684,10 @@ private fun planetPalette(graha: Graha): PlanetPalette = when (graha) {
         lite = Color(0xFFC9CED6), base = Color(0xFF9AA0AC), deep = Color(0xFF5F6673),
         cratered = true
     )
+    Graha.URANUS, Graha.NEPTUNE, Graha.PLUTO -> PlanetPalette(
+        lite = Color(0xFFC9CED6), base = Color(0xFF9AA0AC), deep = Color(0xFF5F6673),
+        cratered = true
+    )
 }
 
 /** Golden-spiral blob position inside a disc (deterministic, frame-stable). */
@@ -2702,7 +2708,7 @@ private fun DrawScope.drawTerminatorShell(
 ) {
     if (strength <= 0.02f || r <= 0f) return
     val hiBrush = Brush.radialGradient(
-        colorStops = listOf(
+        *arrayOf(
             0f to Color.White.copy(alpha = 0.30f * strength),
             0.7f to Color.Transparent,
             1f to Color.Transparent
@@ -2712,7 +2718,7 @@ private fun DrawScope.drawTerminatorShell(
     )
     drawCircle(hiBrush, radius = r, center = center)
     val shBrush = Brush.radialGradient(
-        colorStops = listOf(
+        *arrayOf(
             0f to Color(0xFF05070F).copy(alpha = darkAlpha * strength),
             0.55f to Color.Transparent,
             1f to Color.Transparent
@@ -3376,7 +3382,6 @@ private fun SolarInfoStrip(
  * pinch zooms, tap selects a body, tap on empty space resets orientation.
  * All geometry comes from [SolarSystemEngine]; this only draws + hit-tests.
  */
-@Composable
 /**
  * Heliocentric Solar System view (owner 0.8.24, upgraded): the Sun at the
  * focus with true Kepler ellipses for Mercury…Saturn, the Moon circling
@@ -3481,7 +3486,7 @@ private fun SolarCanvas(
                 awaitPointerEventScope {
                     var prevCentroid: Offset? = null
                     var prevSpread = 0f
-                    var prevPositions = mapOf<ULong, Offset>()
+                    var prevPositions = mapOf<PointerId, Offset>()
                     var downPos: Offset? = null
                     var moved = false
                     while (true) {
@@ -3512,7 +3517,7 @@ private fun SolarCanvas(
                             }
                             prevCentroid = centroid
                             prevSpread = spread
-                            prevPositions = pressed.associate { it.id.value to it.position }
+                            prevPositions = pressed.associate { it.id to it.position }
                             continue
                         }
                         val panDelta = centroid - prevC
@@ -3529,7 +3534,7 @@ private fun SolarCanvas(
                             var rotSum = 0f
                             var rotN = 0
                             for (c in pressed) {
-                                val prev = prevPositions[c.id.value] ?: continue
+                                val prev = prevPositions[c.id] ?: continue
                                 val a0 = atan2(prev.y - prevC.y, prev.x - prevC.x)
                                 val a1 = atan2(
                                     c.position.y - centroid.y,
@@ -3557,7 +3562,7 @@ private fun SolarCanvas(
                         }
                         prevCentroid = centroid
                         prevSpread = spread
-                        prevPositions = pressed.associate { it.id.value to it.position }
+                        prevPositions = pressed.associate { it.id to it.position }
                     }
                 }
             }
@@ -3849,7 +3854,7 @@ private fun SolarCanvas(
             val graha = body.graha
             val glowCol = bodyColor(body)
             val isFocused = focused == body
-            layers.add(bodyDepth[body] ?: 0.0 to {
+            layers.add((bodyDepth[body] ?: 0.0) to {
                 drawCircle(
                     glowCol.copy(alpha = 0.20f), radius = rPx * 1.9f, center = p
                 )
