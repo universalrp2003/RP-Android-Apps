@@ -1,5 +1,9 @@
 import org.gradle.api.tasks.Sync
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -99,6 +103,26 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+// Compose's jlink task strips native commands by default. Keep the small
+// platform Java launcher in the runtime image so the app image, portable
+// archive and native installer all contain a usable private JRE.
+tasks.named<AbstractJLinkTask>("createRuntimeImage") {
+    doLast {
+        val runtimeBin = File(destinationDir.get().asFile, "bin").apply { mkdirs() }
+        val jdkBin = File(System.getProperty("java.home"), "bin")
+        listOf("java", "javaw", "java.exe", "javaw.exe").forEach { name ->
+            val source = File(jdkBin, name)
+            if (source.isFile) {
+                val target = File(runtimeBin, name)
+                Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                target.setExecutable(true)
+            }
+        }
+        val requiredLauncher = File(runtimeBin, if (windowsHost) "java.exe" else "java")
+        require(requiredLauncher.isFile) { "Bundled JRE launcher is missing: $requiredLauncher" }
+    }
 }
 
 tasks.named("compileKotlin") { dependsOn(prepareSharedMainSources) }
