@@ -167,13 +167,13 @@ private fun DesktopBirthForm(controller: DesktopController, secondary: Boolean =
             OutlinedTextField(value = input.latitudeDeg.toString(), onValueChange = { value ->
                 value.toDoubleOrNull()?.let { latitude ->
                     update(input.copy(latitudeDeg = latitude, zoneId = com.universalrp.rpastrology.kp.PlaceAtlas
-                        .inferZoneId(latitude, input.longitudeDeg).id))
+                        .inferZoneId(latitude, input.longitudeDeg)))
                 }
             }, label = { Text("Latitude") }, singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(value = input.longitudeDeg.toString(), onValueChange = { value ->
                 value.toDoubleOrNull()?.let { longitude ->
                     update(input.copy(longitudeDeg = longitude, zoneId = com.universalrp.rpastrology.kp.PlaceAtlas
-                        .inferZoneId(input.latitudeDeg, longitude).id))
+                        .inferZoneId(input.latitudeDeg, longitude)))
                 }
             }, label = { Text("Longitude") }, singleLine = true, modifier = Modifier.weight(1f))
         }

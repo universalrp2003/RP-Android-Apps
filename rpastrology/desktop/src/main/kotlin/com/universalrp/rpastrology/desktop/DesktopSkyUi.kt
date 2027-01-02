@@ -43,8 +43,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.input.pointer.PointerEventButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -60,8 +61,10 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 private data class ProjectedLabel(val text: String, val x: Float, val y: Float, val color: Color, val body: Any? = null)
 
@@ -139,8 +142,12 @@ fun DesktopSkyScreen(controller: DesktopController) {
             val solarLabels = if (solar) projectSolarLabels(controller, width, height) else emptyList()
             Canvas(modifier = Modifier.fillMaxSize()
                 .onSizeChanged { width = it.width.toFloat(); height = it.height.toFloat() }
-                .pointerInput(view) { skyDragGestures(controller, view) }
-                .pointerInput(view) { skyWheelGestures(controller, view) }
+                .pointerInput(view) {
+                    coroutineScope {
+                        launch { awaitPointerEventScope { skyDragGestures(controller, view) } }
+                        launch { awaitPointerEventScope { skyWheelGestures(controller, view) } }
+                    }
+                }
                 .pointerInput(view) {
                     detectTapGestures(onDoubleTap = { offset ->
                         val labels = if (solar) solarLabels else skyLabels
@@ -213,7 +220,8 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.sky
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        val secondary = down.buttons == PointerEventButtons.Secondary || down.keyboardModifiers.isShiftPressed
+        val secondary = currentEvent.buttons.isSecondaryPressed ||
+            currentEvent.keyboardModifiers.isShiftPressed
         var previous = down.position
         while (true) {
             val event = awaitPointerEvent()
