@@ -327,6 +327,14 @@ jobs:
             --version "$version"
           printf 'version=%s\n' "$version" >> "$GITHUB_ENV"
 
+      - name: Verify the separate Android signing policy is unchanged
+        shell: bash
+        run: |
+          # Desktop packages are intentionally unsigned (see the SmartScreen note).
+          # This repository-wide guard protects the distinct Android signer identity;
+          # it does not sign the Desktop packages or modify Android update checks.
+          python3 tools/verify_release_signing_policy.py --fresh-install
+
       - name: Publish dedicated tag and four packages
         shell: bash
         env:

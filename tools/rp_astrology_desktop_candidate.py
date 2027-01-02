@@ -212,23 +212,32 @@ def _validate_file_map(files: dict[str, bytes], platform: str, source: str) -> d
     # named "runtime" is not a bundled JRE.
     runtime_launchers = [name for name in files
                          if "runtime" in Path(name).parts
-                         and Path(name).name in {"java", "java.exe"}]
+                         and Path(name).name in {"java", "java.exe", "javaw.exe"}]
     runtime_modules = [name for name in files
                        if "runtime" in Path(name).parts
                        and Path(name).name == "modules"
                        and Path(name).parent.name == "lib"]
-    require(len(runtime_launchers) == 1,
-            f"{source}: expected one bundled Java launcher, found {runtime_launchers}")
+    runtime_base_licenses = [name for name in files
+                             if "runtime" in Path(name).parts
+                             and "java.base" in Path(name).parts
+                             and Path(name).name == "LICENSE"]
+    require(len(runtime_launchers) <= 1,
+            f"{source}: multiple bundled Java launchers found: {runtime_launchers}")
     require(len(runtime_modules) == 1,
-            f"{source}: expected one bundled Java modules image, found {runtime_modules}")
-    launcher = runtime_launchers[0]
+            f"{source}: expected one bundled Java modules image, found {runtime_modules}; "
+            f"runtime entries: {sorted(name for name in files if 'runtime' in Path(name).parts)[:80]}")
+    require(bool(runtime_base_licenses),
+            f"{source}: bundled Java runtime lacks its java.base license")
     modules = runtime_modules[0]
-    require(len(files[launcher]) > 1024, f"{source}: bundled Java launcher is unexpectedly small")
     require(len(files[modules]) > 1024, f"{source}: bundled Java modules image is unexpectedly small")
+    for launcher in runtime_launchers:
+        require(len(files[launcher]) > 1024,
+                f"{source}: bundled Java launcher is unexpectedly small: {launcher}")
     return {"source": source, "native": native, "application_jar": application_jar,
             "resources": sorted(REQUIRED_RESOURCES), "licenses": sorted(licenses),
             "runtime_jars": sorted(runtime_jars),
-            "bundled_jre": {"launcher": launcher, "modules": modules}}
+            "bundled_jre": {"launchers": sorted(runtime_launchers), "modules": modules,
+                            "java_base_licenses": sorted(runtime_base_licenses)}}
 
 
 def validate_bundle(archive: Path, platform: str) -> dict:

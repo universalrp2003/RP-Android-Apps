@@ -62,6 +62,7 @@ def bundle_files(platform):
             "lib/runtime-desktop-1.9.0.jar": runtime,
             "runtime/bin/java.exe": b"MZ" + b"\0" * 2048,
             "runtime/lib/modules": b"modules" + b"\0" * 2048,
+            "runtime/legal/java.base/LICENSE": b"java license",
             "LICENSE": b"license",
         }
     return {
@@ -71,6 +72,7 @@ def bundle_files(platform):
         "lib/runtime-desktop-1.9.0.jar": runtime,
         "lib/runtime/bin/java": b"\x7fELF" + b"\0" * 2048,
         "lib/runtime/lib/modules": b"modules" + b"\0" * 2048,
+        "lib/runtime/legal/java.base/LICENSE": b"java license",
         "LICENSE": b"license",
     }
 
