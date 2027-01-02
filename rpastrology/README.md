@@ -34,6 +34,20 @@ reference charts before it is shown.
   were not installed on a phone. The horary screen was
   dropped by the owner (its 1-249 engine stays in the codebase).
 
+## Desktop 0.8.27 — Windows and Linux x64
+
+The self-contained Desktop packages bundle a JRE, so no separate Java installation is required.
+The Android release and its update catalogs are unchanged.
+
+- [Windows installer (MSI)](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-windows-x64.msi)
+- [Windows portable bundle (ZIP)](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-windows-x64.zip)
+- [Linux installer (DEB)](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-linux-x64.deb)
+- [Linux portable bundle (TAR.GZ)](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-linux-x64.tar.gz)
+- [SHA-256 manifest](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/SHA256SUMS.txt) · [Bilingual release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-desktop-v0.8.27)
+
+The open-source Windows installer is unsigned. Verify its digest before using SmartScreen’s
+**More info → Run anyway** option.
+
 ## How the accuracy is guaranteed
 
 Phase 0 (done before any UI) compiled the official Swiss Ephemeris C
