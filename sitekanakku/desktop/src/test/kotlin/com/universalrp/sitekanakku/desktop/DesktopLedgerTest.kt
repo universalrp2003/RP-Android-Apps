@@ -29,10 +29,10 @@ class DesktopLedgerTest {
         ).path.replace('\\', '/').endsWith("/AppData/Roaming/Site Ledger/ledger.json"))
         assertTrue(DesktopLedgerStore.ledgerFile(
             osName = "Linux", home = "/home/test", xdgConfigHome = null,
-        ).path.endsWith("/.config/site-ledger/ledger.json"))
+        ).path.replace('\\', '/').endsWith("/.config/site-ledger/ledger.json"))
         assertTrue(DesktopLedgerStore.ledgerFile(
             osName = "Linux", home = "/home/test", xdgConfigHome = "/tmp/xdg",
-        ).path.endsWith("/tmp/xdg/site-ledger/ledger.json"))
+        ).path.replace('\\', '/').endsWith("/tmp/xdg/site-ledger/ledger.json"))
     }
 
     @Test
