@@ -85,6 +85,33 @@ class DesktopLedgerTest {
     }
 
     @Test
+    fun desktopEditsApplySelectedDimensionsAndValidateReferences() {
+        var data = LedgerTestFixtures.baseData()
+        data = LedgerTestFixtures.attendance(data, LedgerTestFixtures.start, 2.0)
+        val original = data.attendanceEntries.single()
+        val newRole = data.rolesFor("maistry-2").first()
+        data = DesktopLedgerActions.updateAttendance(
+            data, original.id, 3.0, "moved",
+            date = LedgerTestFixtures.start.plusDays(1), siteId = "site-b",
+            maistryId = "maistry-2", roleId = newRole.id,
+        )
+        val moved = data.attendanceEntries.single()
+        assertEquals("site-b", moved.siteId)
+        assertEquals("maistry-2", moved.maistryId)
+        assertEquals(newRole.id, moved.roleId)
+        assertEquals(newRole.dailyRate, moved.rateSnapshot)
+        assertEquals(newRole.nameTamil, moved.roleNameSnapshotTamil)
+
+        data = DesktopLedgerActions.addCash(data, "maistry-1", LedgerTestFixtures.start,
+            CashType.ADVANCE, 500)
+        val cash = data.cashTransactions.single()
+        data = DesktopLedgerActions.updateCash(data, cash.id, cash.date, CashType.SETTLEMENT,
+            700, null, null, "moved", maistryId = "maistry-2")
+        assertEquals("maistry-2", data.cashTransactions.single().maistryId)
+        assertEquals(CashType.SETTLEMENT, data.cashTransactions.single().type)
+    }
+
+    @Test
     fun totalsAndWorkerSummariesUseAndroidRateSnapshots() {
         var data = LedgerTestFixtures.baseData()
         data = LedgerTestFixtures.attendance(data, LedgerTestFixtures.start, 2.0)

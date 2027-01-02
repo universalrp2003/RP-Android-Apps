@@ -137,6 +137,7 @@ private fun CashEditorDialog(
                             it, maistryId!!, date, type, amount, start, end, note,
                         ) else DesktopLedgerActions.updateCash(
                             it, initial.id, date, type, amount, start, end, note,
+                            maistryId = maistryId!!,
                         )
                     }
                     if (controller.error == null) onDismiss()

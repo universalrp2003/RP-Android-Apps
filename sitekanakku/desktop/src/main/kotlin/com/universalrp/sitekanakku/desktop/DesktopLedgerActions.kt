@@ -1,7 +1,6 @@
 package com.universalrp.sitekanakku.desktop
 
 import com.universalrp.sitekanakku.AttendanceEntry
-import com.universalrp.sitekanakku.CashTransaction
 import com.universalrp.sitekanakku.CashType
 import com.universalrp.sitekanakku.LedgerActions
 import com.universalrp.sitekanakku.LedgerData
@@ -19,12 +18,42 @@ object DesktopLedgerActions {
         id: String,
         count: Double,
         note: String?,
+        date: LocalDate? = null,
+        siteId: String? = null,
+        maistryId: String? = null,
+        roleId: String? = null,
     ): LedgerData {
         val existing = data.attendanceEntries.firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("Unknown attendance entry")
+        val updatedDate = date ?: existing.date
+        val updatedSiteId = siteId ?: existing.siteId
+        val updatedMaistryId = maistryId ?: existing.maistryId
+        val updatedRoleId = roleId ?: existing.roleId
+        require(data.site(updatedSiteId) != null) { "Unknown site" }
+        require(data.maistry(updatedMaistryId) != null) { "Unknown maistry" }
+        val role = data.role(updatedRoleId) ?: throw IllegalArgumentException("Unknown role")
+        require(role.maistryId == updatedMaistryId) { "Role belongs to another maistry" }
         require(count.isFinite() && count >= 0.0) { "Attendance count must be finite and non-negative" }
         if (count == 0.0) return deleteAttendance(data, id)
-        val updated = existing.copy(count = count, note = optional(note))
+        require(data.attendanceEntries.none {
+            it.id != id && it.date == updatedDate && it.siteId == updatedSiteId &&
+                it.maistryId == updatedMaistryId && it.roleId == updatedRoleId
+        }) { "Duplicate attendance row for date, site, maistry and role" }
+        // Count/note/date/site edits retain the historical snapshot. A role
+        // change starts a new snapshot from the selected role's current data.
+        val sameRole = updatedRoleId == existing.roleId && updatedMaistryId == existing.maistryId
+        val updated = existing.copy(
+            date = updatedDate,
+            siteId = updatedSiteId,
+            maistryId = updatedMaistryId,
+            roleId = updatedRoleId,
+            roleNameSnapshot = if (sameRole) existing.roleNameSnapshot else role.nameEnglish,
+            roleNameSnapshotTamil = if (sameRole) existing.roleNameSnapshotTamil else role.nameTamil,
+            roleNameSnapshotEnglish = if (sameRole) existing.roleNameSnapshotEnglish else role.nameEnglish,
+            rateSnapshot = if (sameRole) existing.rateSnapshot else role.dailyRate,
+            count = count,
+            note = optional(note),
+        )
         return data.copy(attendanceEntries = data.attendanceEntries.map { if (it.id == id) updated else it })
     }
 
@@ -41,19 +70,19 @@ object DesktopLedgerActions {
         periodStart: LocalDate?,
         periodEnd: LocalDate?,
         note: String?,
+        maistryId: String? = null,
     ): LedgerData {
-        require(data.cashTransactions.any { it.id == id }) { "Unknown cash transaction" }
-        require(data.maistry(data.cashTransactions.first { it.id == id }.maistryId) != null) {
-            "Unknown maistry"
-        }
+        val existing = data.cashTransactions.firstOrNull { it.id == id }
+            ?: throw IllegalArgumentException("Unknown cash transaction")
+        val updatedMaistryId = maistryId ?: existing.maistryId
+        require(data.maistry(updatedMaistryId) != null) { "Unknown maistry" }
         require(amount > 0) { "Cash amount must be positive" }
         require(periodStart == null || periodEnd == null || !periodStart.isAfter(periodEnd)) {
             "Cash period start must not be after period end"
         }
-        val updated = CashTransaction(
-            id = id,
+        val updated = existing.copy(
             date = date,
-            maistryId = data.cashTransactions.first { it.id == id }.maistryId,
+            maistryId = updatedMaistryId,
             type = type,
             amount = amount,
             periodStart = periodStart,

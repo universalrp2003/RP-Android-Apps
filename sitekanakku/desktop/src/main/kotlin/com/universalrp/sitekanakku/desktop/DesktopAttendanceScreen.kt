@@ -125,7 +125,10 @@ private fun AttendanceEditorDialog(
                     controller.update {
                         if (initial == null) DesktopLedgerActions.addAttendance(
                             it, date, siteId!!, maistryId!!, roleId!!, count, note,
-                        ) else DesktopLedgerActions.updateAttendance(it, initial.id, count, note)
+                        ) else DesktopLedgerActions.updateAttendance(
+                            it, initial.id, count, note, date = date, siteId = siteId!!,
+                            maistryId = maistryId!!, roleId = roleId!!,
+                        )
                     }
                     if (controller.error == null) onDismiss()
                 }

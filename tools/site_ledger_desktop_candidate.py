@@ -132,12 +132,14 @@ def png_summary_bytes(data: bytes, name: str = "png") -> dict:
                 require(filter_type == 0, f"{name}: invalid PNG filter")
         pixels.extend(row)
         previous = row
+    # Do not use a coarse grid here: a sparse but valid Compose screen can
+    # have its text/cards between grid points. Stop as soon as non-blank is
+    # proven; a genuinely blank image still scans every pixel.
     colors = set()
-    step = max(1, width // 40)
-    for y in range(0, height, step):
-        for x in range(0, width, step):
-            offset = (y * width + x) * channels
-            colors.add(bytes(pixels[offset:offset + channels]))
+    for offset in range(0, len(pixels), channels):
+        colors.add(bytes(pixels[offset:offset + channels]))
+        if len(colors) > 20:
+            break
     return {"name": name, "width": width, "height": height, "bytes": len(data),
             "colors": len(colors), "pixel_sha256": hashlib.sha256(pixels).hexdigest()}
 
@@ -234,8 +236,12 @@ def _validate_file_map(files: dict[str, bytes], source: str) -> dict:
                and Path(name).name == "modules" and Path(name).parent.name == "lib"]
     base_licenses = [name for name in files if "runtime" in Path(name).parts
                      and "java.base" in Path(name).parts and Path(name).name == "LICENSE"]
-    require(bool(launchers) and len(modules) == 1 and bool(base_licenses),
-            f"{source}: incomplete bundled JRE")
+    runtime_entries = sorted(name for name in files if "runtime" in Path(name).parts)
+    require(bool(launchers), f"{source}: bundled JRE has no Java launcher; runtime entries: {runtime_entries[:80]}")
+    require(len(modules) == 1,
+            f"{source}: expected one bundled Java modules image, found {modules}; runtime entries: {runtime_entries[:80]}")
+    require(bool(base_licenses),
+            f"{source}: bundled JRE lacks its java.base license; runtime entries: {runtime_entries[:80]}")
     require(len(files[modules[0]]) > 1024 and
             all(len(files[launcher]) > 1024 for launcher in launchers),
             f"{source}: bundled JRE files are unexpectedly small")

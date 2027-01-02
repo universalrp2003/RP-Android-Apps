@@ -54,9 +54,9 @@ def bundle_files(platform):
         "bin/site-ledger-desktop": b"#!/bin/sh\n",
         "lib/sitekanakku-desktop.jar": application,
         "lib/runtime-desktop-1.9.0.jar": runtime,
-        "runtime/bin/java": b"\x7fELF" + b"\0" * 2048,
-        "runtime/lib/modules": b"modules" + b"\0" * 2048,
-        "runtime/legal/java.base/LICENSE": b"java license",
+        "lib/runtime/bin/java": b"\x7fELF" + b"\0" * 2048,
+        "lib/runtime/lib/modules": b"modules" + b"\0" * 2048,
+        "lib/runtime/legal/java.base/LICENSE": b"java license",
         "LICENSE": b"license",
     }
 
@@ -155,8 +155,8 @@ class SiteLedgerDesktopCandidateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             files = bundle_files("ubuntu")
-            del files["runtime/bin/java"]
-            del files["runtime/lib/modules"]
+            del files["lib/runtime/bin/java"]
+            del files["lib/runtime/lib/modules"]
             archive = root / "candidate.tar.gz"
             write_archive(archive, "ubuntu", files)
             with self.assertRaises(CandidateValidationError):
