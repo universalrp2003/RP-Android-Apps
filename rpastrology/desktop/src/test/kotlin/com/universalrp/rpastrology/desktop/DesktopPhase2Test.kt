@@ -164,15 +164,17 @@ class DesktopPhase2Test {
         assertTrue(tamil.length() > 1000)
         Loader.loadPDF(english).use { document ->
             val text = PDFTextStripper().getText(document)
-            val excerpt = text.take(1200).replace("\r", " ").replace("\n", " | ")
-            assertTrue("Missing name; extracted text: $excerpt", text.contains("Ramesh Prathap"))
-            assertTrue("Missing heading; extracted text: $excerpt", text.contains("Planetary Longitudes"))
+            val normalized = text.replace(Regex("\\s+"), " ")
+            val excerpt = normalized.take(1200)
+            assertTrue("Missing name; extracted text: $excerpt", normalized.contains("Ramesh Prathap"))
+            assertTrue("Missing heading; extracted text: $excerpt", normalized.contains("Planetary Longitudes"))
             assertEmbeddedFont(document)
         }
         Loader.loadPDF(tamil).use { document ->
             val text = PDFTextStripper().getText(document)
-            val excerpt = text.take(1200).replace("\r", " ").replace("\n", " | ")
-            assertTrue("Missing Tamil heading; extracted text: $excerpt", text.contains("பிறப்பு"))
+            val normalized = text.replace(Regex("\\s+"), " ")
+            assertTrue("Missing Tamil heading; extracted text: ${normalized.take(1200)}",
+                normalized.contains("பிறப்பு"))
             assertEmbeddedFont(document)
         }
     }
@@ -191,7 +193,7 @@ class DesktopPhase2Test {
         val output = File(directory, "porutham.pdf")
         DesktopPdfExporter().porutham(data, false, output)
         Loader.loadPDF(output).use { document ->
-            val text = PDFTextStripper().getText(document)
+            val text = PDFTextStripper().getText(document).replace(Regex("\\s+"), " ")
             assertTrue(text.contains("Overall Verdict"))
             assertTrue(text.contains("Ten Porutham"))
             assertTrue(text.contains("Stellar"))
