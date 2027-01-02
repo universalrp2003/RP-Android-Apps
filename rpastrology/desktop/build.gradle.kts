@@ -26,12 +26,8 @@ java {
     }
 }
 
-compose {
-    desktop {
-        application {
-            mainClass = "com.universalrp.rpastrology.desktop.MainKt"
-        }
-    }
+application {
+    mainClass.set("com.universalrp.rpastrology.desktop.MainKt")
 }
 
 dependencies {
