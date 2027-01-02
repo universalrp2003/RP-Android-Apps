@@ -87,3 +87,8 @@ project(":dailycollection").projectDir = file("dailycollection/app")
 // Offline-only count-based construction labor and wage ledger; not published.
 include(":sitekanakku")
 project(":sitekanakku").projectDir = file("sitekanakku/app")
+
+// Compose Multiplatform desktop front end. It shares only the Android module's
+// pure-Kotlin ledger sources; Android UI, identity and releases are untouched.
+include(":sitekanakku-desktop")
+project(":sitekanakku-desktop").projectDir = file("sitekanakku/desktop")
