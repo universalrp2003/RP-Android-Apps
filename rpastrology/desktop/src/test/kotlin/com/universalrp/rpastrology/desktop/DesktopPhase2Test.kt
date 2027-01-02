@@ -88,12 +88,12 @@ class DesktopPhase2Test {
         camera.keyboardAction(DesktopCamera.View.SKY, KeyboardCameraAction.RESET)
         assertEquals(0.0, camera.skyYaw, 0.0)
         assertEquals(-0.05, camera.skyPitch, 0.0)
-        assertEquals(1f, camera.skyZoom, 0.0)
+        assertEquals(1f, camera.skyZoom, 0.0f)
 
         camera.keyboardAction(DesktopCamera.View.SOLAR, KeyboardCameraAction.ZOOM_IN)
         assertTrue(camera.solarZoom > 1f)
         camera.keyboardAction(DesktopCamera.View.SOLAR, KeyboardCameraAction.RESET)
-        assertEquals(1f, camera.solarZoom, 0.0)
+        assertEquals(1f, camera.solarZoom, 0.0f)
         assertEquals(52.0, camera.solarTilt, 0.0)
     }
 
