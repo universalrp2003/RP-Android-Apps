@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +44,6 @@ import com.universalrp.rpastrology.kp.Names
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.PanchangamEngine
 import com.universalrp.rpastrology.kp.PoruthamEngine
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime

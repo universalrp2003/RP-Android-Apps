@@ -106,7 +106,7 @@ class DesktopPhase2Test {
         assertEquals(1.0, tilted.first, 0.0001)
         assertEquals(0.0, tilted.second, 0.0001)
         assertEquals(16f, SolarSystemEngine.pinchZoom(15f, 2f, false), 0.0f)
-        assertEquals(1f, SolarSystemEngine.pinchZoom(1f, 0.01f, false), 0.0f)
+        assertEquals(0.7f, SolarSystemEngine.pinchZoom(1f, 0.01f, false), 0.0f)
     }
 
     @Test

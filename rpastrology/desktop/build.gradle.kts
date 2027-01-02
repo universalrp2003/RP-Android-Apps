@@ -74,7 +74,7 @@ compose.desktop {
             description = "Offline bilingual KP astrology, Porutham, Panchangam and live sky"
             vendor = "RP Astrology"
             licenseFile.set(rootProject.file("rpastrology/LICENSE"))
-            appResourcesRootDir.set(prepareNativeAppResources.flatMap { it.destinationDir })
+            appResourcesRootDir.set(nativeAppResources)
             // java.desktop is needed by the native AWT file choosers; XML is
             // used by PDFBox's font/metadata readers.
             modules("java.xml")
@@ -126,6 +126,10 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach {
+    dependsOn(prepareNativeAppResources)
 }
 
 tasks.withType<Test> {
