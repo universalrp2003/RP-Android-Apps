@@ -116,6 +116,14 @@ def png_summary(path: Path, expected_size: tuple[int, int]) -> dict:
             "pixel_sha256": hashlib.sha256(pixels).hexdigest()}
 
 
+def validate_phase1_screenshots(directory: Path, expected_size: tuple[int, int] = (1400, 1000)) -> list[dict]:
+    summaries = [png_summary(directory / f"phase1-{language}.png", expected_size)
+                 for language in ("en", "ta")]
+    require(summaries[0]["pixel_sha256"] != summaries[1]["pixel_sha256"],
+            "Phase 1 English and Tamil screenshots have identical pixel streams")
+    return summaries
+
+
 def validate_screenshots(directory: Path, expected_size: tuple[int, int] = (1400, 1000)) -> list[dict]:
     summaries = []
     for slug in SCREENSHOT_SLUGS:
@@ -304,7 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     summary = {
         "tests": validate_test_reports(args.test_results),
-        "screenshots": validate_screenshots(args.screenshots),
+        "screenshots": {
+            "phase1": validate_phase1_screenshots(args.screenshots),
+            "phase2": validate_screenshots(args.screenshots),
+        },
         "bundle": validate_bundle(args.archive, args.platform),
     }
     if args.installer:

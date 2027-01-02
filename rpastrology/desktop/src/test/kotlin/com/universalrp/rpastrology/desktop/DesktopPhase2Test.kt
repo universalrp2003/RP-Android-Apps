@@ -164,6 +164,8 @@ class DesktopPhase2Test {
             assertTrue(text.contains("Blessings"))
             assertTrue(text.contains("Relationships"))
             assertTrue(text.contains("KP Porutham"))
+            assertFalse(text.contains("→"))
+            assertFalse(text.contains("✓"))
             assertEmbeddedFont(document)
         }
     }

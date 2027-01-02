@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
@@ -144,8 +145,8 @@ fun DesktopSkyScreen(controller: DesktopController) {
                 .onSizeChanged { width = it.width.toFloat(); height = it.height.toFloat() }
                 .pointerInput(view) {
                     coroutineScope {
-                        launch { awaitPointerEventScope { skyDragGestures(controller, view) } }
-                        launch { awaitPointerEventScope { skyWheelGestures(controller, view) } }
+                        launch { skyDragGestures(controller, view) }
+                        launch { skyWheelGestures(controller, view) }
                     }
                 }
                 .pointerInput(view) {
@@ -215,7 +216,7 @@ fun DesktopSkyScreen(controller: DesktopController) {
     }
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.skyDragGestures(
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.skyDragGestures(
     controller: DesktopController, view: DesktopCamera.View
 ) {
     awaitEachGesture {
@@ -238,16 +239,18 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.sky
     }
 }
 
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.skyWheelGestures(
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.skyWheelGestures(
     controller: DesktopController, view: DesktopCamera.View
 ) {
-    while (true) {
-        val event = awaitPointerEvent()
-        if (event.type == PointerEventType.Scroll) {
-            val change = event.changes.firstOrNull() ?: continue
-            controller.camera.zoomAt(view, change.position.x, change.position.y,
-                size.width.toFloat(), size.height.toFloat(), change.scrollDelta.y)
-            controller.cameraChanged()
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type == PointerEventType.Scroll) {
+                val change = event.changes.firstOrNull() ?: continue
+                controller.camera.zoomAt(view, change.position.x, change.position.y,
+                    size.width.toFloat(), size.height.toFloat(), change.scrollDelta.y)
+                controller.cameraChanged()
+            }
         }
     }
 }
@@ -328,7 +331,8 @@ private fun drawSkyDome(scope: androidx.compose.ui.graphics.drawscope.DrawScope,
             Star(((index * 47) % 997) / 997f, ((index * 83 + 17) % 991) / 991f, 0.18f + (index % 7) * 0.07f)
         }
         stars.forEach { star ->
-            drawCircle(Color(0xFFC2D0E8).copy(alpha = star.third), center = Offset(star.first * width, star.second * height), radius = star.first.let { 1.2f })
+            drawCircle(Color(0xFFC2D0E8).copy(alpha = star.alpha),
+                center = Offset(star.x * width, star.y * height), radius = 1.2f)
         }
         val center = Offset(width / 2f, height / 2f)
         drawOval(color = Color(0xFF4D638E), topLeft = Offset(center.x - width * 0.43f, center.y - height * 0.32f),

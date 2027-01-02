@@ -17,6 +17,7 @@ from rp_astrology_desktop_candidate import (  # noqa: E402
     CandidateValidationError,
     validate_bundle,
     validate_installer,
+    validate_phase1_screenshots,
     validate_screenshots,
     validate_test_reports,
 )
@@ -135,6 +136,16 @@ class RpAstrologyDesktopCandidateTest(unittest.TestCase):
                 (root / "phase2-sky-en.png").read_bytes())
             with self.assertRaises(CandidateValidationError):
                 validate_screenshots(root, expected_size=(2, 2))
+
+    def test_phase1_screenshots_are_still_required_and_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "phase1-en.png").write_bytes(make_png(seed=1))
+            (root / "phase1-ta.png").write_bytes(make_png(seed=2))
+            self.assertEqual(len(validate_phase1_screenshots(root, expected_size=(2, 2))), 2)
+            (root / "phase1-ta.png").write_bytes((root / "phase1-en.png").read_bytes())
+            with self.assertRaises(CandidateValidationError):
+                validate_phase1_screenshots(root, expected_size=(2, 2))
 
     def test_windows_and_linux_bundles_contain_real_runtime_resources_and_license(self):
         with tempfile.TemporaryDirectory() as directory:
