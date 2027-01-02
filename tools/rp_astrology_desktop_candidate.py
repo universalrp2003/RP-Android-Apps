@@ -206,9 +206,29 @@ def _validate_file_map(files: dict[str, bytes], platform: str, source: str) -> d
         if "androidx/compose/runtime/Composer.class" in _jar_entries(files[name], name):
             runtime_jars.append(name)
     require(bool(runtime_jars), f"{source}: no real Compose runtime jar found")
+
+    # jpackage puts a private Java runtime beside the application.  Check the
+    # actual launcher and modules as well as the Compose jars: a dependency jar
+    # named "runtime" is not a bundled JRE.
+    runtime_launchers = [name for name in files
+                         if "runtime" in Path(name).parts
+                         and Path(name).name in {"java", "java.exe"}]
+    runtime_modules = [name for name in files
+                       if "runtime" in Path(name).parts
+                       and Path(name).name == "modules"
+                       and Path(name).parent.name == "lib"]
+    require(len(runtime_launchers) == 1,
+            f"{source}: expected one bundled Java launcher, found {runtime_launchers}")
+    require(len(runtime_modules) == 1,
+            f"{source}: expected one bundled Java modules image, found {runtime_modules}")
+    launcher = runtime_launchers[0]
+    modules = runtime_modules[0]
+    require(len(files[launcher]) > 1024, f"{source}: bundled Java launcher is unexpectedly small")
+    require(len(files[modules]) > 1024, f"{source}: bundled Java modules image is unexpectedly small")
     return {"source": source, "native": native, "application_jar": application_jar,
             "resources": sorted(REQUIRED_RESOURCES), "licenses": sorted(licenses),
-            "runtime_jars": sorted(runtime_jars)}
+            "runtime_jars": sorted(runtime_jars),
+            "bundled_jre": {"launcher": launcher, "modules": modules}}
 
 
 def validate_bundle(archive: Path, platform: str) -> dict:
@@ -237,7 +257,10 @@ def _directory_files(root: Path) -> dict[str, bytes]:
         name = _normalise_archive_name(path.relative_to(root).as_posix())
         # Runtime images are large; only package metadata and nested jars are
         # needed for this validation. Native and license files are small.
-        if (path.suffix.lower() in {".jar", ".dll", ".so"} or
+        relative_parts = path.relative_to(root).parts
+        is_runtime_file = ("runtime" in relative_parts
+                           and path.name in {"java", "java.exe", "modules"})
+        if (path.suffix.lower() in {".jar", ".dll", ".so"} or is_runtime_file or
                 path.name.lower() in {"license", "copying", "copyright", "ofl.txt"}):
             files[name] = path.read_bytes()
     return files

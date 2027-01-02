@@ -60,6 +60,8 @@ def bundle_files(platform):
             "lib/swisseph_jni.dll": b"MZ" + b"\0" * 2048,
             "lib/rpastrology-desktop.jar": application,
             "lib/runtime-desktop-1.9.0.jar": runtime,
+            "runtime/bin/java.exe": b"MZ" + b"\0" * 2048,
+            "runtime/lib/modules": b"modules" + b"\0" * 2048,
             "LICENSE": b"license",
         }
     return {
@@ -67,6 +69,8 @@ def bundle_files(platform):
         "lib/libswisseph.so": b"\x7fELF" + b"\0" * 2048,
         "lib/rpastrology-desktop.jar": application,
         "lib/runtime-desktop-1.9.0.jar": runtime,
+        "lib/runtime/bin/java": b"\x7fELF" + b"\0" * 2048,
+        "lib/runtime/lib/modules": b"modules" + b"\0" * 2048,
         "LICENSE": b"license",
     }
 
@@ -204,6 +208,17 @@ class RpAstrologyDesktopCandidateTest(unittest.TestCase):
             write_archive(archive, "windows", files)
             with self.assertRaises(CandidateValidationError):
                 validate_bundle(archive, "windows")
+
+    def test_missing_bundled_jre_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = bundle_files("ubuntu")
+            del files["lib/runtime/bin/java"]
+            del files["lib/runtime/lib/modules"]
+            archive = root / "candidate.tar.gz"
+            write_archive(archive, "ubuntu", files)
+            with self.assertRaises(CandidateValidationError):
+                validate_bundle(archive, "ubuntu")
 
     def test_deb_payload_and_msi_app_image_are_validated(self):
         with tempfile.TemporaryDirectory() as directory:
