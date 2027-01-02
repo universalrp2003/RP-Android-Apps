@@ -42,12 +42,21 @@ class DesktopPdfExporter {
         return stream.use { PDType0Font.load(document, it) }
     }
 
-    private fun pdfSafe(value: String): String = value
+    /** Replace glyphs absent from the bundled Noto Sans Tamil subset. */
+    internal fun pdfSafe(value: String): String = value
         .replace("✓", "OK").replace("✗", "X")
-        .replace("•", "-").replace("→", "to")
-        .replace("↺", "Reset").replace("●", "*")
+        .replace("•", "-").replace("→", "to").replace("↔", "<->").replace("⇒", "=>")
+        .replace("↺", "Reset").replace("●", "*").replace("★", "*")
         .replace("▶", "Play").replace("▾", "v")
         .replace("◎", "focus").replace("❚", "||")
+        .replace("±", "+/-").replace("α", "alpha").replace("β", "beta")
+        .replace("δ", "delta").replace("λ", "lambda")
+        .replace("′", "'").replace("″", "\"")
+        .replace("≈", "~").replace("≤", "<=").replace("≥", ">=")
+        .replace("①", "1.").replace("②", "2.").replace("③", "3.")
+        .replace("④", "4.").replace("⑤", "5.")
+        // U+0B98 is the Tamil "Gha" syllable, absent from this font subset.
+        .replace("஘", "Gha")
 
     private fun write(
         output: File,

@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -293,7 +294,7 @@ class DesktopController(
             id = System.currentTimeMillis(),
             name = input.name,
             dateIso = input.localDateTime.toLocalDate().toString(),
-            timeHms = input.localDateTime.toLocalTime().toString(),
+            timeHms = input.localDateTime.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm:ss")),
             lat = input.latitudeDeg,
             lon = input.longitudeDeg,
             placeLabel = placeQuery.ifBlank { input.name },

@@ -125,6 +125,12 @@ class DesktopPhase2Test {
         val directory = Files.createTempDirectory("rp-desktop-pdf").toFile()
         val chart = syntheticChart()
         val exporter = DesktopPdfExporter()
+        val unsupported = listOf(
+            '±', 'α', 'β', 'δ', 'λ', '஘', '′', '″', '→', '↔', '↺', '⇒',
+            '≈', '≤', '≥', '①', '②', '③', '④', '⑤', '▶', '▾', '◎', '●', '★', '✓', '✗', '❚'
+        )
+        val sanitized = exporter.pdfSafe(unsupported.joinToString(""))
+        unsupported.forEach { assertFalse("Unsafe PDF glyph: $it", sanitized.contains(it)) }
         val english = File(directory, "horoscope-en.pdf")
         val tamil = File(directory, "horoscope-ta.pdf")
         exporter.horoscope(chart, null, false, english)
@@ -172,7 +178,7 @@ class DesktopPhase2Test {
     }
 
     private fun assertEmbeddedFont(document: PDDocument) {
-        val fonts = document.getPage(0).resources.fonts
-        assertTrue(fonts.any { it.value is PDType0Font })
+        val resources = document.getPage(0).resources
+        assertTrue(resources.fontNames.any { name -> resources.getFont(name) is PDType0Font })
     }
 }
