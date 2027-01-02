@@ -9,8 +9,11 @@ import com.universalrp.rpastrology.kp.PlaceAtlas
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
+import javax.imageio.ImageIO
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Render the actual Phase 1 composable without opening a desktop window. */
@@ -57,7 +60,18 @@ class Phase1ScreenshotTest {
                 val screenshot = Image.makeFromBitmap(captureToImage().asSkiaBitmap())
                 val png = screenshot.encodeToData(EncodedImageFormat.PNG)
                     ?: error("Could not encode Phase 1 screenshot as PNG")
-                File(output, "phase1-$language.png").writeBytes(png.bytes)
+                val screenshotFile = File(output, "phase1-$language.png")
+                screenshotFile.writeBytes(png.bytes)
+                val decoded = ImageIO.read(screenshotFile)
+                assertEquals(1400, decoded.width)
+                assertEquals(1000, decoded.height)
+                val sampledColors = mutableSetOf<Int>()
+                for (y in 0 until decoded.height step 25) {
+                    for (x in 0 until decoded.width step 25) {
+                        sampledColors += decoded.getRGB(x, y)
+                    }
+                }
+                assertTrue("Phase 1 $language screenshot appears blank", sampledColors.size > 20)
             }
         }
     }
