@@ -1,7 +1,8 @@
-name: RP Astrology Desktop Phase 2 candidate
+name: RP Astrology Desktop candidate and release
 
 # repository-checks.yml owns the repository-wide pull_request trigger. Push and
 # manual runs execute this same candidate on both desktop operating systems.
+# Publication is opt-in and never changes the Android release or its catalogs.
 on:
   push:
     branches: [main, "arena/**"]
@@ -13,7 +14,15 @@ on:
       - ".github/workflows/rpastrology-desktop.yml"
       - "tools/rp_astrology_desktop_candidate.py"
       - "tools/tests/test_rp_astrology_desktop_candidate.py"
+      - "tools/rp_astrology_desktop_release.py"
+      - "tools/tests/test_rp_astrology_desktop_release.py"
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Build and publish the dedicated RP Astrology Desktop GitHub release"
+        required: false
+        default: false
+        type: boolean
 
 permissions: {contents: read}
 
@@ -247,3 +256,100 @@ jobs:
           path: ${{ env.installer }}
           if-no-files-found: error
           retention-days: 14
+
+  # The matrix jobs above validate the actual MSI/DEB and both portable bundles.
+  # This job only runs for an explicit manual publication request.  It downloads
+  # those same-run artifacts inside GitHub Actions; no local artifact download is
+  # needed, and the Android tag/catalogs are not inputs to this job.
+  publish:
+    name: Publish dedicated RP Astrology Desktop release
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+    needs: desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out release metadata and notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          persist-credentials: false
+
+      - name: Download validated Windows MSI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: rp-astrology-desktop-installer-windows-latest
+          path: release-input/windows-installer
+
+      - name: Download validated Windows portable bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: rp-astrology-desktop-bundle-windows-latest
+          path: release-input/windows-bundle
+
+      - name: Download validated Linux DEB
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: rp-astrology-desktop-installer-ubuntu-latest
+          path: release-input/linux-installer
+
+      - name: Download validated Linux portable bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
+        with:
+          name: rp-astrology-desktop-bundle-ubuntu-latest
+          path: release-input/linux-bundle
+
+      - name: Stage exact x64 assets and SHA-256 manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          desktop = Path('rpastrology/desktop/build.gradle.kts').read_text(encoding='utf-8')
+          android = Path('rpastrology/app/build.gradle.kts').read_text(encoding='utf-8')
+          desktop_version = re.search(r'packageVersion = "([^"]+)"', desktop).group(1)
+          android_version = re.search(r'versionName = "([^"]+)"', android).group(1)
+          android_code = re.search(r'versionCode = ([0-9]+)', android).group(1)
+          if desktop_version != android_version or android_code != '54':
+              raise SystemExit(f'Desktop/Android version mismatch: {desktop_version} vs {android_version}/{android_code}')
+          print(desktop_version)
+          PY
+          )"
+          test "$version" = "0.8.27"
+          python3 tools/rp_astrology_desktop_release.py \
+            --windows-installer release-input/windows-installer \
+            --windows-bundle release-input/windows-bundle \
+            --linux-installer release-input/linux-installer \
+            --linux-bundle release-input/linux-bundle \
+            --output release \
+            --version "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_ENV"
+
+      - name: Publish dedicated tag and four packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$version"
+          tag="rp-astrology-desktop-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Dedicated release $tag already exists; refusing to overwrite it"
+            exit 1
+          fi
+          test -f rpastrology/desktop/RELEASE-NOTES.md
+          (
+            cd release
+            gh release create "$tag" \
+              "RP-Astrology-Desktop-$version-windows-x64.msi" \
+              "RP-Astrology-Desktop-$version-windows-x64.zip" \
+              "RP-Astrology-Desktop-$version-linux-x64.deb" \
+              "RP-Astrology-Desktop-$version-linux-x64.tar.gz" \
+              SHA256SUMS.txt \
+              --target "$GITHUB_SHA" \
+              --title "RP Astrology Desktop $version" \
+              --notes-file ../rpastrology/desktop/RELEASE-NOTES.md
+          )
+          echo "PUBLISHED $tag"
