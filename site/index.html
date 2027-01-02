@@ -732,6 +732,36 @@
       border-color: rgba(41, 211, 232, 0.45);
       box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
     }
+    /* Desktop downloads are a standalone card, not an Android catalogue entry. */
+    .desktop-section { margin: 0 0 26px; scroll-margin-top: 24px; }
+    .desktop-section:focus { outline: none; }
+    .desktop-section:focus-visible { outline: 3px solid #fbbf24; outline-offset: 4px; }
+    .desktop-platforms {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 4px;
+    }
+    .desktop-platform {
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid #33516d;
+      border-radius: 14px;
+      background: #102334;
+    }
+    .desktop-platform h3 { font-size: 1rem; line-height: 1.35; margin-bottom: 10px; }
+    .desktop-platform .hero-links { display: flex; flex-direction: column; align-items: stretch; }
+    .desktop-platform .btn { max-width: 100%; min-height: 44px; white-space: normal; text-align: center; }
+    .desktop-installer-note { margin-top: 10px; color: #fcd778; font-size: 0.8rem; line-height: 1.55; }
+    .desktop-release-links { margin-top: 2px; }
+    html[data-site-language="both"] .desktop-jump [data-content-lang="en"] + [data-content-lang="ta"]::before,
+    html[data-site-language="both"] .desktop-section [data-content-lang="en"] + [data-content-lang="ta"]::before,
+    html[data-site-language="both"] .desktop-jump-link [data-content-lang="en"] + [data-content-lang="ta"]::before { content: " / "; }
+    @media (max-width: 620px) {
+      .desktop-section { padding: 16px; }
+      .desktop-platforms { grid-template-columns: minmax(0, 1fr); }
+      .desktop-platform { padding: 12px; }
+    }
     .card-top { display: flex; flex-direction: column; gap: 10px; }
     .card-header {
       display: flex;
@@ -1011,6 +1041,7 @@
         <a class="btn btn-primary" href="https://github.com/universalrp2003/RP-Android-Apps">View Source Code · மூலக் குறியீடு</a>
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/archive/refs/heads/main.zip">Download Source Code ZIP · மூலக் குறியீடு பதிவிறக்கம்</a>
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/releases">All Signed APK Releases</a>
+        <a class="btn btn-outline desktop-jump" href="#desktop-apps"><span data-content-lang="en">💻 Windows &amp; Linux</span><span data-content-lang="ta" lang="ta">💻 கணினி செயலிகள்</span></a>
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/blob/main/docs/published-release-digests.md">Verified SHA-256 Hashes</a>
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/blob/main/PRIVACY.md">Privacy Policy</a>
         <a class="btn btn-outline" href="#support">♡ Sponsor · ஆதரவு</a>
@@ -1287,6 +1318,42 @@
         <div class="dl-status" id="st-latest"></div>
       </section>
 
+      <section id="desktop-apps" class="card desktop-section" aria-labelledby="desktop-apps-title" tabindex="-1">
+        <div class="card-top">
+          <div class="card-header">
+            <h2 id="desktop-apps-title"><span data-content-lang="en">💻 Desktop Apps — Windows &amp; Linux</span><span data-content-lang="ta" lang="ta">💻 கணினி செயலிகள் — Windows &amp; Linux</span></h2>
+          </div>
+          <p class="subtitle" data-content-lang="en">Offline x64 apps with bundled runtime — no Java install needed · Free, GPL-3.0, zero ads.</p>
+          <p class="subtitle" data-content-lang="ta" lang="ta">உட்பொதிக்கப்பட்ட இயங்கு நேரத்துடன் ஆஃப்லைன் x64 செயலிகள் — Java தனியாக நிறுவத் தேவையில்லை · இலவசம், GPL-3.0, விளம்பரங்கள் இல்லை.</p>
+          <div class="card-header">
+            <h2><span data-content-lang="en">RP Astrology Desktop</span><span data-content-lang="ta" lang="ta">ஆர்.பி. ஜோதிடம் — கணினி பதிப்பு</span></h2>
+            <span class="ver">v0.8.27 · x64</span>
+          </div>
+          <div class="desktop-platforms">
+            <section class="desktop-platform" aria-labelledby="desktop-windows-title">
+              <h3 id="desktop-windows-title"><span data-content-lang="en">🪟 Windows x64</span><span data-content-lang="ta" lang="ta">🪟 விண்டோஸ் x64</span></h3>
+              <div class="hero-links">
+                <a class="btn btn-primary" href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-windows-x64.msi"><span data-content-lang="en">Windows Installer (.msi · 64.7 MB)</span><span data-content-lang="ta" lang="ta">விண்டோஸ் நிறுவி (.msi · 64.7 MB)</span></a>
+                <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-windows-x64.zip"><span data-content-lang="en">Windows Portable (.zip · 63.9 MB)</span><span data-content-lang="ta" lang="ta">விண்டோஸ் போர்ட்டபிள் (.zip · 63.9 MB)</span></a>
+              </div>
+              <p class="desktop-installer-note" data-content-lang="en">Unsigned open-source installer: if SmartScreen prompts, click <strong>More info → Run anyway</strong>.</p>
+              <p class="desktop-installer-note" data-content-lang="ta" lang="ta">கையொப்பமிடப்படாத திறந்த மூல நிறுவி: SmartScreen கோரிக்கை வந்தால், <strong>More info → Run anyway</strong> (மேலும் தகவல் → எப்படியும் இயக்கு) என்பதைக் கிளிக் செய்யவும்.</p>
+            </section>
+            <section class="desktop-platform" aria-labelledby="desktop-linux-title">
+              <h3 id="desktop-linux-title"><span data-content-lang="en">🐧 Linux x64</span><span data-content-lang="ta" lang="ta">🐧 லினக்ஸ் x64</span></h3>
+              <div class="hero-links">
+                <a class="btn btn-primary" href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-linux-x64.deb"><span data-content-lang="en">Ubuntu / Debian (.deb · 61.0 MB)</span><span data-content-lang="ta" lang="ta">Ubuntu / Debian (.deb · 61.0 MB)</span></a>
+                <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-linux-x64.tar.gz"><span data-content-lang="en">Linux Portable (.tar.gz · 70.8 MB)</span><span data-content-lang="ta" lang="ta">லினக்ஸ் போர்ட்டபிள் (.tar.gz · 70.8 MB)</span></a>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div class="hero-links desktop-release-links">
+          <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/SHA256SUMS.txt"><span data-content-lang="en">SHA256SUMS.txt</span><span data-content-lang="ta" lang="ta">SHA256SUMS.txt</span></a>
+          <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-desktop-v0.8.27"><span data-content-lang="en">Release Notes (EN + தமிழ்)</span><span data-content-lang="ta" lang="ta">வெளியீட்டுக் குறிப்புகள் (EN + தமிழ்)</span></a>
+        </div>
+      </section>
+
       <h2 id="regular-apps-title"><span data-content-lang="en">26 regular apps</span><span data-content-lang="ta" lang="ta">26 வழக்கமான செயலிகள்</span></h2>
       <p class="list-order" id="list-order"><span data-content-lang="en">Most recently updated first — the top card was released on <time datetime="2027-01-02T02:34:22Z">1 January 2027</time>.</span><span data-content-lang="ta" lang="ta">சமீபத்தில் புதுப்பிக்கப்பட்டது முதலில் — முதல் அட்டை <time datetime="2027-01-02T02:34:22Z">1 ஜனவரி 2027</time>-இல் வெளியிடப்பட்டது.</span></p>
       <section class="grid" aria-label="26 regular Android applications">
@@ -1294,7 +1361,7 @@
           <div class="card-top">
             <div class="card-header"><h2 id="app-rpastrology" tabindex="-1">🔮 RP Astrology <span class="ta-name">(ஆர்.பி. ஜோதிடம்)</span></h2><span class="ver">v0.8.27 · Android 8.0+</span><time class="card-date" datetime="2027-01-02T02:34:22Z" data-release-tag="rp-astrology-v0.8.27">02 Jan 2027</time></div>
               <p class="source-code-link"><span data-content-lang="en">Source code: </span><span data-content-lang="ta" lang="ta">மூலக் குறியீடு: </span><a href="https://github.com/universalrp2003/RP-Android-Apps/tree/main/rpastrology">rpastrology</a></p>
-            <p class="source-code-link"><span data-content-lang="en">Desktop 0.8.27 (x64, bundled JRE): </span><span data-content-lang="ta" lang="ta">டெஸ்க்டாப் 0.8.27 (x64, அடங்கிய JRE): </span><a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-windows-x64.msi">Windows MSI</a> · <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-windows-x64.zip">Windows ZIP</a> · <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-linux-x64.deb">Linux DEB</a> · <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/RP-Astrology-Desktop-0.8.27-linux-x64.tar.gz">Linux TAR.GZ</a> · <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-desktop-v0.8.27/SHA256SUMS.txt">SHA-256</a> · <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-desktop-v0.8.27">Desktop release notes</a></p>
+            <p class="source-code-link desktop-jump-link"><a href="#desktop-apps"><span data-content-lang="en">Also available for Windows &amp; Linux ↓</span><span data-content-lang="ta" lang="ta">விண்டோஸ் &amp; லினக்ஸ் கணினி பதிப்பும் கிடைக்கிறது ↓</span></a></p>
             <p data-content-lang="en">100% offline Tamil/English astrology with Swiss Ephemeris precision: birth charts, KP Brain expert answers, Panchangam, Porutham matching, Muhurtham, Hora timings, profiles, PDF reports and a Live 3D Sky with a full-360° compass. No internet permission, ads or tracking.</p>
             <p data-content-lang="ta" lang="ta">Swiss Ephemeris துல்லியத்துடன் 100% இணையமின்றி தமிழ்/ஆங்கில ஜோதிடம்: பிறப்பு ஜாதகம், KP Brain நிபுணர் பதில்கள், பஞ்சாங்கம், பொருத்தம், முகூர்த்தம், ஹோரை, சுயவிவரங்கள், PDF அறிக்கைகள் மற்றும் முழு 360° திசைகாட்டியுடன் நேரலை 3D வானம். இணைய அனுமதியோ விளம்பரங்களோ கண்காணிப்போ இல்லை.</p>
             <p data-content-lang="en"><strong>Full feature list:</strong> 100% offline · Swiss Ephemeris precision · KP New ayanamsa with Placidus houses · Tamil/English · Light/Dark themes.<br>Live 3D Sky 360°: one pill cycles dome, horizon, top and orbit views, a floating Lagna line, phone-compass direction, date/time and place in two small dialogs, a time machine (1 hour/sec and 1 day/sec), and tap any planet for its KP details.<br>KP Brain offline Q&amp;A (57 topics): marriage, love or arranged match, Punarpu dosham, job/business and best fields, government job, money and debt, house/vehicle, foreign travel, children, education, health, lawsuits, current dasa and transits. A plain-language answer first, with near and peak favourable periods and expandable KP evidence; free-text questions in Tamil or English.<br>Full KP chart: D1 plus divisional charts D9/D10 up to D144 in South-Indian style, KP bhava cusps with Devaraj/Bhaskaran cusp links, A–D karakas for every planet and bhava, Vimshottari dasa–bhukti–antara–sukshma, transit cusp links, aspects, Tarabalam, Sarvashtakavarga/Pinnashtakavarga, Shadbala, bhava bala and the full KP reading.<br>Birth-time rectification (BTR): past events predicted automatically and verified Yes / change-date / No (14 event types, 10+ inputs), with ±1 sec / ±10 sec / ±1 min fine correction.<br>Daily Panchangam: tithi, nakshatra, yogam, karanam, sunrise–sunset, Brahma muhurtham, Rahu/Yamagandam/Kuligai periods and all 24 horas; monthly good days in green/amber/red (Chandrashtamam &amp; Nithana taram); muhurtham finder by event through the KP sub-lord.<br>KP marriage matching through the 7th, 5th and 11th bhava sub-lords, with Punarpu dosham and dasa-sandhi checks, plus live Ruling Planets.<br>27-page PDF report (save/share) and a one-page PDF, one-tap Share-to-AI full KP dossier, 18,000+ cities, Google Maps place picker, automatic dd/MM/yyyy date entry, multiple saved charts, JSON export/import and a built-in Tamil/English guide.</p>
