@@ -280,14 +280,6 @@ data class DesktopCamera(
         }
     }
 
-    fun reset(view: View) {
-        if (view == View.SOLAR) {
-            solarYaw = 0.0; solarTilt = 52.0; solarZoom = 1f; solarPanX = 0f; solarPanY = 0f
-        } else {
-            skyYaw = 0.0; skyPitch = -0.05; skyZoom = 1f; skyPanX = 0f; skyPanY = 0f
-        }
-    }
-
     fun rotate(view: View, dx: Float, dy: Float) {
         if (view == View.SOLAR) {
             solarYaw += dx.toDouble() * 0.35
