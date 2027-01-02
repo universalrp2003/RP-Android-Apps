@@ -15,7 +15,9 @@ internal object RpNativeLoader {
         val libraryName = if (windows) "swisseph_jni" else "swisseph"
 
         val explicitDirectory = System.getProperty("rpastrology.native.dir")
+        val composeResources = System.getProperty("compose.application.resources.dir")
         val bundled = explicitDirectory?.let { File(it, fileName) }?.takeIf { it.isFile }
+            ?: composeResources?.let { File(File(it, "native"), fileName) }?.takeIf { it.isFile }
             ?: findBesideApplication(fileName)
         if (bundled != null) {
             System.load(bundled.absolutePath)
