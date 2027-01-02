@@ -525,7 +525,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit, todayDeepL
                             onOpenHoroscope = { showSky = false; homeScreen = null },
                             onOpenPanchangam = { showSky = false; homeScreen = "panchangam" },
                             onOpenPorutham = { showSky = false; homeScreen = "porutham" },
-                            onOpenProfiles = { showSky = false; homeScreen = null }
+                            onOpenProfiles = { showSky = false; homeScreen = null },
+                            onBackToHome = { showSky = false; homeScreen = null }
                         )
                     } else if (current == null) {
                         when (homeScreen) {

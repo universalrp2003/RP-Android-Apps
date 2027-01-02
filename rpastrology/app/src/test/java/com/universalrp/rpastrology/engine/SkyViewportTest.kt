@@ -63,11 +63,17 @@ class SkyViewportTest {
     @Test
     fun zoomIsClamped() {
         val vp = SkyProjectionEngine.skyViewport(1000f, 100f, 200f)
-        // Same dome radius for the whole zoom range the camera allows.
+        // The full-screen telescope zooms 1x-10x for real (owner gesture
+        // fix): the dome scale keeps growing past the classic 2.6x cap
+        // and only saturates at the 12x headroom ceiling.
         assertTrue(SkyProjectionEngine.domeScalePx(1080f, vp, 10f) > 0f)
+        assertTrue(
+            SkyProjectionEngine.domeScalePx(1080f, vp, 10f) >
+                SkyProjectionEngine.domeScalePx(1080f, vp, 2.6f)
+        )
         assertEquals(
-            SkyProjectionEngine.domeScalePx(1080f, vp, 2.6f),
-            SkyProjectionEngine.domeScalePx(1080f, vp, 10f),
+            SkyProjectionEngine.domeScalePx(1080f, vp, 12f),
+            SkyProjectionEngine.domeScalePx(1080f, vp, 99f),
             0.001f
         )
         assertEquals(

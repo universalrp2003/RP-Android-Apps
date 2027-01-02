@@ -86,7 +86,13 @@ class SkyUiContractTest(unittest.TestCase):
         raw = LIVE_SKY.read_text(encoding="utf-8")
         code = strip_comments(raw)
         self.assertIn("SkyIconToggle(", code)
-        self.assertEqual(1, code.count("SlashClock.stampText("), "one date/time pill")
+        # Owner 0.8.24 polish: seconds dropped from BOTH clock chips
+        # (dd/MM/yyyy hh:mm a) so AM/PM never ellipsizes; one shared
+        # no-seconds formatter feeds the normal + full-screen pills.
+        self.assertEqual(0, code.count("SlashClock.stampText("))
+        self.assertEqual(2, code.count("skyClockChipText(shownDate, shownTime)"))
+        self.assertIn("%02d:%02d %s", code)
+        self.assertNotIn("%02d:%02d:%02d", code)
         # Coordinates belong to the place dialog only; the header never prints them.
         header = raw.split("Slim glass top header", 1)[1].split("Floating bottom HUD", 1)[0]
         self.assertNotIn("%.4f", header)
@@ -101,6 +107,90 @@ class SkyUiContractTest(unittest.TestCase):
         self.assertIn("SkyProjectionEngine.skyViewport(", code)
         self.assertIn("SkyProjectionEngine.domeScalePx(", code)
         self.assertNotIn("h * 0.48f", code, "raw screen-height centring must not come back")
+
+    def test_fullscreen_top_hud_is_two_rows(self):
+        # Owner 0.8.24 polish: the full-screen HUD stopped cramming five
+        # items onto one row (the date/place chips ellipsized). Row 1 =
+        # view switch left + Exit right; row 2 = clock + place chips
+        # full-width over a subtle scrim.
+        raw = LIVE_SKY.read_text(encoding="utf-8")
+        hud = raw.split("Full-screen top HUD", 1)[1].split("Full-screen bottom HUD", 1)[0]
+        self.assertIn("SpaceBetween", hud, "row 1: switch left, Exit right")
+        self.assertGreaterEqual(hud.count("Row("), 3, "row 1 + switch segment + row 2")
+        self.assertIn("skyClockChipText(shownDate, shownTime)", hud)
+        self.assertIn('"✕"', hud)
+
+    def test_solar_label_collision_gates_are_pinned(self):
+        # Owner 0.8.24 polish: Moon label zoom gate (1.6 compact / 1.8
+        # true), true-scale inner labels hidden below 1.8, compact 25°
+        # nudge alternation — the rules live in the pure engine (covered
+        # by SolarSystemEngineTest); the canvas must call them. Saturn's
+        # orbit sits ~0.84 inside the ring-inner radius, label inward.
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        self.assertIn("SolarSystemEngine.labelVisible(", code)
+        self.assertIn("SolarSystemEngine.compactNudgedLabels(", code)
+        engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("fun labelVisible(", engine)
+        self.assertIn("fun compactNudgedLabels(", engine)
+        # Ring geometry now lives in AU in the engine (owner upgrade):
+        # RING_INNER_AU = AU_MAX / 0.851 keeps Saturn's aphelion at the
+        # same ~0.84 of the ring-inner radius as the old ringInnerR pin.
+        self.assertIn("RING_INNER_AU", code)
+        self.assertIn("AU_MAX / 0.851", engine)
+        self.assertIn("body == SolarBody.SATURN ||", code)
+
+    def test_solar_camera_upgrade_is_pinned(self):
+        # Owner upgrade: 0.7-16 pinch (+deep while following), free pan,
+        # Focus/Follow (re-tap chip, double-tap body, info-strip pill),
+        # Reset glide, 2D/3D perspective tilt with depth-sorted layers,
+        # and the shared procedural planet renderer in both views.
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("fun pinchZoom(", engine)
+        self.assertIn("fun focusZoomFor(", engine)
+        self.assertIn("fun projectTilted(", engine)
+        self.assertIn("fun discRadiusPx(", engine)
+        self.assertIn("fun detailForZoom(", engine)
+        self.assertIn("SolarSystemEngine.pinchZoom(", code)
+        self.assertIn("SolarSystemEngine.focusZoomFor(", code)
+        self.assertIn("solarFocusBody(body)", code)
+        self.assertIn("onDoubleTapBody", code)
+        self.assertIn("solarResetView()", code)
+        self.assertIn("fsSolar3D", code)
+        self.assertIn("drawProceduralBody(", code)
+        self.assertIn("drawProceduralSun(", code)
+        self.assertIn("drawSaturnRings(", code)
+        self.assertIn("drawTerminatorShell(", code)
+        # Sky telescope zoom range pinned in the full-screen handler.
+        self.assertIn("coerceIn(1f, 10f)", code)
+
+    def test_gesture_controller_is_pinned(self):
+        # Owner gesture fix: 1 finger rotates, 2 fingers pan + pinch
+        # only (no twist/tilt), centroid-anchored zoom, and the
+        # hadMultiTouch latch suppressing the leftover finger after a
+        # 2-to-1 lift. The mode/anchor math lives in the pure engines
+        # (covered by SolarSystemEngineTest).
+        code = strip_comments(LIVE_SKY.read_text(encoding="utf-8"))
+        engine = (MODULE / "engine" / "SolarSystemEngine.kt").read_text(encoding="utf-8")
+        sky_engine = (MODULE / "engine" / "SkyProjectionEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("enum class TouchMode", engine)
+        self.assertIn("fun touchMode(", engine)
+        self.assertIn("fun anchoredPan(", engine)
+        self.assertIn("fun anchoredSkyRotation(", sky_engine)
+        self.assertIn("hadMultiTouch", code)
+        self.assertIn("TouchMode.ROTATE", code)
+        self.assertIn("TouchMode.PINCH_PAN", code)
+        self.assertIn("TouchMode.SUPPRESSED", code)
+        self.assertIn("onPinchZoom", code)
+        self.assertIn("anchoredPan(", code)
+        self.assertIn("anchoredSkyRotation(", code)
+        self.assertNotIn("detectTransformGestures", code)
+        self.assertNotIn("onTransform", code)
+        # Full-screen telescope zoom needs dome-scale headroom past 2.6x.
+        self.assertIn("coerceIn(0.6f, 12f)", sky_engine)
+        # Chip rows carry in-scroll start padding so the first chip is
+        # never clipped at the left edge (owner fix).
+        self.assertGreaterEqual(code.count(".padding(horizontal = 10.dp)"), 2)
 
     def test_clock_field_reuses_the_shared_parsers(self):
         field = (MODULE / "ui" / "ClockTimeField.kt").read_text(encoding="utf-8")

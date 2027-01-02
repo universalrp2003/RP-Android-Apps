@@ -3,7 +3,10 @@ package com.universalrp.rpastrology.engine
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.universalrp.rpastrology.kp.Graha
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
@@ -55,5 +58,45 @@ class SwissEphEngineTest {
         // Printout: Lagna 37°48'06", Moon 338°06'36".
         assertEquals(37.801667, r.ascendantSidereal, 0.002)
         assertEquals(338.110000, r.moon.siderealLon, 0.02)
+    }
+
+    @Test
+    fun heliocentricDistancesStayInsideOrbitalRanges() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val jd = SwissEphBridge.julday(2024, 6, 1, 0.0)
+        val frame = SolarLiveProvider.snapshot(context, jd, 0.0)
+        // Owner-spec AU windows (true heliocentric distance, modern epochs).
+        assertTrue("Earth AU", frame.state(SolarBody.EARTH).distanceAu in 0.98..1.02)
+        assertTrue("Mercury AU", frame.state(SolarBody.MERCURY).distanceAu in 0.30..0.47)
+        assertTrue("Venus AU", frame.state(SolarBody.VENUS).distanceAu in 0.71..0.73)
+        assertTrue("Mars AU", frame.state(SolarBody.MARS).distanceAu in 1.38..1.67)
+        assertTrue("Jupiter AU", frame.state(SolarBody.JUPITER).distanceAu in 4.95..5.46)
+        assertTrue("Saturn AU", frame.state(SolarBody.SATURN).distanceAu in 9.0..10.1)
+        // The Moon rides ~0.00257 AU from Earth's centre.
+        assertTrue(
+            "Moon-Earth AU",
+            frame.earthDistanceAu(SolarBody.MOON) in 0.0024..0.0027
+        )
+        // Kepler elements from the same live state vectors.
+        assertEquals(1.0, frame.orbit(SolarBody.EARTH).semiMajorAxisAu, 0.02)
+        assertEquals(5.2, frame.orbit(SolarBody.JUPITER).semiMajorAxisAu, 0.1)
+        assertEquals(9.58, frame.orbit(SolarBody.SATURN).semiMajorAxisAu, 0.12)
+        assertTrue(frame.orbit(SolarBody.EARTH).eccentricity < 0.05)
+    }
+
+    @Test
+    fun geocentricRetrogradeDetection() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        fun geoSpeed(graha: Graha, y: Int, m: Int, d: Int): Double {
+            val jd = SwissEphBridge.julday(y, m, d, 0.0)
+            val snap = SkyLiveProvider.snapshot(context, jd, 10.7905, 78.7047)
+            return snap.planets.first { it.graha == graha }.speedDegPerDay
+        }
+        // Venus was retrograde through late Aug 2023; Mars in late Dec 2024.
+        assertTrue(SolarSystemEngine.isRetrograde(geoSpeed(Graha.VENUS, 2023, 8, 27)))
+        assertTrue(SolarSystemEngine.isRetrograde(geoSpeed(Graha.MARS, 2024, 12, 25)))
+        // Both direct in mid-2024.
+        assertFalse(SolarSystemEngine.isRetrograde(geoSpeed(Graha.VENUS, 2024, 6, 1)))
+        assertFalse(SolarSystemEngine.isRetrograde(geoSpeed(Graha.MARS, 2024, 6, 1)))
     }
 }
