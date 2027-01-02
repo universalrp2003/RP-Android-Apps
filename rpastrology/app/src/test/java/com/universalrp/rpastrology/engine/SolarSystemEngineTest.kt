@@ -206,9 +206,10 @@ class SolarSystemEngineTest {
         val yawed = SolarSystemEngine.projectTilted(p, 90.0, 0.0)
         close(0.0, yawed.first, 1e-9, "yaw u")
         close(1.0, yawed.second, 1e-9, "yaw v")
-        // Inclination: a point raised +z drops toward the viewer at tilt 68.
+        // Inclination: a point raised +z leans toward the viewer at tilt 68
+        // (depth = cos68 ~ 0.37, screen-up = -sin68 ~ -0.93).
         val raised = SolarSystemEngine.projectTilted(SkyProjectionEngine.Vec3(0.0, 0.0, 1.0), 0.0, 68.0)
-        assertTrue("raised point nearer", raised.third > 0.9)
+        assertTrue("raised point nearer", raised.third > 0.3)
         assertTrue("raised point foreshortened up", raised.second < -0.9)
     }
 
